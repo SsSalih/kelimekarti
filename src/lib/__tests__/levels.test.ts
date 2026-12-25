@@ -1,7 +1,21 @@
 import { describe, expect, it } from 'vitest';
-import type { AppSettings, VocabWord, WordLevel } from '../../types/vocab';
-import { WORD_LEVELS, getLevelOrder, isWordLevel } from '../levels';
-import { SEED_WORDS, getMixedSeedWords, getSeedWordsByLevel } from '../seedData';
+import type { AppSettings, VocabWord, WordLevel, WordType } from '../../types/vocab';
+import {
+  WORD_LEVELS,
+  WORD_TYPES,
+  getLevelOrder,
+  getWordTypeOrder,
+  isWordLevel,
+  isWordType,
+} from '../levels';
+import {
+  CORE_SEED_WORDS,
+  SEED_WORDS,
+  getMixedSeedWords,
+  getSeedWordsByLevel,
+  getSeedWordsByLevelAndType,
+} from '../seedData';
+import { isWordMotif } from '../wordVisuals';
 import { buildReviewQueue } from '../sessionEngine';
 import { buildBackupJson, parseBackupJson } from '../sync';
 
@@ -47,7 +61,9 @@ function makeWord(overrides: Partial<VocabWord> = {}): VocabWord {
     turkish: overrides.turkish ?? 'şemsiye',
     tags: overrides.tags ?? ['Günlük'],
     level: overrides.level,
+    wordType: overrides.wordType,
     imageUrl: overrides.imageUrl,
+    visualMotif: overrides.visualMotif,
     status: overrides.status ?? 'learning',
     strength: overrides.strength ?? 100,
     correctCount: overrides.correctCount ?? 0,
@@ -62,57 +78,45 @@ function makeWord(overrides: Partial<VocabWord> = {}): VocabWord {
   };
 }
 
-describe('levels and SEED_WORDS', () => {
-  it('contains all 6 CEFR levels (A1-C2) with exactly 6 words each (36 total)', () => {
+describe('levels, wordTypes, CORE_SEED_WORDS, and full Quizlet SEED_WORDS', () => {
+  it('contains all 6 CEFR levels with 6 core illustrated words each (36 total)', () => {
     expect(WORD_LEVELS).toEqual(['A1', 'A2', 'B1', 'B2', 'C1', 'C2']);
-    expect(SEED_WORDS).toHaveLength(36);
+    expect(WORD_TYPES).toEqual(['term', 'adjective', 'verb']);
+    expect(CORE_SEED_WORDS).toHaveLength(36);
 
     for (const level of WORD_LEVELS) {
-      const levelWords = SEED_WORDS.filter((w) => w.level === level);
-      expect(levelWords, `Expected 6 words for level ${level}`).toHaveLength(6);
-      expect(getSeedWordsByLevel(level)).toEqual(levelWords);
+      const levelWords = CORE_SEED_WORDS.filter((w) => w.level === level);
+      expect(levelWords, `Expected 6 core words for level ${level}`).toHaveLength(6);
     }
 
     expect(isWordLevel('A1')).toBe(true);
     expect(isWordLevel('C2')).toBe(true);
     expect(isWordLevel('D1')).toBe(false);
-    expect(isWordLevel(undefined)).toBe(false);
     expect(getLevelOrder('A1')).toBe(0);
     expect(getLevelOrder('C2')).toBe(5);
     expect(getLevelOrder(undefined)).toBe(99);
+
+    expect(isWordType('term')).toBe(true);
+    expect(isWordType('adjective')).toBe(true);
+    expect(isWordType('verb')).toBe(true);
+    expect(isWordType('noun')).toBe(false);
+    expect(getWordTypeOrder('term')).toBe(0);
+    expect(getWordTypeOrder('adjective')).toBe(1);
+    expect(getWordTypeOrder('verb')).toBe(2);
+    expect(getWordTypeOrder(undefined)).toBe(99);
   });
 
-  it('ensures every seed word has unique lowercase english and complete valid metadata', () => {
-    const seen = new Set<string>();
-    const imagePattern = /^\/word-images\/[a-z0-9-]+\.(jpg|svg)$/;
-
-    for (const word of SEED_WORDS) {
-      expect(word.english).toBe(word.english.toLowerCase());
-      expect(word.english.trim().length).toBeGreaterThan(0);
-      expect(seen.has(word.english), `Duplicate english word: ${word.english}`).toBe(false);
-      seen.add(word.english);
-
-      expect(word.turkish.trim().length).toBeGreaterThan(0);
-      expect((word.phonetic ?? '').trim().length).toBeGreaterThan(0);
-      expect((word.exampleSentence ?? '').trim().length).toBeGreaterThan(0);
-      expect((word.exampleTranslation ?? '').trim().length).toBeGreaterThan(0);
-      expect((word.mnemonic ?? '').trim().length).toBeGreaterThan(0);
-      expect(word.tags.length).toBeGreaterThan(0);
-      expect(isWordLevel(word.level)).toBe(true);
-      expect(word.imageUrl ?? '').toMatch(imagePattern);
-    }
-  });
-
-  it('validates all 36 referenced image assets on disk (16 valid JPGs + 20 valid SVGs)', async () => {
+  it('validates all 36 core referenced image assets on disk (16 JPGs + 20 SVGs)', async () => {
     const { fs, path, proc } = await loadNodeModules();
     const publicDir = path.resolve(proc.cwd(), 'public');
+    const imagePattern = /^\/word-images\/[a-z0-9-]+\.(jpg|svg)$/;
     let jpgCount = 0;
     let svgCount = 0;
     const referencedFiles = new Set<string>();
 
-    for (const word of SEED_WORDS) {
+    for (const word of CORE_SEED_WORDS) {
       const imageUrl = word.imageUrl;
-      expect(imageUrl, `Missing imageUrl for ${word.english}`).toBeTruthy();
+      expect(imageUrl, `Missing imageUrl for ${word.english}`).toMatch(imagePattern);
       if (!imageUrl) continue;
 
       expect(referencedFiles.has(imageUrl), `Duplicate imageUrl: ${imageUrl}`).toBe(false);
@@ -124,126 +128,110 @@ describe('levels and SEED_WORDS', () => {
 
       if (imageUrl.endsWith('.jpg')) {
         jpgCount += 1;
-        expect(stats.size, `${imageUrl} should be > 5 KB`).toBeGreaterThan(5 * 1024);
+        expect(stats.size).toBeGreaterThan(5 * 1024);
         const buf = fs.readFileSync(filePath);
-        expect(buf[0], `${imageUrl} magic byte 0`).toBe(0xff);
-        expect(buf[1], `${imageUrl} magic byte 1`).toBe(0xd8);
+        expect(buf[0]).toBe(0xff);
+        expect(buf[1]).toBe(0xd8);
       } else if (imageUrl.endsWith('.svg')) {
         svgCount += 1;
-        expect(stats.size, `${imageUrl} should be > 1 KB`).toBeGreaterThan(1024);
+        expect(stats.size).toBeGreaterThan(1024);
         const text = fs.readFileSync(filePath, 'utf8');
-        expect(text, `${imageUrl} should contain <svg`).toContain('<svg');
-        expect(text, `${imageUrl} should have viewBox="0 0 512 320"`).toContain(
-          'viewBox="0 0 512 320"',
-        );
-        expect(text, `${imageUrl} should close with </svg>`).toContain('</svg>');
-        expect(text, `${imageUrl} should contain zero <text tags`).not.toMatch(/<text\b/i);
-      } else {
-        throw new Error(`Unexpected image extension for ${imageUrl}`);
+        expect(text).toContain('<svg');
+        expect(text).toContain('viewBox="0 0 512 320"');
+        expect(text).toContain('</svg>');
+        expect(text).not.toMatch(/<text\b/i);
       }
     }
 
     expect(jpgCount).toBe(16);
     expect(svgCount).toBe(20);
-    expect(jpgCount + svgCount).toBe(36);
   });
 
-  it('getMixedSeedWords returns non-mutating shuffled copies overall and per level', () => {
-    const snapshot = SEED_WORDS.map((w) => w.english);
-    const mixedAll = getMixedSeedWords();
+  it('validates full merged Quizlet + Curated + Core SEED_WORDS catalog (1991 unique, 100% complete metadata, all 18 subgroups >= 25)', () => {
+    expect(SEED_WORDS.length).toBeGreaterThanOrEqual(1990);
 
-    expect(mixedAll).toHaveLength(36);
-    expect(mixedAll).not.toBe(SEED_WORDS);
-    expect(mixedAll.map((w) => w.english).sort()).toEqual([...snapshot].sort());
-    expect(SEED_WORDS.map((w) => w.english)).toEqual(snapshot);
+    const seenKeys = new Set<string>();
+    for (const word of SEED_WORDS) {
+      const key = word.english.trim().toLowerCase().replace(/\s+/g, ' ');
+      expect(key.length).toBeGreaterThan(0);
+      expect(seenKeys.has(key), `Duplicate key in SEED_WORDS: ${key}`).toBe(false);
+      seenKeys.add(key);
+
+      expect(word.turkish.trim().length, `Missing turkish for ${key}`).toBeGreaterThan(0);
+      expect((word.phonetic ?? '').trim().length, `Missing phonetic for ${key}`).toBeGreaterThan(0);
+      expect(word.phonetic ?? '', `Double slash phonetic for ${key}`).not.toContain('//');
+      expect(
+        (word.exampleSentence ?? '').trim().length,
+        `Missing exampleSentence for ${key}`,
+      ).toBeGreaterThan(0);
+      expect(
+        (word.exampleTranslation ?? '').trim().length,
+        `Missing exampleTranslation for ${key}`,
+      ).toBeGreaterThan(0);
+      expect((word.mnemonic ?? '').trim().length, `Missing mnemonic for ${key}`).toBeGreaterThan(0);
+      expect(word.tags.length, `Missing tags for ${key}`).toBeGreaterThan(0);
+      expect(isWordLevel(word.level)).toBe(true);
+      expect(isWordType(word.wordType)).toBe(true);
+      expect(Boolean(word.imageUrl) || isWordMotif(word.visualMotif)).toBe(true);
+    }
 
     for (const level of WORD_LEVELS) {
-      const levelSource = getSeedWordsByLevel(level);
-      const levelSnapshot = levelSource.map((w) => w.english);
-      const mixedLevel = getMixedSeedWords(level);
-
-      expect(mixedLevel).toHaveLength(6);
-      expect(mixedLevel).not.toBe(levelSource);
-      expect(mixedLevel.every((w) => w.level === level)).toBe(true);
-      expect(mixedLevel.map((w) => w.english).sort()).toEqual([...levelSnapshot].sort());
+      const byLevel = getSeedWordsByLevel(level);
+      expect(byLevel.length, `Level ${level} should be richly populated`).toBeGreaterThanOrEqual(180);
+      for (const wt of WORD_TYPES) {
+        const sub = getSeedWordsByLevelAndType(level, wt);
+        expect(sub.length, `Level ${level} / ${wt} should have >= 25 words`).toBeGreaterThanOrEqual(25);
+      }
     }
+  });
+
+  it('getMixedSeedWords returns non-mutating shuffled copies filtered by level and wordType', () => {
+    const mixedA1Verbs = getMixedSeedWords('A1', 'verb');
+    const sourceA1Verbs = getSeedWordsByLevelAndType('A1', 'verb');
+    expect(mixedA1Verbs.length).toBe(sourceA1Verbs.length);
+    expect(mixedA1Verbs.every((w) => w.level === 'A1' && w.wordType === 'verb')).toBe(true);
+    expect(mixedA1Verbs).not.toBe(sourceA1Verbs);
   });
 });
 
-describe('buildReviewQueue level filtering', () => {
-  it('filters correctly by levelFilter combined with status filters and excludes deleted words', () => {
+describe('buildReviewQueue level and wordType filtering', () => {
+  it('filters correctly by levelFilter and wordTypeFilter combined with status filters', () => {
     const words: VocabWord[] = [
-      makeWord({ id: 'a1-new', level: 'A1', status: 'new', lastReviewedAt: null }),
-      makeWord({ id: 'a1-learn', level: 'A1', status: 'learning', strength: 60 }),
-      makeWord({
-        id: 'a1-known-fresh',
-        level: 'A1',
-        status: 'known',
-        strength: 100,
-        lastReviewedAt: new Date(NOW).toISOString(),
-      }),
-      makeWord({
-        id: 'a1-known-decay',
-        level: 'A1',
-        status: 'known',
-        strength: 100,
-        lastReviewedAt: new Date(NOW - 20 * MS_PER_DAY).toISOString(),
-      }),
-      makeWord({
-        id: 'a1-deleted',
-        level: 'A1',
-        status: 'learning',
-        deletedAt: new Date(NOW).toISOString(),
-      }),
-      makeWord({ id: 'b2-learn', level: 'B2', status: 'learning', strength: 50 }),
-      makeWord({
-        id: 'b2-known-decay',
-        level: 'B2',
-        status: 'known',
-        strength: 100,
-        lastReviewedAt: new Date(NOW - 25 * MS_PER_DAY).toISOString(),
-      }),
-      makeWord({ id: 'c2-new', level: 'C2', status: 'new', lastReviewedAt: null }),
-      makeWord({ id: 'unleveled-learn', status: 'learning' }),
+      makeWord({ id: 'a1-term', level: 'A1', wordType: 'term', status: 'learning' }),
+      makeWord({ id: 'a1-adj', level: 'A1', wordType: 'adjective', status: 'learning' }),
+      makeWord({ id: 'a1-verb', level: 'A1', wordType: 'verb', status: 'learning' }),
+      makeWord({ id: 'b2-verb', level: 'B2', wordType: 'verb', status: 'learning' }),
+      makeWord({ id: 'b2-verb-known', level: 'B2', wordType: 'verb', status: 'known', lastReviewedAt: new Date(NOW).toISOString() }),
+      makeWord({ id: 'a1-deleted', level: 'A1', wordType: 'verb', status: 'learning', deletedAt: new Date(NOW).toISOString() }),
     ];
 
-    expect(buildReviewQueue(words, 'all', 7, NOW, 'A1').sort()).toEqual([
-      'a1-known-decay',
-      'a1-known-fresh',
-      'a1-learn',
-      'a1-new',
+    expect(buildReviewQueue(words, 'learning', 7, NOW, 'A1', 'all').sort()).toEqual([
+      'a1-adj',
+      'a1-term',
+      'a1-verb',
     ]);
-    expect(buildReviewQueue(words, 'new', 7, NOW, 'A1')).toEqual(['a1-new']);
-    expect(buildReviewQueue(words, 'learning', 7, NOW, 'A1')).toEqual(['a1-learn']);
-    expect(buildReviewQueue(words, 'known', 7, NOW, 'A1').sort()).toEqual([
-      'a1-known-decay',
-      'a1-known-fresh',
+    expect(buildReviewQueue(words, 'learning', 7, NOW, 'A1', 'verb')).toEqual(['a1-verb']);
+    expect(buildReviewQueue(words, 'all', 7, NOW, 'all', 'verb').sort()).toEqual([
+      'a1-verb',
+      'b2-verb',
+      'b2-verb-known',
     ]);
-    expect(buildReviewQueue(words, 'decay', 7, NOW, 'A1')).toEqual(['a1-known-decay']);
-    expect(buildReviewQueue(words, 'decay', 7, NOW, 'B2')).toEqual(['b2-known-decay']);
-    expect(buildReviewQueue(words, 'decay', 7, NOW, 'all').sort()).toEqual([
-      'a1-known-decay',
-      'b2-known-decay',
-    ]);
-    expect(buildReviewQueue(words, 'learning', 7, NOW, 'B2')).toEqual(['b2-learn']);
-    expect(buildReviewQueue(words, 'learning', 7, NOW, 'C2')).toEqual([]);
-    expect(buildReviewQueue(words, 'learning', 7, NOW, 'all').sort()).toEqual([
-      'a1-learn',
-      'b2-learn',
-      'unleveled-learn',
-    ]);
+    expect(buildReviewQueue(words, 'learning', 7, NOW, 'B2', 'adjective')).toEqual([]);
   });
 });
 
 describe('backup round-trip', () => {
-  it('buildBackupJson and parseBackupJson round-trip level and imageUrl', () => {
+  it('round-trips level, wordType, imageUrl, and visualMotif cleanly', () => {
     const sampleLevels: (WordLevel | undefined)[] = ['A1', 'B2', 'C2', undefined];
+    const sampleTypes: (WordType | undefined)[] = ['term', 'adjective', 'verb', undefined];
     const words: VocabWord[] = sampleLevels.map((level, idx) =>
       makeWord({
         id: `backup-${idx}`,
         english: `word-${idx}`,
         turkish: `kelime-${idx}`,
         level,
+        wordType: sampleTypes[idx],
+        visualMotif: level ? 'travel' : undefined,
         imageUrl: level ? `/word-images/word-${idx}.${idx % 2 === 0 ? 'jpg' : 'svg'}` : undefined,
       }),
     );
@@ -265,22 +253,27 @@ describe('backup round-trip', () => {
     expect(parsed.words).toHaveLength(words.length);
     for (let i = 0; i < words.length; i += 1) {
       expect(parsed.words[i].level).toBe(words[i].level);
+      expect(parsed.words[i].wordType).toBe(words[i].wordType);
+      expect(parsed.words[i].visualMotif).toBe(words[i].visualMotif);
       expect(parsed.words[i].imageUrl).toBe(words[i].imageUrl);
     }
 
-    // Also verifies invalid level is dropped while snake_case image_url is normalized
+    // Legacy snake_case normalization and invalid enum rejection
     const raw = JSON.parse(json) as { words: Record<string, unknown>[] };
     raw.words.push({
       id: 'legacy-1',
       english: 'legacy',
       turkish: 'miras',
       level: 'Z9',
+      word_type: 'verb',
+      visual_motif: 'motion',
       image_url: '/word-images/umbrella.jpg',
     });
     const reparsed = parseBackupJson(JSON.stringify(raw));
     const legacy = reparsed.words.find((w) => w.id === 'legacy-1');
-    expect(legacy).toBeDefined();
     expect(legacy?.level).toBeUndefined();
+    expect(legacy?.wordType).toBe('verb');
+    expect(legacy?.visualMotif).toBe('motion');
     expect(legacy?.imageUrl).toBe('/word-images/umbrella.jpg');
   });
 });

@@ -7,9 +7,11 @@ import type {
   VocabWord,
   WordLevel,
   WordStatus,
+  WordType,
 } from '../types/vocab';
-import { isWordLevel } from './levels';
+import { isWordLevel, isWordType } from './levels';
 import { sanitizeSettings } from './storage';
+import type { GrammarProgress, GrammarStatus } from '../types/grammar';
 
 export interface RemoteWordRow {
   id: string;
@@ -21,7 +23,9 @@ export interface RemoteWordRow {
   example_translation: string | null;
   mnemonic: string | null;
   level: WordLevel | null;
+  word_type: WordType | null;
   image_url: string | null;
+  visual_motif: string | null;
   tags: string[];
   status: WordStatus;
   strength: number;
@@ -33,6 +37,8 @@ export interface RemoteWordRow {
   created_at: string;
   updated_at: string;
   deleted_at: string | null;
+  in_notebook?: boolean;
+  notebook_added_at?: string | null;
 }
 
 export interface RemoteReviewLogRow {
@@ -58,7 +64,9 @@ export function wordToRemoteRow(word: VocabWord, userId: string): RemoteWordRow 
     example_translation: word.exampleTranslation ?? null,
     mnemonic: word.mnemonic ?? null,
     level: word.level ?? null,
+    word_type: word.wordType ?? null,
     image_url: word.imageUrl ?? null,
+    visual_motif: word.visualMotif ?? null,
     tags: Array.isArray(word.tags) ? word.tags : [],
     status: word.status,
     strength: word.strength,
@@ -70,6 +78,8 @@ export function wordToRemoteRow(word: VocabWord, userId: string): RemoteWordRow 
     created_at: word.createdAt,
     updated_at: word.updatedAt,
     deleted_at: word.deletedAt ?? null,
+    in_notebook: Boolean(word.inNotebook),
+    notebook_added_at: word.notebookAddedAt ?? null,
   };
 }
 
@@ -88,9 +98,14 @@ export function remoteRowToWord(row: RemoteWordRow): VocabWord {
     exampleTranslation: row.example_translation ?? undefined,
     mnemonic: row.mnemonic ?? undefined,
     level: isWordLevel(row.level) ? row.level : undefined,
+    wordType: isWordType(row.word_type) ? row.word_type : undefined,
     imageUrl:
       typeof row.image_url === 'string' && row.image_url.trim()
         ? row.image_url.trim()
+        : undefined,
+    visualMotif:
+      typeof row.visual_motif === 'string' && row.visual_motif.trim()
+        ? row.visual_motif.trim()
         : undefined,
     tags: Array.isArray(row.tags) ? row.tags : [],
     status,
@@ -103,6 +118,8 @@ export function remoteRowToWord(row: RemoteWordRow): VocabWord {
     createdAt: row.created_at,
     updatedAt: row.updated_at,
     deletedAt: row.deleted_at ?? null,
+    inNotebook: Boolean(row.in_notebook),
+    notebookAddedAt: row.notebook_added_at ?? null,
   };
 }
 
@@ -369,12 +386,14 @@ interface BackupPayload {
   words: VocabWord[];
   reviewLogs: ReviewLog[];
   settings: AppSettings;
+  grammarProgress?: Record<string, GrammarProgress>;
 }
 
 export function buildBackupJson(
   words: VocabWord[],
   logs: ReviewLog[],
   settings: AppSettings,
+  grammarProgress?: Record<string, GrammarProgress>,
 ): string {
   const payload: BackupPayload = {
     app: 'murekkep',
@@ -383,8 +402,67 @@ export function buildBackupJson(
     words,
     reviewLogs: logs,
     settings,
+    ...(grammarProgress && Object.keys(grammarProgress).length > 0
+      ? { grammarProgress }
+      : {}),
   };
   return JSON.stringify(payload, null, 2);
+}
+
+function normalizeImportedGrammarProgress(
+  raw: unknown,
+): Record<string, GrammarProgress> {
+  if (!raw || typeof raw !== 'object' || Array.isArray(raw)) {
+    return {};
+  }
+
+  const out: Record<string, GrammarProgress> = {};
+  for (const [key, value] of Object.entries(raw as Record<string, unknown>)) {
+    if (!value || typeof value !== 'object') continue;
+    const obj = value as Record<string, unknown>;
+    const ruleId =
+      typeof obj.ruleId === 'string' && obj.ruleId.trim()
+        ? obj.ruleId.trim()
+        : key.trim();
+    if (!ruleId) continue;
+
+    const status: GrammarStatus =
+      obj.status === 'new' ||
+      obj.status === 'learning' ||
+      obj.status === 'mastered'
+        ? obj.status
+        : 'new';
+
+    out[ruleId] = {
+      ruleId,
+      status,
+      strength:
+        typeof obj.strength === 'number' && Number.isFinite(obj.strength)
+          ? Math.min(100, Math.max(0, obj.strength))
+          : 100,
+      correctCount:
+        typeof obj.correctCount === 'number' && Number.isFinite(obj.correctCount)
+          ? Math.max(0, Math.round(obj.correctCount))
+          : 0,
+      wrongCount:
+        typeof obj.wrongCount === 'number' && Number.isFinite(obj.wrongCount)
+          ? Math.max(0, Math.round(obj.wrongCount))
+          : 0,
+      streak:
+        typeof obj.streak === 'number' && Number.isFinite(obj.streak)
+          ? Math.max(0, Math.round(obj.streak))
+          : 0,
+      lastReviewedAt:
+        typeof obj.lastReviewedAt === 'string' ? obj.lastReviewedAt : null,
+      lessonReadAt:
+        typeof obj.lessonReadAt === 'string' ? obj.lessonReadAt : null,
+      updatedAt:
+        typeof obj.updatedAt === 'string'
+          ? obj.updatedAt
+          : new Date().toISOString(),
+    };
+  }
+  return out;
 }
 
 function normalizeImportedWord(raw: unknown): VocabWord | null {
@@ -418,11 +496,22 @@ function normalizeImportedWord(raw: unknown): VocabWord | null {
         : undefined,
     mnemonic: typeof obj.mnemonic === 'string' && obj.mnemonic.trim() ? obj.mnemonic.trim() : undefined,
     level: isWordLevel(obj.level) ? obj.level : undefined,
+    wordType: isWordType(obj.wordType)
+      ? obj.wordType
+      : isWordType(obj.word_type)
+        ? obj.word_type
+        : undefined,
     imageUrl:
       typeof obj.imageUrl === 'string' && obj.imageUrl.trim()
         ? obj.imageUrl.trim()
         : typeof obj.image_url === 'string' && obj.image_url.trim()
           ? obj.image_url.trim()
+          : undefined,
+    visualMotif:
+      typeof obj.visualMotif === 'string' && obj.visualMotif.trim()
+        ? obj.visualMotif.trim()
+        : typeof obj.visual_motif === 'string' && obj.visual_motif.trim()
+          ? obj.visual_motif.trim()
           : undefined,
     tags: Array.isArray(obj.tags)
       ? obj.tags.filter((t): t is string => typeof t === 'string' && t.trim().length > 0).map((t) => t.trim())
@@ -449,6 +538,22 @@ function normalizeImportedWord(raw: unknown): VocabWord | null {
     createdAt: typeof obj.createdAt === 'string' ? obj.createdAt : now,
     updatedAt: typeof obj.updatedAt === 'string' ? obj.updatedAt : now,
     deletedAt: typeof obj.deletedAt === 'string' ? obj.deletedAt : null,
+    inNotebook:
+      typeof obj.inNotebook === 'boolean'
+        ? obj.inNotebook
+        : typeof obj.inNotebook === 'number'
+          ? obj.inNotebook !== 0
+          : typeof obj.in_notebook === 'boolean'
+            ? obj.in_notebook
+            : typeof obj.in_notebook === 'number'
+              ? obj.in_notebook !== 0
+              : false,
+    notebookAddedAt:
+      typeof obj.notebookAddedAt === 'string'
+        ? obj.notebookAddedAt
+        : typeof obj.notebook_added_at === 'string'
+          ? obj.notebook_added_at
+          : null,
   };
 }
 
@@ -498,6 +603,7 @@ export function parseBackupJson(jsonText: string): {
   words: VocabWord[];
   reviewLogs: ReviewLog[];
   settings?: Partial<AppSettings>;
+  grammarProgress?: Record<string, GrammarProgress>;
 } {
   let parsed: unknown;
   try {
@@ -538,10 +644,15 @@ export function parseBackupJson(jsonText: string): {
     words: VocabWord[];
     reviewLogs: ReviewLog[];
     settings?: Partial<AppSettings>;
+    grammarProgress?: Record<string, GrammarProgress>;
   } = { words, reviewLogs };
 
   if (obj.settings && typeof obj.settings === 'object') {
     result.settings = sanitizeSettings(obj.settings);
+  }
+
+  if (obj.grammarProgress && typeof obj.grammarProgress === 'object') {
+    result.grammarProgress = normalizeImportedGrammarProgress(obj.grammarProgress);
   }
 
   return result;

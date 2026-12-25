@@ -24,7 +24,7 @@ import {
   parseAcceptedMeanings,
 } from '../lib/evaluator';
 import { calculateDecay, getVitalityStyle, isNeedsRefresh } from '../lib/decay';
-import { WORD_LEVELS, LEVEL_META } from '../lib/levels';
+import { WORD_LEVELS, LEVEL_META, WORD_TYPES, WORD_TYPE_META } from '../lib/levels';
 import {
   buildReviewQueue,
   insertStickyRetry,
@@ -39,12 +39,14 @@ import {
   playSprintTick,
   playHintClick,
 } from '../lib/audio';
-import { LevelBadge } from './TagBadge';
-import type { EvaluationOutcome, VocabWord, WordLevel } from '../types/vocab';
+import { LevelBadge, WordTypeBadge } from './TagBadge';
+import { WordIllustration } from './WordIllustration';
+import type { EvaluationOutcome, VocabWord, WordLevel, WordType } from '../types/vocab';
 
 interface ReviewViewProps {
   initialFilter?: ReviewDeckFilter;
   initialLevel?: WordLevel | 'all';
+  initialWordType?: WordType | 'all';
   onAddClick: () => void;
   onToast: (msg: string) => void;
 }
@@ -71,6 +73,7 @@ const SPRINT_DURATION_SEC = 60;
 
 const DECK_FILTERS: Array<{ id: ReviewDeckFilter; label: string }> = [
   { id: 'all', label: 'Tümü' },
+  { id: 'notebook', label: 'Kelime Defterim' },
   { id: 'learning', label: 'Öğrenilecekler' },
   { id: 'known', label: 'Bilinenler' },
   { id: 'decay', label: 'Solanlar' },
@@ -98,6 +101,7 @@ function writeSprintBest(score: number): void {
 export function ReviewView({
   initialFilter = 'all',
   initialLevel = 'all',
+  initialWordType = 'all',
   onAddClick,
   onToast,
 }: ReviewViewProps) {
@@ -108,22 +112,27 @@ export function ReviewView({
   );
   const [selectedFilter, setSelectedFilter] = useState<ReviewDeckFilter>(initialFilter);
   const [selectedLevel, setSelectedLevel] = useState<WordLevel | 'all'>(initialLevel);
+  const [selectedWordType, setSelectedWordType] = useState<WordType | 'all'>(initialWordType);
+  const [sessionLimit, setSessionLimit] = useState<number>(15);
   const [showImageCue, setShowImageCue] = useState(true);
-  const [cardImageError, setCardImageError] = useState(false);
-  const [sprintImageError, setSprintImageError] = useState(false);
 
-  // Sync mode/filter/level when parent navigates with specific initial props
+  // Sync mode/filter/level/wordType when parent navigates with specific initial props
   useEffect(() => {
     setSelectedFilter(initialFilter);
     setSelectedLevel(initialLevel);
+    setSelectedWordType(initialWordType);
     if (initialFilter === 'decay') {
       setUiMode('decay_refresh');
       setSessionPhase('idle');
-    } else if (initialFilter !== 'all' || initialLevel !== 'all') {
+    } else if (
+      initialFilter !== 'all' ||
+      initialLevel !== 'all' ||
+      initialWordType !== 'all'
+    ) {
       setUiMode('classic');
       setSessionPhase('idle');
     }
-  }, [initialFilter, initialLevel]);
+  }, [initialFilter, initialLevel, initialWordType]);
 
   // --- Classic / Decay Refresh State ---
   const [sessionPhase, setSessionPhase] = useState<'idle' | 'active' | 'summary'>('idle');
@@ -173,6 +182,7 @@ export function ReviewView({
 
   const matchesFilter = useCallback(
     (w: VocabWord, filter: ReviewDeckFilter) => {
+      if (filter === 'notebook') return Boolean(w.inNotebook);
       if (filter === 'learning') return w.status === 'learning';
       if (filter === 'known') return w.status === 'known';
       if (filter === 'decay') return isNeedsRefresh(w, settings.decayHalfLifeDays);
@@ -183,13 +193,18 @@ export function ReviewView({
   );
 
   const filterCounts = useMemo(() => {
-    const scoped =
-      selectedLevel === 'all' ? words : words.filter((w) => w.level === selectedLevel);
+    const scoped = words.filter((w) => {
+      if (selectedLevel !== 'all' && w.level !== selectedLevel) return false;
+      if (selectedWordType !== 'all' && w.wordType !== selectedWordType) return false;
+      return true;
+    });
+    let notebook = 0;
     let learning = 0;
     let known = 0;
     let decay = 0;
     let freshNew = 0;
     for (const w of scoped) {
+      if (w.inNotebook) notebook += 1;
       if (w.status === 'learning') learning += 1;
       else if (w.status === 'known') {
         known += 1;
@@ -200,12 +215,13 @@ export function ReviewView({
     }
     return {
       all: scoped.length,
+      notebook,
       learning,
       known,
       decay,
       new: freshNew,
     };
-  }, [words, selectedLevel, settings.decayHalfLifeDays]);
+  }, [words, selectedLevel, selectedWordType, settings.decayHalfLifeDays]);
 
   const levelCounts = useMemo(() => {
     const targetFilter: ReviewDeckFilter = uiMode === 'decay_refresh' ? 'decay' : selectedFilter;
@@ -220,11 +236,29 @@ export function ReviewView({
     };
     for (const w of words) {
       if (!matchesFilter(w, targetFilter)) continue;
+      if (selectedWordType !== 'all' && w.wordType !== selectedWordType) continue;
       map.all += 1;
       if (w.level) map[w.level] += 1;
     }
     return map;
-  }, [words, uiMode, selectedFilter, matchesFilter]);
+  }, [words, uiMode, selectedFilter, selectedWordType, matchesFilter]);
+
+  const wordTypeCounts = useMemo(() => {
+    const targetFilter: ReviewDeckFilter = uiMode === 'decay_refresh' ? 'decay' : selectedFilter;
+    const map: Record<WordType | 'all', number> = {
+      all: 0,
+      term: 0,
+      adjective: 0,
+      verb: 0,
+    };
+    for (const w of words) {
+      if (!matchesFilter(w, targetFilter)) continue;
+      if (selectedLevel !== 'all' && w.level !== selectedLevel) continue;
+      map.all += 1;
+      if (w.wordType) map[w.wordType] += 1;
+    }
+    return map;
+  }, [words, uiMode, selectedFilter, selectedLevel, matchesFilter]);
 
   const currentWord = sessionPhase === 'active' ? wordMap.get(queue[currentIndex]) ?? null : null;
   const currentIsSticky = Boolean(stickyFlags[currentIndex]);
@@ -242,28 +276,23 @@ export function ReviewView({
       ? wordMap.get(sprintQueue[sprintIndex % sprintQueue.length]) ?? null
       : null;
 
-  useEffect(() => {
-    setCardImageError(false);
-  }, [currentWord?.imageUrl]);
-
-  useEffect(() => {
-    setSprintImageError(false);
-  }, [currentSprintWord?.imageUrl]);
-
   // Start a classic or decay_refresh session
   const startSession = useCallback(
     (customIds?: string[], overrideFilter?: ReviewDeckFilter) => {
       const targetFilter =
         overrideFilter ?? (uiMode === 'decay_refresh' ? 'decay' : selectedFilter);
-      const ids =
+      const rawIds =
         customIds ??
         buildReviewQueue(
           words,
           targetFilter,
           settings.decayHalfLifeDays,
           Date.now(),
-          selectedLevel
+          selectedLevel,
+          selectedWordType
         );
+      const ids =
+        !customIds && sessionLimit > 0 ? rawIds.slice(0, sessionLimit) : rawIds;
       if (ids.length === 0) {
         onToast('Bu filtrede çalışılacak kelime bulunamadı');
         return;
@@ -288,7 +317,16 @@ export function ReviewView({
       setSessionPhase('active');
       cardStartTimeRef.current = Date.now();
     },
-    [uiMode, selectedFilter, selectedLevel, words, settings.decayHalfLifeDays, onToast]
+    [
+      uiMode,
+      selectedFilter,
+      selectedLevel,
+      selectedWordType,
+      sessionLimit,
+      words,
+      settings.decayHalfLifeDays,
+      onToast,
+    ]
   );
 
   // Auto-play TTS & focus input on new active card
@@ -793,6 +831,85 @@ export function ReviewView({
                   })}
                 </div>
               </div>
+
+              {/* WordType Subgroup Filter */}
+              <div className="mt-3.5 border-t border-border/70 pt-3.5">
+                <p className="mb-2 font-mono text-[10px] font-medium uppercase tracking-[0.14em] text-ink-muted">
+                  Alt Grup (Tür)
+                </p>
+                <div className="flex flex-wrap gap-1.5">
+                  <button
+                    type="button"
+                    onClick={() => setSelectedWordType('all')}
+                    className={[
+                      'inline-flex items-center gap-1.5 rounded-full border px-3 py-1 text-xs font-semibold transition-colors cursor-pointer',
+                      selectedWordType === 'all'
+                        ? 'border-ink bg-ink text-surface'
+                        : 'border-border bg-surface-elevated text-ink-muted hover:border-ink/40 hover:text-ink',
+                    ].join(' ')}
+                  >
+                    <span>Tümü</span>
+                    <span className="rounded-full bg-current/15 px-1.5 py-0.5 font-mono text-[10px] leading-none tabular-nums">
+                      {wordTypeCounts.all}
+                    </span>
+                  </button>
+                  {WORD_TYPES.map((wt) => {
+                    const meta = WORD_TYPE_META[wt];
+                    const active = selectedWordType === wt;
+                    return (
+                      <button
+                        key={wt}
+                        type="button"
+                        onClick={() =>
+                          setSelectedWordType((prev) => (prev === wt ? 'all' : wt))
+                        }
+                        className={[
+                          'inline-flex items-center gap-1.5 rounded-full border px-2.5 py-1 text-xs font-semibold transition-colors cursor-pointer',
+                          active
+                            ? 'border-ink bg-ink text-surface'
+                            : `${meta.badgeClass} hover:brightness-95`,
+                        ].join(' ')}
+                      >
+                        <span
+                          className={`h-1.5 w-1.5 rounded-full ${active ? 'bg-surface' : meta.dotClass}`}
+                        />
+                        <span>{meta.pluralLabel}</span>
+                        <span className="rounded-full bg-current/15 px-1.5 py-0.5 font-mono text-[10px] leading-none tabular-nums">
+                          {wordTypeCounts[wt]}
+                        </span>
+                      </button>
+                    );
+                  })}
+                </div>
+              </div>
+
+              {/* Session Length Picker */}
+              <div className="mt-3.5 border-t border-border/70 pt-3.5 flex flex-wrap items-center justify-between gap-2">
+                <p className="font-mono text-[10px] font-medium uppercase tracking-[0.14em] text-ink-muted">
+                  Seans Uzunluğu
+                </p>
+                <div className="flex gap-1.5">
+                  {[
+                    { value: 15, label: '15 kart' },
+                    { value: 30, label: '30 kart' },
+                    { value: 0, label: 'Tümü' },
+                  ].map((opt) => (
+                    <button
+                      key={opt.value}
+                      type="button"
+                      onClick={() => setSessionLimit(opt.value)}
+                      className={[
+                        'rounded-full border px-2.5 py-1 text-[11px] font-semibold transition-colors cursor-pointer',
+                        sessionLimit === opt.value
+                          ? 'border-ink bg-ink text-surface'
+                          : 'border-border bg-surface-elevated text-ink-muted hover:text-ink',
+                      ].join(' ')}
+                    >
+                      {opt.label}
+                    </button>
+                  ))}
+                </div>
+              </div>
             </>
           ) : (
             <>
@@ -842,7 +959,9 @@ export function ReviewView({
           >
             <Shuffle className="h-4 w-4" />
             {activeDeckCount > 0
-              ? `Karışık Başlat (${activeDeckCount})`
+              ? `Karışık Başlat (${
+                  sessionLimit > 0 ? Math.min(activeDeckCount, sessionLimit) : activeDeckCount
+                })`
               : uiMode === 'decay_refresh'
                 ? 'Solan kelime yok — her şey canlı!'
                 : 'Bu filtrede kelime yok'}
@@ -905,7 +1024,10 @@ export function ReviewView({
                       {currentWord.level && (
                         <LevelBadge level={currentWord.level} size="sm" />
                       )}
-                      {currentWord.tags.slice(0, 3).map((tag) => (
+                      {currentWord.wordType && (
+                        <WordTypeBadge wordType={currentWord.wordType} size="sm" />
+                      )}
+                      {currentWord.tags.slice(0, 2).map((tag) => (
                         <span
                           key={tag}
                           className="rounded-full border border-border bg-surface-elevated px-2 py-0.5 text-[11px] font-medium text-ink-muted"
@@ -915,27 +1037,25 @@ export function ReviewView({
                       ))}
                     </div>
                     <div className="flex items-center gap-1.5">
-                      {currentWord.imageUrl && (
-                        <button
-                          type="button"
-                          onClick={() => setShowImageCue((prev) => !prev)}
-                          aria-pressed={showImageCue}
-                          title="Görsel ipucunu aç/kapat"
-                          className={[
-                            'inline-flex items-center gap-1 rounded-full border px-2 py-0.5 text-[10px] font-semibold transition-colors cursor-pointer',
-                            showImageCue
-                              ? 'border-amber/40 bg-[var(--amber-soft)] text-amber'
-                              : 'border-border bg-surface-elevated text-ink-muted hover:text-ink',
-                          ].join(' ')}
-                        >
-                          {showImageCue ? (
-                            <ImageIcon className="h-3 w-3" />
-                          ) : (
-                            <ImageOff className="h-3 w-3" />
-                          )}
-                          <span>Görsel İpucu</span>
-                        </button>
-                      )}
+                      <button
+                        type="button"
+                        onClick={() => setShowImageCue((prev) => !prev)}
+                        aria-pressed={showImageCue}
+                        title="Görsel ipucunu aç/kapat"
+                        className={[
+                          'inline-flex items-center gap-1 rounded-full border px-2 py-0.5 text-[10px] font-semibold transition-colors cursor-pointer',
+                          showImageCue
+                            ? 'border-amber/40 bg-[var(--amber-soft)] text-amber'
+                            : 'border-border bg-surface-elevated text-ink-muted hover:text-ink',
+                        ].join(' ')}
+                      >
+                        {showImageCue ? (
+                          <ImageIcon className="h-3 w-3" />
+                        ) : (
+                          <ImageOff className="h-3 w-3" />
+                        )}
+                        <span>Görsel İpucu</span>
+                      </button>
                       <span
                         className="inline-flex items-center gap-1 rounded-full border border-border bg-surface-elevated px-2 py-0.5 font-mono text-[10px] font-medium text-ink-muted"
                         title="Mürekkep canlılığı"
@@ -950,20 +1070,16 @@ export function ReviewView({
                   </div>
 
                   {/* Visual association cue image */}
-                  {currentWord.imageUrl && showImageCue && !cardImageError && (
-                    <div className="mx-auto mt-4 aspect-[16/10] w-full max-w-[320px] overflow-hidden rounded-2xl border border-border/80 bg-surface-elevated shadow-sm">
-                      <img
-                        src={currentWord.imageUrl}
-                        alt=""
-                        loading="eager"
-                        onError={() => setCardImageError(true)}
-                        className="h-full w-full object-cover"
-                      />
-                    </div>
+                  {showImageCue && (
+                    <WordIllustration
+                      word={currentWord}
+                      variant="banner"
+                      className="mx-auto mt-4 max-w-[320px] rounded-2xl shadow-sm"
+                    />
                   )}
 
                   {/* English word */}
-                  <div className={`${currentWord.imageUrl && showImageCue && !cardImageError ? 'py-5' : 'py-7'} text-center`}>
+                  <div className={`${showImageCue ? 'py-5' : 'py-7'} text-center`}>
                     <p
                       className={`font-serif text-4xl font-semibold leading-tight tracking-tight text-ink sm:text-5xl ${currentWord.status === 'known' ? currentVitalityStyle.className : ''}`}
                     >
@@ -1171,17 +1287,11 @@ export function ReviewView({
                         {currentWord.turkish}
                       </p>
 
-                      {currentWord.imageUrl && !cardImageError && (
-                        <div className="mx-auto mt-3 aspect-[16/10] w-full max-w-[260px] overflow-hidden rounded-xl border border-border/80 bg-surface-elevated shadow-sm">
-                          <img
-                            src={currentWord.imageUrl}
-                            alt={currentWord.english}
-                            loading="eager"
-                            onError={() => setCardImageError(true)}
-                            className="h-full w-full object-cover"
-                          />
-                        </div>
-                      )}
+                      <WordIllustration
+                        word={currentWord}
+                        variant="banner"
+                        className="mx-auto mt-3 max-w-[260px] shadow-sm"
+                      />
 
                       {parseAcceptedMeanings(currentWord.turkish).length > 1 && (
                         <div className="mt-2.5 flex flex-wrap justify-center gap-1.5">
@@ -1414,9 +1524,12 @@ export function ReviewView({
             )}
 
             <div className="flex items-center justify-between gap-2">
-              <div>
+              <div className="flex items-center gap-1.5">
                 {currentSprintWord.level && (
                   <LevelBadge level={currentSprintWord.level} size="sm" />
+                )}
+                {currentSprintWord.wordType && (
+                  <WordTypeBadge wordType={currentSprintWord.wordType} size="sm" />
                 )}
               </div>
               <button
@@ -1434,19 +1547,13 @@ export function ReviewView({
               </button>
             </div>
 
-            {currentSprintWord.imageUrl && !sprintImageError && (
-              <div className="mx-auto mt-2 aspect-[16/10] w-36 overflow-hidden rounded-xl border border-border/80 bg-surface-elevated shadow-sm">
-                <img
-                  src={currentSprintWord.imageUrl}
-                  alt=""
-                  loading="eager"
-                  onError={() => setSprintImageError(true)}
-                  className="h-full w-full object-cover"
-                />
-              </div>
-            )}
+            <WordIllustration
+              word={currentSprintWord}
+              variant="banner"
+              className="mx-auto mt-2 max-w-[160px] shadow-sm"
+            />
 
-            <div className={`${currentSprintWord.imageUrl && !sprintImageError ? 'py-4' : 'py-6'} text-center`}>
+            <div className="py-4 text-center">
               <p className="font-serif text-4xl font-semibold tracking-tight text-ink">
                 {currentSprintWord.english}
               </p>

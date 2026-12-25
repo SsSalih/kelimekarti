@@ -1,11 +1,11 @@
 import { useMemo, useState } from 'react';
 import {
+  BookmarkCheck,
   BookOpen,
   ChevronDown,
   ChevronUp,
   Layers,
   LayoutGrid,
-  Package,
   Play,
   Plus,
   Search,
@@ -13,54 +13,67 @@ import {
   Sparkles,
   X,
 } from 'lucide-react';
-import type { VocabWord, WordLevel } from '../types/vocab';
-import { shuffleArray, type ReviewDeckFilter } from '../lib/sessionEngine';
-import { WORD_LEVELS, LEVEL_META } from '../lib/levels';
-import { SEED_WORDS } from '../lib/seedData';
+import type { VocabWord, WordLevel, WordType } from '../types/vocab';
+import type { ReviewDeckFilter } from '../lib/sessionEngine';
+import { shuffleArray } from '../lib/sessionEngine';
+import {
+  LEVEL_META,
+  WORD_LEVELS,
+  WORD_TYPES,
+  WORD_TYPE_META,
+} from '../lib/levels';
+import { SEED_WORDS, getSeedWordsByLevel } from '../lib/seedData';
 import { useVocab } from '../context/VocabContext';
 import { isNeedsRefresh } from '../lib/decay';
 import { FlashCard3D } from './FlashCard3D';
-import { LevelBadge, TagBadge } from './TagBadge';
+import { LevelBadge, TagBadge, WordTypeBadge } from './TagBadge';
 
 type DeckChipFilter = 'all' | 'learning' | 'known' | 'decay';
-type LevelFilter = WordLevel | 'all' | 'unleveled';
+type LevelFilter = 'all' | WordLevel | 'other';
+type WordTypeFilter = 'all' | WordType | 'other';
 
-type SectionKey = WordLevel | 'unleveled';
+const SUBGROUP_INITIAL_LIMIT = 6;
+const SUBGROUP_LOAD_STEP = 12;
+const FLAT_INITIAL_LIMIT = 24;
+const FLAT_LOAD_STEP = 24;
 
 export interface DeckViewProps {
   onAddClick: () => void;
   onEditWord: (word: VocabWord) => void;
-  onStartReview: (filter: ReviewDeckFilter, level?: WordLevel | 'all') => void;
+  onOpenNotebook?: () => void;
+  onStartReview: (
+    filter: ReviewDeckFilter,
+    level?: WordLevel | 'all',
+    wordType?: WordType | 'all',
+  ) => void;
   onToast: (msg: string) => void;
 }
 
-function sortByOrder(items: VocabWord[], order: string[] | undefined): VocabWord[] {
-  if (!order || order.length === 0) return items;
-  const rank = new Map<string, number>();
-  order.forEach((id, idx) => rank.set(id, idx));
-  return [...items].sort((a, b) => {
-    const ra = rank.has(a.id) ? (rank.get(a.id) as number) : -1;
-    const rb = rank.has(b.id) ? (rank.get(b.id) as number) : -1;
-    return ra - rb;
-  });
+function normalizeWordKey(english: string): string {
+  return english.trim().toLowerCase().replace(/\s+/g, ' ');
 }
 
 export function DeckView({
   onAddClick,
   onEditWord,
+  onOpenNotebook,
   onStartReview,
   onToast,
 }: DeckViewProps) {
-  const { words, settings, isLoading, deleteWord, loadSeedDeck } = useVocab();
+  const { words, settings, isLoading, deleteWord, toggleNotebook, loadSeedDeck } =
+    useVocab();
   const [searchQuery, setSearchQuery] = useState('');
   const [activeFilter, setActiveFilter] = useState<DeckChipFilter>('all');
   const [levelFilter, setLevelFilter] = useState<LevelFilter>('all');
+  const [wordTypeFilter, setWordTypeFilter] = useState<WordTypeFilter>('all');
   const [selectedTag, setSelectedTag] = useState<string | null>(null);
   const [groupedByLevel, setGroupedByLevel] = useState(true);
   const [packsOpen, setPacksOpen] = useState(false);
-  const [seedingTarget, setSeedingTarget] = useState<WordLevel | 'all' | null>(null);
-  const [globalOrder, setGlobalOrder] = useState<string[] | undefined>(undefined);
-  const [levelOrders, setLevelOrders] = useState<Partial<Record<SectionKey, string[]>>>({});
+  const [seedingTarget, setSeedingTarget] = useState<string | null>(null);
+  const [globalOrderMap, setGlobalOrderMap] = useState<Map<string, number> | null>(null);
+  const [sectionOrderMaps, setSectionOrderMaps] = useState<Record<string, Map<string, number>>>({});
+  const [visibleLimits, setVisibleLimits] = useState<Record<string, number>>({});
+  const [flatLimit, setFlatLimit] = useState(FLAT_INITIAL_LIMIT);
 
   const counts = useMemo(() => {
     let known = 0;
@@ -82,53 +95,76 @@ export function DeckView({
   }, [words, settings.decayHalfLifeDays]);
 
   const levelCounts = useMemo(() => {
-    const map: Record<WordLevel, number> = {
+    const map: Record<WordLevel | 'other', number> = {
       A1: 0,
       A2: 0,
       B1: 0,
       B2: 0,
       C1: 0,
       C2: 0,
+      other: 0,
     };
-    let unleveled = 0;
-
     for (const word of words) {
-      if (word.level) {
+      if (word.level && word.level in map) {
         map[word.level] += 1;
       } else {
-        unleveled += 1;
+        map.other += 1;
+      }
+    }
+    return map;
+  }, [words]);
+
+  const typeCounts = useMemo(() => {
+    const map: Record<WordType | 'other', number> = {
+      term: 0,
+      adjective: 0,
+      verb: 0,
+      other: 0,
+    };
+    for (const word of words) {
+      if (levelFilter === 'other' && word.level) continue;
+      if (levelFilter !== 'all' && levelFilter !== 'other' && word.level !== levelFilter) {
+        continue;
+      }
+      if (word.wordType && word.wordType in map) {
+        map[word.wordType] += 1;
+      } else {
+        map.other += 1;
+      }
+    }
+    return map;
+  }, [words, levelFilter]);
+
+  const seedCoverageByLevel = useMemo(() => {
+    const existingKeys = new Set(words.map((w) => normalizeWordKey(w.english)));
+    const result: Record<
+      WordLevel,
+      { have: number; total: number; term: number; adjective: number; verb: number }
+    > = {
+      A1: { have: 0, total: 0, term: 0, adjective: 0, verb: 0 },
+      A2: { have: 0, total: 0, term: 0, adjective: 0, verb: 0 },
+      B1: { have: 0, total: 0, term: 0, adjective: 0, verb: 0 },
+      B2: { have: 0, total: 0, term: 0, adjective: 0, verb: 0 },
+      C1: { have: 0, total: 0, term: 0, adjective: 0, verb: 0 },
+      C2: { have: 0, total: 0, term: 0, adjective: 0, verb: 0 },
+    };
+
+    for (const lvl of WORD_LEVELS) {
+      const seeds = getSeedWordsByLevel(lvl);
+      result[lvl].total = seeds.length;
+      for (const seed of seeds) {
+        if (existingKeys.has(normalizeWordKey(seed.english))) {
+          result[lvl].have += 1;
+        }
+        if (seed.wordType === 'term') result[lvl].term += 1;
+        else if (seed.wordType === 'adjective') result[lvl].adjective += 1;
+        else if (seed.wordType === 'verb') result[lvl].verb += 1;
       }
     }
 
-    return { ...map, unleveled, all: words.length };
+    const totalHave = WORD_LEVELS.reduce((acc, lvl) => acc + result[lvl].have, 0);
+    return { byLevel: result, totalHave, totalSeeds: SEED_WORDS.length };
   }, [words]);
-
-  const seedCoverageByLevel = useMemo(() => {
-    const existingKeys = new Set(
-      words.map((w) => w.english.trim().toLowerCase())
-    );
-    const coverage = {} as Record<WordLevel, { existing: number; total: number }>;
-
-    for (const level of WORD_LEVELS) {
-      const levelSeeds = SEED_WORDS.filter((s) => s.level === level);
-      const existing = levelSeeds.reduce(
-        (acc, seed) => acc + (existingKeys.has(seed.english.trim().toLowerCase()) ? 1 : 0),
-        0
-      );
-      coverage[level] = { existing, total: levelSeeds.length };
-    }
-    return coverage;
-  }, [words]);
-
-  const totalSeedCoverage = useMemo(() => {
-    let existing = 0;
-    let total = 0;
-    for (const level of WORD_LEVELS) {
-      existing += seedCoverageByLevel[level].existing;
-      total += seedCoverageByLevel[level].total;
-    }
-    return { existing, total };
-  }, [seedCoverageByLevel]);
 
   const allTags = useMemo(() => {
     const tagCounts = new Map<string, number>();
@@ -139,13 +175,14 @@ export function DeckView({
     }
     return Array.from(tagCounts.entries())
       .sort((a, b) => b[1] - a[1] || a[0].localeCompare(b[0], 'tr-TR'))
+      .slice(0, 18)
       .map(([tag]) => tag);
   }, [words]);
 
   const filteredWords = useMemo(() => {
     const q = searchQuery.trim().toLocaleLowerCase('tr-TR');
 
-    return words.filter((word) => {
+    const base = words.filter((word) => {
       if (activeFilter === 'learning' && word.status !== 'learning') {
         return false;
       }
@@ -158,10 +195,24 @@ export function DeckView({
       ) {
         return false;
       }
-      if (levelFilter === 'unleveled' && word.level) {
+      if (levelFilter === 'other' && word.level) {
         return false;
       }
-      if (levelFilter !== 'all' && levelFilter !== 'unleveled' && word.level !== levelFilter) {
+      if (
+        levelFilter !== 'all' &&
+        levelFilter !== 'other' &&
+        word.level !== levelFilter
+      ) {
+        return false;
+      }
+      if (wordTypeFilter === 'other' && word.wordType) {
+        return false;
+      }
+      if (
+        wordTypeFilter !== 'all' &&
+        wordTypeFilter !== 'other' &&
+        word.wordType !== wordTypeFilter
+      ) {
         return false;
       }
       if (selectedTag && !word.tags.includes(selectedTag)) {
@@ -170,6 +221,7 @@ export function DeckView({
       if (!q) return true;
 
       const levelTitle = word.level ? LEVEL_META[word.level].title : '';
+      const typeLabel = word.wordType ? WORD_TYPE_META[word.wordType].label : '';
       const haystack = [
         word.english,
         word.turkish,
@@ -177,6 +229,7 @@ export function DeckView({
         word.phonetic ?? '',
         word.level ?? '',
         levelTitle,
+        typeLabel,
         word.tags.join(' '),
       ]
         .join(' ')
@@ -184,57 +237,102 @@ export function DeckView({
 
       return haystack.includes(q);
     });
-  }, [words, activeFilter, levelFilter, selectedTag, searchQuery, settings.decayHalfLifeDays]);
 
-  const orderedFlatWords = useMemo(
-    () => sortByOrder(filteredWords, globalOrder),
-    [filteredWords, globalOrder]
-  );
+    if (!globalOrderMap) return base;
+
+    return [...base].sort((a, b) => {
+      const rankA = globalOrderMap.get(a.id) ?? Number.MAX_SAFE_INTEGER;
+      const rankB = globalOrderMap.get(b.id) ?? Number.MAX_SAFE_INTEGER;
+      return rankA - rankB;
+    });
+  }, [
+    words,
+    activeFilter,
+    levelFilter,
+    wordTypeFilter,
+    selectedTag,
+    searchQuery,
+    settings.decayHalfLifeDays,
+    globalOrderMap,
+  ]);
 
   const groupedSections = useMemo(() => {
-    const buckets: Record<SectionKey, VocabWord[]> = {
-      A1: [],
-      A2: [],
-      B1: [],
-      B2: [],
-      C1: [],
-      C2: [],
-      unleveled: [],
-    };
-
+    const bucketMap = new Map<WordLevel | 'other', VocabWord[]>();
     for (const word of filteredWords) {
-      if (word.level) {
-        buckets[word.level].push(word);
-      } else {
-        buckets.unleveled.push(word);
-      }
+      const key: WordLevel | 'other' = word.level ?? 'other';
+      const list = bucketMap.get(key) ?? [];
+      list.push(word);
+      bucketMap.set(key, list);
     }
 
-    const keys: SectionKey[] = [...WORD_LEVELS, 'unleveled'];
-    return keys
-      .filter((key) => buckets[key].length > 0)
-      .map((key) => ({
-        key,
-        words: sortByOrder(buckets[key], levelOrders[key] ?? globalOrder),
-      }));
-  }, [filteredWords, levelOrders, globalOrder]);
+    const orderedKeys: Array<WordLevel | 'other'> = [
+      ...WORD_LEVELS,
+      'other',
+    ];
 
-  const handleLoadSeedAll = async () => {
-    setSeedingTarget('all');
-    try {
-      const added = await loadSeedDeck(undefined, { status: 'learning', shuffle: true });
-      if (added > 0) {
-        onToast(`${added} resimli kelime karışık olarak eklendi`);
-      } else {
-        onToast('Tüm seviye paketleri zaten destede mevcut');
-      }
-    } finally {
-      setSeedingTarget(null);
-    }
-  };
+    return orderedKeys
+      .map((key) => {
+        const levelWords = bucketMap.get(key);
+        if (!levelWords || levelWords.length === 0) return null;
 
-  const handleLoadSeedLevel = async (level: WordLevel) => {
-    setSeedingTarget(level);
+        const subMap = new Map<WordType | 'other', VocabWord[]>();
+        for (const w of levelWords) {
+          const tKey: WordType | 'other' = w.wordType ?? 'other';
+          const list = subMap.get(tKey) ?? [];
+          list.push(w);
+          subMap.set(tKey, list);
+        }
+
+        const orderedSubKeys: Array<WordType | 'other'> = [
+          ...WORD_TYPES,
+          'other',
+        ];
+        const subgroups = orderedSubKeys
+          .map((tKey) => {
+            const items = subMap.get(tKey);
+            if (!items || items.length === 0) return null;
+            const sgKey = `${key}:${tKey}`;
+            const orderMap = sectionOrderMaps[sgKey] ?? sectionOrderMaps[key];
+            const sorted = orderMap
+              ? [...items].sort((a, b) => {
+                  const ra = orderMap.get(a.id) ?? Number.MAX_SAFE_INTEGER;
+                  const rb = orderMap.get(b.id) ?? Number.MAX_SAFE_INTEGER;
+                  return ra - rb;
+                })
+              : items;
+            return {
+              key: sgKey,
+              wordType: tKey,
+              words: sorted,
+            };
+          })
+          .filter(
+            (s): s is { key: string; wordType: WordType | 'other'; words: VocabWord[] } =>
+              s !== null,
+          );
+
+        return {
+          key,
+          level: key === 'other' ? null : key,
+          totalCount: levelWords.length,
+          subgroups,
+        };
+      })
+      .filter(
+        (
+          s,
+        ): s is {
+          key: WordLevel | 'other';
+          level: WordLevel | null;
+          totalCount: number;
+          subgroups: Array<{ key: string; wordType: WordType | 'other'; words: VocabWord[] }>;
+        } => s !== null,
+      );
+  }, [filteredWords, sectionOrderMaps]);
+
+  const handleLoadPack = async (level?: WordLevel) => {
+    const target = level ?? 'ALL';
+    setSeedingTarget(target);
     try {
       const added = await loadSeedDeck(undefined, {
         level,
@@ -242,27 +340,57 @@ export function DeckView({
         shuffle: true,
       });
       if (added > 0) {
-        onToast(`${level} · ${LEVEL_META[level].title}: ${added} kelime eklendi`);
+        onToast(
+          level
+            ? `${level} (${LEVEL_META[level].title}) paketinden ${added} kelime eklendi`
+            : `Tüm seviyelerden ${added} kelime karışık eklendi`,
+        );
       } else {
-        onToast(`${level} paketindeki tüm kelimeler zaten destede mevcut`);
+        onToast(
+          level
+            ? `${level} paketindeki tüm kelimeler zaten destede mevcut`
+            : 'Tüm örnek kelimeler zaten destede mevcut',
+        );
       }
     } finally {
       setSeedingTarget(null);
     }
   };
 
-  const handleGlobalShuffle = () => {
-    const nextOrder = shuffleArray(words.map((w) => w.id));
-    setGlobalOrder(nextOrder);
-    setLevelOrders({});
-    onToast('Kart sırası karıştırıldı');
+  const handleShuffleAll = () => {
+    const shuffled = shuffleArray(words);
+    const map = new Map<string, number>();
+    shuffled.forEach((word, idx) => {
+      map.set(word.id, idx);
+    });
+    setGlobalOrderMap(map);
+    setSectionOrderMaps({});
+    onToast('Kelimeler her seviye ve alt grupta karıştırıldı');
   };
 
-  const handleLevelShuffle = (sectionKey: SectionKey, sectionWords: VocabWord[]) => {
-    const nextOrder = shuffleArray(sectionWords.map((w) => w.id));
-    setLevelOrders((prev) => ({ ...prev, [sectionKey]: nextOrder }));
-    const label = sectionKey === 'unleveled' ? 'Seviyesiz' : sectionKey;
-    onToast(`${label} kartları karıştırıldı`);
+  const handleShuffleSection = (sectionKey: string, sectionWords: readonly VocabWord[]) => {
+    const shuffled = shuffleArray(sectionWords);
+    const map = new Map<string, number>();
+    shuffled.forEach((word, idx) => {
+      map.set(word.id, idx);
+    });
+    setSectionOrderMaps((prev) => ({ ...prev, [sectionKey]: map }));
+    onToast('Grup sırası karıştırıldı');
+  };
+
+  const notebookCount = useMemo(
+    () => words.filter((w) => Boolean(w.inNotebook)).length,
+    [words],
+  );
+
+  const handleToggleNotebook = async (word: VocabWord) => {
+    const updated = await toggleNotebook(word.id);
+    if (!updated) return;
+    if (updated.inNotebook) {
+      onToast(`“${word.english}” Kelime Defterine eklendi`);
+    } else {
+      onToast(`“${word.english}” Kelime Defterinden çıkarıldı`);
+    }
   };
 
   const handleDelete = async (id: string) => {
@@ -274,7 +402,20 @@ export function DeckView({
     setSearchQuery('');
     setActiveFilter('all');
     setLevelFilter('all');
+    setWordTypeFilter('all');
     setSelectedTag(null);
+    setVisibleLimits({});
+    setFlatLimit(FLAT_INITIAL_LIMIT);
+  };
+
+  const expandSubgroup = (sgKey: string, total: number, showAll = false) => {
+    setVisibleLimits((prev) => {
+      const current = prev[sgKey] ?? SUBGROUP_INITIAL_LIMIT;
+      return {
+        ...prev,
+        [sgKey]: showAll ? total : Math.min(total, current + SUBGROUP_LOAD_STEP),
+      };
+    });
   };
 
   const filterChips: Array<{
@@ -312,68 +453,74 @@ export function DeckView({
   };
 
   const reviewFilterForChip: ReviewDeckFilter = activeFilter;
-  const reviewLevelForButton: WordLevel | 'all' =
-    levelFilter === 'all' || levelFilter === 'unleveled' ? 'all' : levelFilter;
+  const reviewLevelArg: WordLevel | 'all' =
+    levelFilter === 'all' || levelFilter === 'other' ? 'all' : levelFilter;
+  const reviewTypeArg: WordType | 'all' =
+    wordTypeFilter === 'all' || wordTypeFilter === 'other' ? 'all' : wordTypeFilter;
 
-  const renderLevelPacks = (compact = false) => (
+  const renderPacksShowcase = (standalone = false) => (
     <section
-      aria-label="Seviye paketleri"
-      className={`paper-card rounded-2xl ${compact ? 'p-4 sm:p-5' : 'p-4 sm:p-6'} space-y-4`}
+      aria-label="Seviye Paketleri"
+      className={
+        standalone
+          ? 'w-full space-y-4 text-left'
+          : 'paper-card rounded-2xl p-4 sm:p-5 space-y-4'
+      }
     >
       <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
         <div>
           <p className="font-mono text-[10px] font-medium uppercase tracking-[0.16em] text-ink-muted">
-            Resimli Koleksiyon · A1–C2
+            Hazır Koleksiyon
           </p>
           <h3 className="font-serif text-lg font-medium text-ink sm:text-xl">
-            Seviye Paketleri
+            Seviye Seviye Paketler ({seedCoverageByLevel.totalHave} / {seedCoverageByLevel.totalSeeds})
           </h3>
           <p className="mt-0.5 font-sans text-xs text-ink-muted">
-            İstediğin seviyeyi tek tıkla ekle veya 36 kelimenin tamamını karışık yükle.
+            Her seviye altında Terim, Sıfat ve Fiil alt gruplarıyla resimli kelimeler.
           </p>
         </div>
 
         <button
           type="button"
           disabled={seedingTarget !== null}
-          onClick={() => void handleLoadSeedAll()}
-          className="inline-flex shrink-0 items-center justify-center gap-2 rounded-xl bg-ink px-4 py-2.5 font-sans text-xs font-semibold text-surface shadow-sm transition-all hover:opacity-90 active:scale-[0.98] disabled:opacity-60 cursor-pointer"
+          onClick={() => void handleLoadPack()}
+          className="inline-flex shrink-0 items-center justify-center gap-2 rounded-xl bg-ink px-4 py-2.5 font-sans text-xs font-semibold text-surface shadow-sm transition-transform hover:opacity-95 active:scale-[0.98] disabled:opacity-60"
         >
           <Sparkles className="h-3.5 w-3.5 text-amber" />
-          <span>
-            {seedingTarget === 'all'
-              ? 'Ekleniyor…'
-              : `Tüm Seviyeleri Karışık Ekle (${totalSeedCoverage.total})`}
-          </span>
+          {seedingTarget === 'ALL'
+            ? 'Ekleniyor...'
+            : `Tüm Seviyeleri Karışık Ekle (${seedCoverageByLevel.totalSeeds})`}
         </button>
       </div>
 
       <div className="grid grid-cols-1 gap-2.5 sm:grid-cols-2 lg:grid-cols-3">
-        {WORD_LEVELS.map((level) => {
-          const meta = LEVEL_META[level];
-          const cov = seedCoverageByLevel[level];
-          const complete = cov.existing >= cov.total && cov.total > 0;
-          const pct = cov.total > 0 ? Math.round((cov.existing / cov.total) * 100) : 0;
-          const busy = seedingTarget === level || seedingTarget === 'all';
+        {WORD_LEVELS.map((lvl) => {
+          const meta = LEVEL_META[lvl];
+          const cov = seedCoverageByLevel.byLevel[lvl];
+          const isComplete = cov.have >= cov.total && cov.total > 0;
+          const pct = cov.total > 0 ? Math.round((cov.have / cov.total) * 100) : 0;
+          const busy = seedingTarget === lvl;
 
           return (
             <div
-              key={level}
-              className="flex flex-col justify-between gap-2.5 rounded-xl border border-border/80 bg-surface-elevated/60 p-3"
+              key={lvl}
+              className="flex flex-col justify-between gap-2.5 rounded-xl border border-border bg-bg/65 p-3.5"
             >
               <div className="space-y-1.5">
                 <div className="flex items-center justify-between gap-2">
-                  <LevelBadge level={level} showTitle size="sm" />
-                  <span className="rounded-full border border-border/80 bg-surface px-2 py-0.5 font-mono text-[10px] font-semibold tabular-nums text-ink-muted">
-                    {cov.existing}/{cov.total}
+                  <LevelBadge level={lvl} showTitle size="sm" />
+                  <span className="font-mono text-[10.5px] font-semibold tabular-nums text-ink-muted">
+                    {cov.have}/{cov.total}
                   </span>
                 </div>
                 <p className="font-sans text-[11px] leading-snug text-ink-muted">
-                  {meta.description}
+                  {cov.term} Terim · {cov.adjective} Sıfat · {cov.verb} Fiil
                 </p>
-                <div className="h-1 w-full overflow-hidden rounded-full bg-border/60">
+                <div className="h-1.5 w-full overflow-hidden rounded-full bg-surface-elevated">
                   <div
-                    className={`h-full rounded-full transition-all duration-300 ${meta.dotClass}`}
+                    className={`h-full rounded-full transition-all duration-300 ${
+                      isComplete ? 'bg-emerald' : meta.dotClass
+                    }`}
                     style={{ width: `${pct}%` }}
                   />
                 </div>
@@ -381,19 +528,19 @@ export function DeckView({
 
               <button
                 type="button"
-                disabled={busy || complete}
-                onClick={() => void handleLoadSeedLevel(level)}
-                className={`inline-flex w-full items-center justify-center gap-1.5 rounded-lg border px-2.5 py-1.5 font-sans text-[11px] font-semibold transition-all active:scale-[0.98] ${
-                  complete
-                    ? 'border-emerald/30 bg-[var(--emerald-soft)] text-emerald cursor-default'
-                    : 'border-border bg-surface text-ink hover:border-ink/35 cursor-pointer disabled:opacity-60'
+                disabled={seedingTarget !== null || isComplete}
+                onClick={() => void handleLoadPack(lvl)}
+                className={`inline-flex w-full items-center justify-center gap-1.5 rounded-lg border px-2.5 py-1.5 font-sans text-[11px] font-semibold transition-all active:scale-[0.98] disabled:cursor-default ${
+                  isComplete
+                    ? 'border-emerald/30 bg-[var(--emerald-soft)] text-emerald'
+                    : 'border-border bg-surface text-ink hover:border-ink/35'
                 }`}
               >
-                {seedingTarget === level
-                  ? 'Ekleniyor…'
-                  : complete
+                {busy
+                  ? 'Ekleniyor...'
+                  : isComplete
                     ? 'Paket Tamamlandı'
-                    : `${level} Paketini Ekle (+${cov.total - cov.existing})`}
+                    : `${lvl} Eksiklerini Ekle (${cov.total - cov.have})`}
               </button>
             </div>
           );
@@ -412,7 +559,7 @@ export function DeckView({
     );
   }
 
-  let flipHintConsumed = false;
+  const visibleFlatWords = filteredWords.slice(0, flatLimit);
 
   return (
     <div className="space-y-4 pb-4">
@@ -477,9 +624,8 @@ export function DeckView({
 
       {/* Deck Empty State */}
       {words.length === 0 ? (
-        <div className="space-y-4">
-          <section className="paper-card mx-auto flex max-w-xl flex-col items-center rounded-3xl px-6 py-9 text-center md:py-11">
-            {/* Tactile stacked paper-card illustration */}
+        <section className="paper-card mx-auto flex max-w-4xl flex-col items-center gap-6 rounded-3xl px-5 py-8 text-center sm:px-7 sm:py-10">
+          <div className="flex flex-col items-center">
             <div className="relative mb-5 flex h-24 w-36 items-center justify-center">
               <div className="absolute h-18 w-28 -rotate-6 rounded-2xl border border-border bg-surface-elevated shadow-sm" />
               <div className="absolute h-18 w-28 rotate-3 rounded-2xl border border-border bg-bg shadow-sm" />
@@ -494,34 +640,23 @@ export function DeckView({
             <h3 className="font-serif text-2xl font-medium text-ink">
               Mürekkebin henüz taze
             </h3>
-            <p className="mt-2 max-w-[340px] font-sans text-xs leading-relaxed text-ink-muted">
-              Kendi İngilizce-Türkçe kelimelerini ekle ya da aşağıdaki A1–C2 resimli
-              seviye paketlerinden birini seçerek hemen başla.
+            <p className="mt-1.5 max-w-[400px] font-sans text-xs leading-relaxed text-ink-muted">
+              A1&apos;den C2&apos;ye kadar Terim, Sıfat ve Fiil alt gruplarına
+              ayrılmış {SEED_WORDS.length} resimli kelimeyi hemen yükleyebilirsin.
             </p>
+          </div>
 
-            <div className="mt-5 flex w-full max-w-sm flex-col gap-2 sm:flex-row">
-              <button
-                type="button"
-                disabled={seedingTarget !== null}
-                onClick={() => void handleLoadSeedAll()}
-                className="flex w-full items-center justify-center gap-2 rounded-xl bg-ink px-4 py-3 font-sans text-sm font-semibold text-surface shadow-sm transition-transform active:scale-[0.98] disabled:opacity-60 cursor-pointer"
-              >
-                <Sparkles className="h-4 w-4 text-amber" />
-                {seedingTarget === 'all' ? 'Yükleniyor…' : '36 Karışık Kelime Ekle'}
-              </button>
-              <button
-                type="button"
-                onClick={onAddClick}
-                className="flex w-full items-center justify-center gap-2 rounded-xl border border-border bg-surface-elevated px-4 py-3 font-sans text-sm font-semibold text-ink transition-colors hover:border-ink/30 active:scale-[0.98] cursor-pointer"
-              >
-                <Plus className="h-4 w-4" />
-                İlk Kelimeni Ekle
-              </button>
-            </div>
-          </section>
+          {renderPacksShowcase(true)}
 
-          {renderLevelPacks(false)}
-        </div>
+          <button
+            type="button"
+            onClick={onAddClick}
+            className="inline-flex items-center justify-center gap-2 rounded-xl border border-border bg-surface-elevated px-5 py-2.5 font-sans text-xs font-semibold text-ink transition-colors hover:border-ink/30 active:scale-[0.98]"
+          >
+            <Plus className="h-4 w-4" />
+            Ya da Kendi Kelimeni Ekle
+          </button>
+        </section>
       ) : (
         <>
           {/* Search Bar & Status Filter Chips Toolbar */}
@@ -532,7 +667,7 @@ export function DeckView({
                 type="search"
                 value={searchQuery}
                 onChange={(e) => setSearchQuery(e.target.value)}
-                placeholder="Kelime, anlam, seviye veya etiket ara..."
+                placeholder="Kelime, anlam, seviye, tür veya etiket ara..."
                 aria-label="Kelime destesinde ara"
                 className="w-full rounded-xl border border-border bg-surface py-2.5 pl-10 pr-9 font-sans text-sm text-ink placeholder:text-ink-muted/60 focus:border-ink/40 focus:outline-none focus:ring-2 focus:ring-ink/10"
               />
@@ -548,14 +683,13 @@ export function DeckView({
               )}
             </div>
 
-            {/* Horizontal Status Filter Chips */}
             <div className="-mx-4 flex gap-2 overflow-x-auto px-4 pb-1 md:mx-0 md:flex-wrap md:px-0 md:pb-0 [scrollbar-width:none] [&::-webkit-scrollbar]:hidden">
               {filterChips.map((chip) => (
                 <button
                   key={chip.key}
                   type="button"
                   onClick={() => setActiveFilter(chip.key)}
-                  className={`inline-flex shrink-0 items-center gap-1.5 rounded-full border px-3 py-1.5 font-sans text-xs font-semibold transition-all active:scale-95 cursor-pointer ${getChipClasses(chip.key, chip.tone)}`}
+                  className={`inline-flex shrink-0 items-center gap-1.5 rounded-full border px-3 py-1.5 font-sans text-xs font-semibold transition-all active:scale-95 ${getChipClasses(chip.key, chip.tone)}`}
                 >
                   <span>{chip.label}</span>
                   <span className="rounded-full bg-current/15 px-1.5 py-0.5 font-mono text-[10px] leading-none tabular-nums">
@@ -566,68 +700,140 @@ export function DeckView({
             </div>
           </div>
 
-          {/* Level Filter Strip */}
-          <div
-            aria-label="Seviye filtresi"
-            className="-mx-4 flex items-center gap-1.5 overflow-x-auto px-4 pb-1 md:mx-0 md:flex-wrap md:px-0 md:pb-0 [scrollbar-width:none] [&::-webkit-scrollbar]:hidden"
-          >
-            <button
-              type="button"
-              onClick={() => setLevelFilter('all')}
-              className={`inline-flex shrink-0 items-center gap-1.5 rounded-full border px-3 py-1 font-sans text-xs font-semibold transition-all active:scale-95 cursor-pointer ${
-                levelFilter === 'all'
-                  ? 'border-ink bg-ink text-surface shadow-sm'
-                  : 'border-border bg-surface text-ink-muted hover:border-ink/30 hover:text-ink'
-              }`}
-            >
-              <span>Tümü</span>
-              <span className="rounded-full bg-current/15 px-1.5 py-0.5 font-mono text-[10px] leading-none tabular-nums">
-                {levelCounts.all}
-              </span>
-            </button>
-
-            {WORD_LEVELS.map((level) => {
-              const meta = LEVEL_META[level];
-              const active = levelFilter === level;
-              return (
-                <button
-                  key={level}
-                  type="button"
-                  onClick={() => setLevelFilter((prev) => (prev === level ? 'all' : level))}
-                  title={`${level} · ${meta.title}`}
-                  className={`inline-flex shrink-0 items-center gap-1.5 rounded-full border px-2.5 py-1 font-mono text-xs font-semibold transition-all active:scale-95 cursor-pointer ${
-                    active
-                      ? 'border-ink bg-ink text-surface shadow-sm'
-                      : `${meta.badgeClass} hover:brightness-95`
-                  }`}
-                >
-                  <span className={`h-1.5 w-1.5 rounded-full ${active ? 'bg-surface' : meta.dotClass}`} />
-                  <span>{level}</span>
-                  <span className="rounded-full bg-current/15 px-1.5 py-0.5 text-[10px] leading-none tabular-nums">
-                    {levelCounts[level]}
-                  </span>
-                </button>
-              );
-            })}
-
-            {levelCounts.unleveled > 0 && (
+          {/* Level Filter Strip + WordType Subgroup Filter Strip */}
+          <div className="space-y-2">
+            <div className="-mx-4 flex items-center gap-1.5 overflow-x-auto px-4 pb-1 md:mx-0 md:flex-wrap md:px-0 md:pb-0 [scrollbar-width:none] [&::-webkit-scrollbar]:hidden">
               <button
                 type="button"
-                onClick={() =>
-                  setLevelFilter((prev) => (prev === 'unleveled' ? 'all' : 'unleveled'))
-                }
-                className={`inline-flex shrink-0 items-center gap-1.5 rounded-full border px-2.5 py-1 font-sans text-xs font-semibold transition-all active:scale-95 cursor-pointer ${
-                  levelFilter === 'unleveled'
+                onClick={() => setLevelFilter('all')}
+                className={`inline-flex shrink-0 items-center gap-1.5 rounded-full border px-3 py-1 font-sans text-[11px] font-semibold transition-all active:scale-95 ${
+                  levelFilter === 'all'
                     ? 'border-ink bg-ink text-surface shadow-sm'
                     : 'border-border bg-surface text-ink-muted hover:border-ink/30 hover:text-ink'
                 }`}
               >
-                <span>Diğer</span>
+                <span>Tüm Seviyeler</span>
                 <span className="rounded-full bg-current/15 px-1.5 py-0.5 font-mono text-[10px] leading-none tabular-nums">
-                  {levelCounts.unleveled}
+                  {words.length}
                 </span>
               </button>
-            )}
+
+              {WORD_LEVELS.map((lvl) => {
+                const active = levelFilter === lvl;
+                const meta = LEVEL_META[lvl];
+                return (
+                  <button
+                    key={lvl}
+                    type="button"
+                    onClick={() =>
+                      setLevelFilter((prev) => (prev === lvl ? 'all' : lvl))
+                    }
+                    className={`inline-flex shrink-0 items-center gap-1.5 rounded-full border px-2.5 py-1 font-mono text-[11px] font-semibold transition-all active:scale-95 ${
+                      active
+                        ? 'border-ink bg-ink text-surface shadow-sm'
+                        : `${meta.badgeClass} hover:border-ink/35`
+                    }`}
+                  >
+                    <span
+                      aria-hidden="true"
+                      className={`h-1.5 w-1.5 rounded-full ${
+                        active ? 'bg-surface' : meta.dotClass
+                      }`}
+                    />
+                    <span>{lvl}</span>
+                    <span className="rounded-full bg-current/15 px-1.5 py-0.5 text-[10px] leading-none tabular-nums">
+                      {levelCounts[lvl]}
+                    </span>
+                  </button>
+                );
+              })}
+
+              {levelCounts.other > 0 && (
+                <button
+                  type="button"
+                  onClick={() =>
+                    setLevelFilter((prev) => (prev === 'other' ? 'all' : 'other'))
+                  }
+                  className={`inline-flex shrink-0 items-center gap-1.5 rounded-full border px-2.5 py-1 font-sans text-[11px] font-semibold transition-all active:scale-95 ${
+                    levelFilter === 'other'
+                      ? 'border-ink bg-ink text-surface shadow-sm'
+                      : 'border-border bg-surface text-ink-muted hover:border-ink/30 hover:text-ink'
+                  }`}
+                >
+                  <span>Diğer</span>
+                  <span className="rounded-full bg-current/15 px-1.5 py-0.5 font-mono text-[10px] leading-none tabular-nums">
+                    {levelCounts.other}
+                  </span>
+                </button>
+              )}
+            </div>
+
+            {/* WordType Subgroup Filter Strip */}
+            <div className="-mx-4 flex items-center gap-1.5 overflow-x-auto px-4 pb-1 md:mx-0 md:flex-wrap md:px-0 md:pb-0 [scrollbar-width:none] [&::-webkit-scrollbar]:hidden">
+              <span className="mr-1 shrink-0 font-mono text-[10px] font-semibold uppercase tracking-wider text-ink-muted">
+                Alt Grup:
+              </span>
+              <button
+                type="button"
+                onClick={() => setWordTypeFilter('all')}
+                className={`inline-flex shrink-0 items-center gap-1.5 rounded-full border px-2.5 py-1 font-sans text-[11px] font-semibold transition-all active:scale-95 ${
+                  wordTypeFilter === 'all'
+                    ? 'border-ink bg-ink text-surface shadow-sm'
+                    : 'border-border bg-surface text-ink-muted hover:border-ink/30 hover:text-ink'
+                }`}
+              >
+                <span>Tümü</span>
+              </button>
+
+              {WORD_TYPES.map((wt) => {
+                const active = wordTypeFilter === wt;
+                const meta = WORD_TYPE_META[wt];
+                return (
+                  <button
+                    key={wt}
+                    type="button"
+                    onClick={() =>
+                      setWordTypeFilter((prev) => (prev === wt ? 'all' : wt))
+                    }
+                    className={`inline-flex shrink-0 items-center gap-1.5 rounded-full border px-2.5 py-1 font-sans text-[11px] font-semibold transition-all active:scale-95 ${
+                      active
+                        ? 'border-ink bg-ink text-surface shadow-sm'
+                        : `${meta.badgeClass} hover:border-ink/35`
+                    }`}
+                  >
+                    <span
+                      aria-hidden="true"
+                      className={`h-1.5 w-1.5 rounded-full ${
+                        active ? 'bg-surface' : meta.dotClass
+                      }`}
+                    />
+                    <span>{meta.pluralLabel}</span>
+                    <span className="rounded-full bg-current/15 px-1.5 py-0.5 font-mono text-[10px] leading-none tabular-nums">
+                      {typeCounts[wt]}
+                    </span>
+                  </button>
+                );
+              })}
+
+              {typeCounts.other > 0 && (
+                <button
+                  type="button"
+                  onClick={() =>
+                    setWordTypeFilter((prev) => (prev === 'other' ? 'all' : 'other'))
+                  }
+                  className={`inline-flex shrink-0 items-center gap-1.5 rounded-full border px-2.5 py-1 font-sans text-[11px] font-semibold transition-all active:scale-95 ${
+                    wordTypeFilter === 'other'
+                      ? 'border-ink bg-ink text-surface shadow-sm'
+                      : 'border-border bg-surface text-ink-muted hover:border-ink/30 hover:text-ink'
+                  }`}
+                >
+                  <span>Diğer</span>
+                  <span className="rounded-full bg-current/15 px-1.5 py-0.5 font-mono text-[10px] leading-none tabular-nums">
+                    {typeCounts.other}
+                  </span>
+                </button>
+              )}
+            </div>
           </div>
 
           {/* Optional Tag Pills */}
@@ -655,89 +861,104 @@ export function DeckView({
             </div>
           )}
 
-          {/* View Controls & Quick Actions Toolbar */}
-          <div className="flex flex-wrap items-center justify-between gap-2">
+          {/* Action Toolbar */}
+          <div className="flex flex-wrap items-center justify-between gap-2.5">
             <div className="flex flex-wrap items-center gap-2">
-              <div className="inline-flex rounded-xl border border-border bg-surface-elevated p-0.5">
+              <span className="font-mono text-[11px] tabular-nums text-ink-muted">
+                {filteredWords.length} kart
+              </span>
+
+              <div className="inline-flex items-center rounded-full border border-border bg-surface p-0.5">
                 <button
                   type="button"
                   onClick={() => setGroupedByLevel(true)}
                   aria-pressed={groupedByLevel}
-                  className={`inline-flex items-center gap-1.5 rounded-lg px-2.5 py-1 font-sans text-[11px] font-semibold transition-colors cursor-pointer ${
+                  className={`inline-flex items-center gap-1 rounded-full px-2.5 py-1 font-sans text-[11px] font-semibold transition-all ${
                     groupedByLevel
-                      ? 'bg-surface text-ink shadow-sm'
+                      ? 'bg-ink text-surface shadow-sm'
                       : 'text-ink-muted hover:text-ink'
                   }`}
                 >
-                  <Layers className="h-3.5 w-3.5" />
+                  <Layers className="h-3 w-3" />
                   Seviyeli
                 </button>
                 <button
                   type="button"
                   onClick={() => setGroupedByLevel(false)}
                   aria-pressed={!groupedByLevel}
-                  className={`inline-flex items-center gap-1.5 rounded-lg px-2.5 py-1 font-sans text-[11px] font-semibold transition-colors cursor-pointer ${
+                  className={`inline-flex items-center gap-1 rounded-full px-2.5 py-1 font-sans text-[11px] font-semibold transition-all ${
                     !groupedByLevel
-                      ? 'bg-surface text-ink shadow-sm'
+                      ? 'bg-ink text-surface shadow-sm'
                       : 'text-ink-muted hover:text-ink'
                   }`}
                 >
-                  <LayoutGrid className="h-3.5 w-3.5" />
+                  <LayoutGrid className="h-3 w-3" />
                   Düz Liste
                 </button>
               </div>
 
               <button
                 type="button"
-                onClick={handleGlobalShuffle}
-                className="inline-flex items-center gap-1.5 rounded-xl border border-border bg-surface px-2.5 py-1.5 font-sans text-[11px] font-semibold text-ink transition-colors hover:border-ink/35 active:scale-95 cursor-pointer"
+                onClick={handleShuffleAll}
+                className="inline-flex items-center gap-1.5 rounded-full border border-border bg-surface px-3 py-1 font-sans text-[11px] font-semibold text-ink transition-all hover:border-ink/35 active:scale-95"
               >
-                <Shuffle className="h-3.5 w-3.5 text-terracotta" />
+                <Shuffle className="h-3 w-3 text-terracotta" />
                 Karıştır
               </button>
+
+              {onOpenNotebook && (
+                <button
+                  type="button"
+                  onClick={onOpenNotebook}
+                  className="inline-flex items-center gap-1.5 rounded-full border border-terracotta/35 bg-[var(--terracotta-soft)] px-3 py-1 font-sans text-[11px] font-semibold text-terracotta transition-all hover:border-terracotta/65 active:scale-95"
+                >
+                  <BookmarkCheck className="h-3 w-3" />
+                  <span>Kelime Defterim</span>
+                  <span className="rounded-full bg-terracotta/15 px-1.5 py-0.5 font-mono text-[10px] leading-none tabular-nums">
+                    {notebookCount}
+                  </span>
+                </button>
+              )}
 
               <button
                 type="button"
                 onClick={() => setPacksOpen((prev) => !prev)}
                 aria-expanded={packsOpen}
-                className={`inline-flex items-center gap-1.5 rounded-xl border px-2.5 py-1.5 font-sans text-[11px] font-semibold transition-colors active:scale-95 cursor-pointer ${
+                className={`inline-flex items-center gap-1.5 rounded-full border px-3 py-1 font-sans text-[11px] font-semibold transition-all active:scale-95 ${
                   packsOpen
-                    ? 'border-amber bg-[var(--amber-soft)] text-amber'
-                    : 'border-amber/40 bg-[var(--amber-soft)]/70 text-amber hover:border-amber/70'
+                    ? 'border-amber/50 bg-[var(--amber-soft)] text-amber'
+                    : 'border-border bg-surface text-ink hover:border-ink/35'
                 }`}
               >
-                <Package className="h-3.5 w-3.5" />
+                <Sparkles className="h-3 w-3 text-amber" />
                 <span>Seviye Paketleri</span>
                 <span className="font-mono text-[10px] opacity-80">
-                  {totalSeedCoverage.existing}/{totalSeedCoverage.total}
+                  {seedCoverageByLevel.totalHave}/{seedCoverageByLevel.totalSeeds}
                 </span>
                 {packsOpen ? (
-                  <ChevronUp className="h-3.5 w-3.5" />
+                  <ChevronUp className="h-3 w-3" />
                 ) : (
-                  <ChevronDown className="h-3.5 w-3.5" />
+                  <ChevronDown className="h-3 w-3" />
                 )}
               </button>
             </div>
 
             {filteredWords.length > 0 && (
-              <div className="flex items-center gap-2.5">
-                <span className="font-mono text-[11px] tabular-nums text-ink-muted">
-                  {filteredWords.length} kart
-                </span>
-                <button
-                  type="button"
-                  onClick={() => onStartReview(reviewFilterForChip, reviewLevelForButton)}
-                  className="inline-flex items-center gap-1.5 rounded-full border border-emerald/40 bg-[var(--emerald-soft)] px-3.5 py-1.5 font-sans text-xs font-semibold text-emerald transition-all hover:border-emerald/70 active:scale-95 cursor-pointer"
-                >
-                  <Play className="h-3 w-3 fill-current" />
-                  Bu Seti Tekrar Et
-                </button>
-              </div>
+              <button
+                type="button"
+                onClick={() =>
+                  onStartReview(reviewFilterForChip, reviewLevelArg, reviewTypeArg)
+                }
+                className="inline-flex items-center gap-1.5 rounded-full border border-emerald/40 bg-[var(--emerald-soft)] px-3.5 py-1.5 font-sans text-xs font-semibold text-emerald transition-all hover:border-emerald/70 active:scale-95"
+              >
+                <Play className="h-3 w-3 fill-current" />
+                Bu Seti Tekrar Et
+              </button>
             )}
           </div>
 
           {/* Collapsible Seviye Paketleri Drawer */}
-          {packsOpen && renderLevelPacks(true)}
+          {packsOpen && renderPacksShowcase(false)}
 
           {/* Card Stack or Filter-Empty State */}
           {filteredWords.length === 0 ? (
@@ -753,48 +974,52 @@ export function DeckView({
               <button
                 type="button"
                 onClick={clearFilters}
-                className="mt-4 rounded-xl border border-border bg-surface-elevated px-4 py-2 font-sans text-xs font-semibold text-ink transition-colors hover:border-ink/30 active:scale-95 cursor-pointer"
+                className="mt-4 rounded-xl border border-border bg-surface-elevated px-4 py-2 font-sans text-xs font-semibold text-ink transition-colors hover:border-ink/30 active:scale-95"
               >
                 Filtreleri Temizle
               </button>
             </section>
           ) : groupedByLevel ? (
-            <div className="space-y-7 pt-1">
-              {groupedSections.map(({ key, words: sectionWords }) => {
-                const isUnleveled = key === 'unleveled';
-                const meta = isUnleveled ? null : LEVEL_META[key];
-
+            <div className="space-y-8">
+              {groupedSections.map((section) => {
+                const meta = section.level ? LEVEL_META[section.level] : null;
                 return (
-                  <section key={key} className="space-y-3">
-                    <div className="flex flex-col gap-2.5 border-b border-border/80 pb-2.5 sm:flex-row sm:items-end sm:justify-between">
-                      <div className="min-w-0 space-y-1">
+                  <section key={section.key} className="space-y-4">
+                    {/* Level Section Header */}
+                    <header className="flex flex-col gap-2 border-b border-border/80 pb-2.5 sm:flex-row sm:items-end sm:justify-between">
+                      <div className="space-y-0.5">
                         <div className="flex flex-wrap items-center gap-2">
-                          {isUnleveled ? (
-                            <span className="inline-flex items-center rounded-full border border-border bg-surface-elevated px-2.5 py-0.5 font-mono text-[11px] font-semibold text-ink-muted">
-                              Seviyesiz
-                            </span>
+                          {section.level ? (
+                            <LevelBadge level={section.level} size="sm" />
                           ) : (
-                            <LevelBadge level={key} size="md" />
+                            <span className="inline-flex items-center rounded-full border border-border bg-surface-elevated px-2 py-0.5 font-mono text-[9.5px] font-semibold uppercase tracking-[0.1em] text-ink-muted">
+                              Genel
+                            </span>
                           )}
-                          <h3 className="font-serif text-lg font-semibold leading-tight text-ink">
-                            {isUnleveled ? 'Genel Kartlar' : meta?.title}
+                          <h3 className="font-serif text-xl font-medium text-ink">
+                            {meta ? meta.title : 'Seviyesiz'}
                           </h3>
-                          <span className="rounded-full border border-border/80 bg-surface-elevated px-2 py-0.5 font-mono text-[10px] font-semibold tabular-nums text-ink-muted">
-                            {sectionWords.length} kelime
+                          <span className="rounded-full border border-border/70 bg-surface-elevated px-2 py-0.5 font-mono text-[10px] font-medium tabular-nums text-ink-muted">
+                            {section.totalCount} kelime
                           </span>
                         </div>
                         <p className="font-sans text-xs text-ink-muted">
-                          {isUnleveled
-                            ? 'Henüz CEFR seviyesi atanmamış kişisel kartların'
-                            : meta?.description}
+                          {meta
+                            ? meta.description
+                            : 'Henüz bir CEFR seviyesi atanmamış özel kartlar.'}
                         </p>
                       </div>
 
-                      <div className="flex shrink-0 flex-wrap items-center gap-1.5">
+                      <div className="flex items-center gap-2">
                         <button
                           type="button"
-                          onClick={() => handleLevelShuffle(key, sectionWords)}
-                          className="inline-flex items-center gap-1 rounded-full border border-border bg-surface px-2.5 py-1 font-sans text-[11px] font-semibold text-ink transition-colors hover:border-ink/35 active:scale-95 cursor-pointer"
+                          onClick={() =>
+                            handleShuffleSection(
+                              section.key,
+                              section.subgroups.flatMap((sg) => sg.words),
+                            )
+                          }
+                          className="inline-flex items-center gap-1 rounded-full border border-border bg-surface px-2.5 py-1 font-sans text-[11px] font-semibold text-ink transition-all hover:border-ink/35 active:scale-95"
                         >
                           <Shuffle className="h-3 w-3 text-ink-muted" />
                           Karıştır
@@ -804,29 +1029,112 @@ export function DeckView({
                           onClick={() =>
                             onStartReview(
                               reviewFilterForChip,
-                              isUnleveled ? 'all' : key
+                              section.level ?? 'all',
+                              reviewTypeArg,
                             )
                           }
-                          className="inline-flex items-center gap-1 rounded-full border border-emerald/40 bg-[var(--emerald-soft)] px-3 py-1 font-sans text-[11px] font-semibold text-emerald transition-all hover:border-emerald/70 active:scale-95 cursor-pointer"
+                          className="inline-flex items-center gap-1 rounded-full border border-emerald/40 bg-[var(--emerald-soft)] px-2.5 py-1 font-sans text-[11px] font-semibold text-emerald transition-all hover:border-emerald/70 active:scale-95"
                         >
-                          <Play className="h-3 w-3 fill-current" />
+                          <Play className="h-2.5 w-2.5 fill-current" />
                           Bu Seviyeyi Tekrar Et
                         </button>
                       </div>
-                    </div>
+                    </header>
 
-                    <div className="grid grid-cols-1 items-start gap-3.5 md:grid-cols-2 md:gap-4 xl:grid-cols-3 xl:gap-5">
-                      {sectionWords.map((word) => {
-                        const showHint = !flipHintConsumed;
-                        flipHintConsumed = true;
+                    {/* Nested WordType Subgroups: Terim / Sıfat / Fiil */}
+                    <div className="space-y-5 pl-1 sm:pl-2">
+                      {section.subgroups.map((sg) => {
+                        const limit = visibleLimits[sg.key] ?? SUBGROUP_INITIAL_LIMIT;
+                        const shown = sg.words.slice(0, limit);
+                        const remaining = sg.words.length - shown.length;
+                        const wtMeta =
+                          sg.wordType !== 'other' ? WORD_TYPE_META[sg.wordType] : null;
+
                         return (
-                          <FlashCard3D
-                            key={word.id}
-                            word={word}
-                            onEdit={onEditWord}
-                            onDelete={(id) => void handleDelete(id)}
-                            showFlipHint={showHint}
-                          />
+                          <div key={sg.key} className="space-y-2.5">
+                            <div className="flex flex-wrap items-center justify-between gap-2 rounded-xl border border-border/70 bg-surface-elevated/55 px-3 py-2">
+                              <div className="flex flex-wrap items-center gap-2">
+                                {sg.wordType !== 'other' ? (
+                                  <WordTypeBadge wordType={sg.wordType} size="md" />
+                                ) : (
+                                  <span className="inline-flex items-center rounded-full border border-border bg-surface px-2.5 py-0.5 font-sans text-[11px] font-semibold text-ink-muted">
+                                    Diğer
+                                  </span>
+                                )}
+                                <span className="font-mono text-[11px] tabular-nums text-ink-muted">
+                                  {sg.words.length} kelime
+                                </span>
+                                {wtMeta && (
+                                  <span className="hidden font-sans text-[11px] text-ink-muted sm:inline">
+                                    · {wtMeta.description}
+                                  </span>
+                                )}
+                              </div>
+
+                              <div className="flex items-center gap-1.5">
+                                <button
+                                  type="button"
+                                  onClick={() => handleShuffleSection(sg.key, sg.words)}
+                                  className="inline-flex items-center gap-1 rounded-full border border-border bg-surface px-2 py-0.5 font-sans text-[10.5px] font-semibold text-ink-muted transition-colors hover:border-ink/35 hover:text-ink"
+                                >
+                                  <Shuffle className="h-2.5 w-2.5" />
+                                  Karıştır
+                                </button>
+                                <button
+                                  type="button"
+                                  onClick={() =>
+                                    onStartReview(
+                                      reviewFilterForChip,
+                                      section.level ?? 'all',
+                                      sg.wordType === 'other' ? 'all' : sg.wordType,
+                                    )
+                                  }
+                                  className="inline-flex items-center gap-1 rounded-full border border-emerald/35 bg-[var(--emerald-soft)] px-2 py-0.5 font-sans text-[10.5px] font-semibold text-emerald transition-colors hover:border-emerald/65"
+                                >
+                                  <Play className="h-2.5 w-2.5 fill-current" />
+                                  Tekrar Et
+                                </button>
+                              </div>
+                            </div>
+
+                            <div className="grid grid-cols-1 items-start gap-3.5 md:grid-cols-2 md:gap-4 xl:grid-cols-3 xl:gap-5">
+                              {shown.map((word, index) => (
+                                <FlashCard3D
+                                  key={word.id}
+                                  word={word}
+                                  onEdit={onEditWord}
+                                  onDelete={(id) => void handleDelete(id)}
+                                  onToggleNotebook={(w) => void handleToggleNotebook(w)}
+                                  showFlipHint={
+                                    section.key === groupedSections[0]?.key &&
+                                    sg.key === section.subgroups[0]?.key &&
+                                    index === 0
+                                  }
+                                />
+                              ))}
+                            </div>
+
+                            {remaining > 0 && (
+                              <div className="flex flex-wrap items-center justify-center gap-2 pt-1">
+                                <button
+                                  type="button"
+                                  onClick={() => expandSubgroup(sg.key, sg.words.length, false)}
+                                  className="rounded-full border border-border bg-surface px-3.5 py-1.5 font-sans text-xs font-semibold text-ink transition-colors hover:border-ink/35"
+                                >
+                                  {Math.min(SUBGROUP_LOAD_STEP, remaining)} kart daha göster
+                                </button>
+                                {remaining > SUBGROUP_LOAD_STEP && (
+                                  <button
+                                    type="button"
+                                    onClick={() => expandSubgroup(sg.key, sg.words.length, true)}
+                                    className="rounded-full px-3 py-1.5 font-mono text-[11px] font-medium text-ink-muted hover:text-ink"
+                                  >
+                                    Tümünü göster ({sg.words.length})
+                                  </button>
+                                )}
+                              </div>
+                            )}
+                          </div>
                         );
                       })}
                     </div>
@@ -835,16 +1143,42 @@ export function DeckView({
               })}
             </div>
           ) : (
-            <div className="grid grid-cols-1 items-start gap-3.5 md:grid-cols-2 md:gap-4 xl:grid-cols-3 xl:gap-5">
-              {orderedFlatWords.map((word, index) => (
-                <FlashCard3D
-                  key={word.id}
-                  word={word}
-                  onEdit={onEditWord}
-                  onDelete={(id) => void handleDelete(id)}
-                  showFlipHint={index === 0}
-                />
-              ))}
+            <div className="space-y-4">
+              <div className="grid grid-cols-1 items-start gap-3.5 md:grid-cols-2 md:gap-4 xl:grid-cols-3 xl:gap-5">
+                {visibleFlatWords.map((word, index) => (
+                  <FlashCard3D
+                    key={word.id}
+                    word={word}
+                    onEdit={onEditWord}
+                    onDelete={(id) => void handleDelete(id)}
+                    onToggleNotebook={(w) => void handleToggleNotebook(w)}
+                    showFlipHint={index === 0}
+                  />
+                ))}
+              </div>
+              {filteredWords.length > visibleFlatWords.length && (
+                <div className="flex flex-wrap items-center justify-center gap-2 pt-2">
+                  <button
+                    type="button"
+                    onClick={() =>
+                      setFlatLimit((prev) =>
+                        Math.min(filteredWords.length, prev + FLAT_LOAD_STEP),
+                      )
+                    }
+                    className="rounded-full border border-border bg-surface px-4 py-2 font-sans text-xs font-semibold text-ink hover:border-ink/35"
+                  >
+                    {Math.min(FLAT_LOAD_STEP, filteredWords.length - visibleFlatWords.length)} kart
+                    daha göster
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => setFlatLimit(filteredWords.length)}
+                    className="rounded-full px-3 py-2 font-mono text-[11px] text-ink-muted hover:text-ink"
+                  >
+                    Tümünü göster ({filteredWords.length})
+                  </button>
+                </div>
+              )}
             </div>
           )}
         </>

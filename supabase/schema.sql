@@ -16,7 +16,9 @@ create table if not exists public.words (
   example_translation text,
   mnemonic text,
   level text,
+  word_type text,
   image_url text,
+  visual_motif text,
   tags text[] not null default '{}'::text[],
   status text not null default 'new' check (status in ('new', 'learning', 'known')),
   strength integer not null default 100,
@@ -28,12 +30,18 @@ create table if not exists public.words (
   created_at timestamptz not null default now(),
   updated_at timestamptz not null default now(),
   deleted_at timestamptz,
+  in_notebook boolean not null default false,
+  notebook_added_at timestamptz,
   primary key (user_id, id)
 );
 
 -- Idempotent migrations for existing tables
 alter table public.words add column if not exists level text;
+alter table public.words add column if not exists word_type text;
 alter table public.words add column if not exists image_url text;
+alter table public.words add column if not exists visual_motif text;
+alter table public.words add column if not exists in_notebook boolean not null default false;
+alter table public.words add column if not exists notebook_added_at timestamptz;
 
 create table if not exists public.review_logs (
   id text not null,

@@ -25,13 +25,19 @@ import type {
   VocabWord,
   WordStatus,
 } from '../types/vocab';
-import { getSeedWordsByLevel, SEED_WORDS } from '../lib/seedData';
+import type { GrammarProgress, RecordGrammarPracticeParams } from '../types/grammar';
+import { SEED_WORDS } from '../lib/seedData';
 import { shuffleArray } from '../lib/sessionEngine';
+import {
+  computeNextGrammarProgress,
+  createDefaultGrammarProgress,
+} from '../lib/grammarEngine';
 import {
   clearAllStores,
   createId,
   getAllLogs,
   getAllWords,
+  getMeta,
   loadLastSyncedAt,
   loadSettings,
   loadSyncConfig,
@@ -42,6 +48,7 @@ import {
   saveLastSyncedAt,
   saveSettings,
   saveSyncConfigStorage,
+  setMeta,
 } from '../lib/storage';
 import {
   getEffectiveSyncConfig,
@@ -69,6 +76,8 @@ const VocabContext = createContext<VocabContextValue | null>(null);
 
 const AUTO_SYNC_DEBOUNCE_MS = 600;
 const SEED_DISMISSED_KEY = 'murekkep_seed_dismissed';
+const QUIZLET_PACK_KEY = 'murekkep_catalog_pack_v2';
+const GRAMMAR_PROGRESS_META_KEY = 'grammar_progress_v1';
 const THEME_COLOR_LIGHT = '#F7F3EB';
 const THEME_COLOR_DARK = '#161412';
 
@@ -104,19 +113,67 @@ function buildSeedLookup(source: readonly SeedWordInput[]): Map<string, SeedWord
   return map;
 }
 
+function isQuizletPackImported(): boolean {
+  try {
+    return typeof localStorage !== 'undefined' && localStorage.getItem(QUIZLET_PACK_KEY) === '1';
+  } catch {
+    return false;
+  }
+}
+
+function setQuizletPackImported(done: boolean): void {
+  try {
+    if (typeof localStorage === 'undefined') return;
+    if (done) {
+      localStorage.setItem(QUIZLET_PACK_KEY, '1');
+    } else {
+      localStorage.removeItem(QUIZLET_PACK_KEY);
+    }
+  } catch {
+    // ignore storage errors
+  }
+}
+
 function enrichWithSeedMeta(
   word: VocabWord,
   seed: SeedWordInput,
   nowIso: string,
 ): VocabWord | null {
   const needsLevel = !word.level && Boolean(seed.level);
+  const needsWordType = !word.wordType && Boolean(seed.wordType);
   const needsImage = !word.imageUrl && Boolean(seed.imageUrl);
-  if (!needsLevel && !needsImage) return null;
+  const needsMotif = !word.visualMotif && Boolean(seed.visualMotif);
+  const needsPhonetic =
+    (!word.phonetic || word.phonetic.includes('//')) && Boolean(seed.phonetic);
+  const needsExample = !word.exampleSentence && Boolean(seed.exampleSentence);
+  const needsExampleTr = !word.exampleTranslation && Boolean(seed.exampleTranslation);
+  const needsMnemonic = !word.mnemonic && Boolean(seed.mnemonic);
+  if (
+    !needsLevel &&
+    !needsWordType &&
+    !needsImage &&
+    !needsMotif &&
+    !needsPhonetic &&
+    !needsExample &&
+    !needsExampleTr &&
+    !needsMnemonic
+  ) {
+    return null;
+  }
 
   return {
     ...word,
     level: word.level ?? seed.level,
+    wordType: word.wordType ?? seed.wordType,
     imageUrl: word.imageUrl ?? (seed.imageUrl?.trim() || undefined),
+    visualMotif: word.visualMotif ?? seed.visualMotif,
+    phonetic: needsPhonetic
+      ? seed.phonetic?.trim() || undefined
+      : word.phonetic,
+    exampleSentence: word.exampleSentence ?? (seed.exampleSentence?.trim() || undefined),
+    exampleTranslation:
+      word.exampleTranslation ?? (seed.exampleTranslation?.trim() || undefined),
+    mnemonic: word.mnemonic ?? (seed.mnemonic?.trim() || undefined),
     updatedAt: nowIso,
   };
 }
@@ -177,7 +234,9 @@ function createVocabWordFromInput(
     exampleTranslation: input.exampleTranslation?.trim() || undefined,
     mnemonic: input.mnemonic?.trim() || undefined,
     level: input.level,
+    wordType: input.wordType,
     imageUrl: input.imageUrl?.trim() || undefined,
+    visualMotif: input.visualMotif?.trim() || undefined,
     tags,
     status,
     strength: 100,
@@ -189,6 +248,8 @@ function createVocabWordFromInput(
     createdAt: now,
     updatedAt: now,
     deletedAt: null,
+    inNotebook: Boolean(input.inNotebook),
+    notebookAddedAt: input.inNotebook ? (input.notebookAddedAt ?? now) : null,
   };
 }
 
@@ -203,6 +264,7 @@ function getIsOnline(): boolean {
 export function VocabProvider({ children }: { children: ReactNode }) {
   const [allWords, setAllWords] = useState<VocabWord[]>([]);
   const [reviewLogs, setReviewLogs] = useState<ReviewLog[]>([]);
+  const [grammarProgress, setGrammarProgress] = useState<Record<string, GrammarProgress>>({});
   const [settings, setSettings] = useState<AppSettings>(() => loadSettings());
   const [serverConfig, setServerConfig] = useState<ServerConfig>(() => loadServerConfig());
   const [syncConfig, setSyncConfig] = useState<SyncConfig | null>(() => loadSyncConfig());
@@ -221,6 +283,7 @@ export function VocabProvider({ children }: { children: ReactNode }) {
   // Refs for latest state inside async callbacks / debounced sync
   const allWordsRef = useRef<VocabWord[]>(allWords);
   const reviewLogsRef = useRef<ReviewLog[]>(reviewLogs);
+  const grammarProgressRef = useRef<Record<string, GrammarProgress>>(grammarProgress);
   const serverConfigRef = useRef<ServerConfig>(serverConfig);
   const syncConfigRef = useRef<SyncConfig | null>(syncConfig);
   const lastSyncedAtRef = useRef<string | null>(lastSyncedAt);
@@ -231,6 +294,7 @@ export function VocabProvider({ children }: { children: ReactNode }) {
 
   allWordsRef.current = allWords;
   reviewLogsRef.current = reviewLogs;
+  grammarProgressRef.current = grammarProgress;
   serverConfigRef.current = serverConfig;
   syncConfigRef.current = syncConfig;
   lastSyncedAtRef.current = lastSyncedAt;
@@ -243,9 +307,10 @@ export function VocabProvider({ children }: { children: ReactNode }) {
 
     async function hydrate() {
       try {
-        const [storedWords, storedLogs] = await Promise.all([
+        const [storedWords, storedLogs, storedGrammar] = await Promise.all([
           getAllWords(),
           getAllLogs(),
+          getMeta<Record<string, GrammarProgress>>(GRAMMAR_PROGRESS_META_KEY),
         ]);
 
         if (!active) return;
@@ -264,14 +329,18 @@ export function VocabProvider({ children }: { children: ReactNode }) {
           );
           await putWords(autoSeeded);
           if (!active) return;
+          setQuizletPackImported(true);
           initialWords = autoSeeded;
         } else if (storedWords.length > 0) {
           const seedMap = buildSeedLookup(SEED_WORDS);
           const nowIso = new Date().toISOString();
           const toEnrich: VocabWord[] = [];
+          const existingKeys = new Set<string>();
           const nextWords = storedWords.map((word) => {
             if (word.deletedAt) return word;
-            const seed = seedMap.get(normalizeWordKey(word.english));
+            const key = normalizeWordKey(word.english);
+            if (key) existingKeys.add(key);
+            const seed = seedMap.get(key);
             if (!seed) return word;
             const enriched = enrichWithSeedMeta(word, seed, nowIso);
             if (!enriched) return word;
@@ -279,15 +348,40 @@ export function VocabProvider({ children }: { children: ReactNode }) {
             return enriched;
           });
 
-          if (toEnrich.length > 0) {
-            await putWords(toEnrich);
+          const toAddMissing: VocabWord[] = [];
+          if (!isSeedDismissed() && !isQuizletPackImported()) {
+            const baseMs = Date.now();
+            const missing = shuffleArray(
+              SEED_WORDS.filter((item) => {
+                const key = normalizeWordKey(item.english);
+                return Boolean(key) && !existingKeys.has(key);
+              }),
+            );
+            missing.forEach((input, idx) => {
+              toAddMissing.push(
+                createVocabWordFromInput(
+                  input,
+                  new Date(baseMs - idx).toISOString(),
+                  'learning',
+                ),
+              );
+            });
+            setQuizletPackImported(true);
+          }
+
+          const toPersist = [...toEnrich, ...toAddMissing];
+          if (toPersist.length > 0) {
+            await putWords(toPersist);
             if (!active) return;
-            initialWords = nextWords;
+            initialWords = [...toAddMissing, ...nextWords];
           }
         }
 
         setAllWords(sortWordsNewestFirst(initialWords));
         setReviewLogs(sortLogsNewestFirst(storedLogs));
+        if (storedGrammar && typeof storedGrammar === 'object' && !Array.isArray(storedGrammar)) {
+          setGrammarProgress(storedGrammar);
+        }
       } finally {
         if (active) {
           setIsLoading(false);
@@ -681,14 +775,25 @@ export function VocabProvider({ children }: { children: ReactNode }) {
             : existing.exampleTranslation,
         mnemonic: 'mnemonic' in patch ? patch.mnemonic?.trim() || undefined : existing.mnemonic,
         level: 'level' in patch ? patch.level : existing.level,
+        wordType: 'wordType' in patch ? patch.wordType : existing.wordType,
         imageUrl:
           'imageUrl' in patch
             ? patch.imageUrl?.trim() || undefined
             : existing.imageUrl,
+        visualMotif:
+          'visualMotif' in patch
+            ? patch.visualMotif?.trim() || undefined
+            : existing.visualMotif,
         tags:
           patch.tags !== undefined
             ? patch.tags.map((t) => t.trim()).filter(Boolean)
             : existing.tags,
+        inNotebook:
+          'inNotebook' in patch ? Boolean(patch.inNotebook) : existing.inNotebook,
+        notebookAddedAt:
+          'notebookAddedAt' in patch
+            ? patch.notebookAddedAt ?? null
+            : existing.notebookAddedAt,
         updatedAt: now,
       };
 
@@ -719,6 +824,57 @@ export function VocabProvider({ children }: { children: ReactNode }) {
       scheduleAutoSync();
     },
     [scheduleAutoSync],
+  );
+
+  const addToNotebook = useCallback(
+    async (id: string): Promise<VocabWord | null> => {
+      const existing = allWordsRef.current.find((w) => w.id === id && !w.deletedAt);
+      if (!existing) return null;
+
+      const now = new Date().toISOString();
+      const updated: VocabWord = {
+        ...existing,
+        inNotebook: true,
+        notebookAddedAt: existing.notebookAddedAt ?? now,
+        updatedAt: now,
+      };
+
+      await putWord(updated);
+      setAllWords((prev) => prev.map((w) => (w.id === id ? updated : w)));
+      scheduleAutoSync();
+      return updated;
+    },
+    [scheduleAutoSync],
+  );
+
+  const removeFromNotebook = useCallback(
+    async (id: string): Promise<VocabWord | null> => {
+      const existing = allWordsRef.current.find((w) => w.id === id && !w.deletedAt);
+      if (!existing) return null;
+
+      const now = new Date().toISOString();
+      const updated: VocabWord = {
+        ...existing,
+        inNotebook: false,
+        notebookAddedAt: null,
+        updatedAt: now,
+      };
+
+      await putWord(updated);
+      setAllWords((prev) => prev.map((w) => (w.id === id ? updated : w)));
+      scheduleAutoSync();
+      return updated;
+    },
+    [scheduleAutoSync],
+  );
+
+  const toggleNotebook = useCallback(
+    async (id: string): Promise<VocabWord | null> => {
+      const existing = allWordsRef.current.find((w) => w.id === id && !w.deletedAt);
+      if (!existing) return null;
+      return existing.inNotebook ? removeFromNotebook(id) : addToNotebook(id);
+    },
+    [addToNotebook, removeFromNotebook],
   );
 
   const recordReview = useCallback(
@@ -815,6 +971,45 @@ export function VocabProvider({ children }: { children: ReactNode }) {
     [scheduleAutoSync],
   );
 
+  const markGrammarLessonRead = useCallback(async (ruleId: string): Promise<void> => {
+    const now = new Date().toISOString();
+    const prevMap = grammarProgressRef.current;
+    const base = prevMap[ruleId] ?? createDefaultGrammarProgress(ruleId);
+    const updated: GrammarProgress = {
+      ...base,
+      status: base.status === 'new' ? 'learning' : base.status,
+      lessonReadAt: base.lessonReadAt ?? now,
+      updatedAt: now,
+    };
+    const nextMap = { ...prevMap, [ruleId]: updated };
+    grammarProgressRef.current = nextMap;
+    setGrammarProgress(nextMap);
+    await setMeta(GRAMMAR_PROGRESS_META_KEY, nextMap);
+  }, []);
+
+  const recordGrammarPractice = useCallback(
+    async (params: RecordGrammarPracticeParams): Promise<void> => {
+      const now = new Date().toISOString();
+      const prevMap = grammarProgressRef.current;
+      const updated = computeNextGrammarProgress(prevMap[params.ruleId], params, now);
+      const nextMap = { ...prevMap, [params.ruleId]: updated };
+      grammarProgressRef.current = nextMap;
+      setGrammarProgress(nextMap);
+      await setMeta(GRAMMAR_PROGRESS_META_KEY, nextMap);
+    },
+    [],
+  );
+
+  const resetGrammarRule = useCallback(async (ruleId: string): Promise<void> => {
+    const prevMap = grammarProgressRef.current;
+    if (!(ruleId in prevMap)) return;
+    const nextMap = { ...prevMap };
+    delete nextMap[ruleId];
+    grammarProgressRef.current = nextMap;
+    setGrammarProgress(nextMap);
+    await setMeta(GRAMMAR_PROGRESS_META_KEY, nextMap);
+  }, []);
+
   const updateSettings = useCallback(async (patch: Partial<AppSettings>): Promise<void> => {
     setSettings((prev) => {
       const next: AppSettings = { ...prev, ...patch };
@@ -834,9 +1029,11 @@ export function VocabProvider({ children }: { children: ReactNode }) {
       const shouldShuffle = options?.shuffle ?? true;
       const baseSource = customWords
         ? customWords
-        : options?.level
-          ? getSeedWordsByLevel(options.level)
-          : SEED_WORDS;
+        : SEED_WORDS.filter((word) => {
+            if (options?.level && word.level !== options.level) return false;
+            if (options?.wordType && word.wordType !== options.wordType) return false;
+            return true;
+          });
       const source = shouldShuffle ? shuffleArray(baseSource) : baseSource;
 
       const existingByKey = new Map<string, VocabWord>();
@@ -898,7 +1095,12 @@ export function VocabProvider({ children }: { children: ReactNode }) {
 
   const exportBackupJson = useCallback((): string => {
     const activeWords = allWordsRef.current.filter((w) => !w.deletedAt);
-    return buildBackupJson(activeWords, reviewLogsRef.current, settings);
+    return buildBackupJson(
+      activeWords,
+      reviewLogsRef.current,
+      settings,
+      grammarProgressRef.current,
+    );
   }, [settings]);
 
   const importBackupJson = useCallback(
@@ -941,6 +1143,28 @@ export function VocabProvider({ children }: { children: ReactNode }) {
         setReviewLogs((prev) => sortLogsNewestFirst([...logsToWrite, ...prev]));
       }
 
+      if (parsed.grammarProgress && Object.keys(parsed.grammarProgress).length > 0) {
+        const mergedGrammar: Record<string, GrammarProgress> = {
+          ...grammarProgressRef.current,
+        };
+        let grammarChanged = false;
+        for (const [ruleId, incoming] of Object.entries(parsed.grammarProgress)) {
+          const existing = mergedGrammar[ruleId];
+          if (
+            !existing ||
+            parseTimestamp(incoming.updatedAt) > parseTimestamp(existing.updatedAt)
+          ) {
+            mergedGrammar[ruleId] = incoming;
+            grammarChanged = true;
+          }
+        }
+        if (grammarChanged) {
+          grammarProgressRef.current = mergedGrammar;
+          setGrammarProgress(mergedGrammar);
+          await setMeta(GRAMMAR_PROGRESS_META_KEY, mergedGrammar);
+        }
+      }
+
       if (parsed.settings) {
         setSettings((prev) => {
           const next = { ...prev, ...parsed.settings };
@@ -972,9 +1196,12 @@ export function VocabProvider({ children }: { children: ReactNode }) {
     saveLastSyncedAt(null);
     saveSettings({ ...DEFAULT_SETTINGS });
     setSeedDismissed(true);
+    setQuizletPackImported(false);
 
     setAllWords([]);
     setReviewLogs([]);
+    grammarProgressRef.current = {};
+    setGrammarProgress({});
     setLastSyncedAt(null);
     setSettings({ ...DEFAULT_SETTINGS });
     setSyncError(undefined);
@@ -1091,6 +1318,7 @@ export function VocabProvider({ children }: { children: ReactNode }) {
     () => ({
       words,
       reviewLogs,
+      grammarProgress,
       settings,
       syncStatus,
       serverConfig,
@@ -1099,8 +1327,14 @@ export function VocabProvider({ children }: { children: ReactNode }) {
       addWord,
       updateWord,
       deleteWord,
+      addToNotebook,
+      removeFromNotebook,
+      toggleNotebook,
       recordReview,
       promoteWordToKnown,
+      markGrammarLessonRead,
+      recordGrammarPractice,
+      resetGrammarRule,
       updateSettings,
       loadSeedDeck,
       exportBackupJson,
@@ -1117,6 +1351,7 @@ export function VocabProvider({ children }: { children: ReactNode }) {
     [
       words,
       reviewLogs,
+      grammarProgress,
       settings,
       syncStatus,
       serverConfig,
@@ -1125,8 +1360,14 @@ export function VocabProvider({ children }: { children: ReactNode }) {
       addWord,
       updateWord,
       deleteWord,
+      addToNotebook,
+      removeFromNotebook,
+      toggleNotebook,
       recordReview,
       promoteWordToKnown,
+      markGrammarLessonRead,
+      recordGrammarPractice,
+      resetGrammarRule,
       updateSettings,
       loadSeedDeck,
       exportBackupJson,

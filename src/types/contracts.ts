@@ -9,9 +9,17 @@ import type {
   VocabWord,
   WordLevel,
   WordStatus,
+  WordType,
 } from './vocab';
+import type { GrammarProgress, RecordGrammarPracticeParams } from './grammar';
 
-export type ActiveTab = 'deck' | 'review' | 'insights' | 'settings';
+export type ActiveTab =
+  | 'deck'
+  | 'notebook'
+  | 'grammar'
+  | 'review'
+  | 'insights'
+  | 'settings';
 
 export type SeedWordInput = Omit<
   VocabWord,
@@ -59,6 +67,7 @@ export interface ServerHealthResult {
 
 export interface LoadSeedDeckOptions {
   level?: WordLevel;
+  wordType?: WordType;
   status?: WordStatus;
   shuffle?: boolean;
 }
@@ -66,6 +75,7 @@ export interface LoadSeedDeckOptions {
 export interface VocabContextValue {
   words: VocabWord[];
   reviewLogs: ReviewLog[];
+  grammarProgress: Record<string, GrammarProgress>;
   settings: AppSettings;
   syncStatus: SyncStatus;
   serverConfig: ServerConfig;
@@ -74,8 +84,14 @@ export interface VocabContextValue {
   addWord: (input: SeedWordInput) => Promise<VocabWord>;
   updateWord: (id: string, patch: Partial<SeedWordInput>) => Promise<VocabWord | null>;
   deleteWord: (id: string) => Promise<void>;
+  addToNotebook: (id: string) => Promise<VocabWord | null>;
+  removeFromNotebook: (id: string) => Promise<VocabWord | null>;
+  toggleNotebook: (id: string) => Promise<VocabWord | null>;
   recordReview: (params: RecordReviewParams) => Promise<void>;
   promoteWordToKnown: (id: string) => Promise<void>;
+  markGrammarLessonRead: (ruleId: string) => Promise<void>;
+  recordGrammarPractice: (params: RecordGrammarPracticeParams) => Promise<void>;
+  resetGrammarRule: (ruleId: string) => Promise<void>;
   updateSettings: (patch: Partial<AppSettings>) => Promise<void>;
   loadSeedDeck: (words?: SeedWordInput[], options?: LoadSeedDeckOptions) => Promise<number>;
   exportBackupJson: () => string;

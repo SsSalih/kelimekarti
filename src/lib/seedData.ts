@@ -1,14 +1,17 @@
 import type { SeedWordInput } from '../types/contracts';
-import type { WordLevel } from '../types/vocab';
+import type { WordLevel, WordType } from '../types/vocab';
+import quizletWordsRaw from '../data/quizletWords.json';
 import { shuffleArray } from './sessionEngine';
 
-export const SEED_WORDS: SeedWordInput[] = [
+export const CORE_SEED_WORDS: SeedWordInput[] = [
   // A1 — Başlangıç (6)
   {
     english: 'umbrella',
     turkish: 'şemsiye',
     phonetic: '/ʌmˈbrɛl.ə/',
     level: 'A1',
+    wordType: 'term',
+    visualMotif: 'nature',
     imageUrl: '/word-images/umbrella.jpg',
     exampleSentence: 'Bring your umbrella because dark clouds are gathering.',
     exampleTranslation: 'Koyu bulutlar toplanıyor, şemsiyeni yanına al.',
@@ -20,6 +23,8 @@ export const SEED_WORDS: SeedWordInput[] = [
     turkish: 'deniz feneri',
     phonetic: '/ˈlaɪt.haʊs/',
     level: 'A1',
+    wordType: 'term',
+    visualMotif: 'travel',
     imageUrl: '/word-images/lighthouse.jpg',
     exampleSentence: 'The lighthouse guided the fishing boat safely to the harbor.',
     exampleTranslation: 'Deniz feneri balıkçı teknesine limana kadar güvenle yol gösterdi.',
@@ -31,6 +36,8 @@ export const SEED_WORDS: SeedWordInput[] = [
     turkish: 'pusula',
     phonetic: '/ˈkʌm.pəs/',
     level: 'A1',
+    wordType: 'term',
+    visualMotif: 'travel',
     imageUrl: '/word-images/compass.jpg',
     exampleSentence: 'A brass compass helped the hikers stay on the trail.',
     exampleTranslation: 'Pirinç bir pusula yürüyüşçülerin patikada kalmasına yardımcı oldu.',
@@ -42,6 +49,8 @@ export const SEED_WORDS: SeedWordInput[] = [
     turkish: 'fener, el feneri',
     phonetic: '/ˈlæn.tərn/',
     level: 'A1',
+    wordType: 'term',
+    visualMotif: 'home',
     imageUrl: '/word-images/lantern.jpg',
     exampleSentence: 'A warm paper lantern glowed beside the garden gate.',
     exampleTranslation: 'Bahçe kapısının yanında sıcak bir kâğıt fener parlıyordu.',
@@ -53,6 +62,8 @@ export const SEED_WORDS: SeedWordInput[] = [
     turkish: 'köprü',
     phonetic: '/brɪdʒ/',
     level: 'A1',
+    wordType: 'term',
+    visualMotif: 'travel',
     imageUrl: '/word-images/bridge.jpg',
     exampleSentence: 'We walked across the old stone bridge at sunset.',
     exampleTranslation: 'Gün batımında eski taş köprünün üzerinden yürüdük.',
@@ -64,6 +75,8 @@ export const SEED_WORDS: SeedWordInput[] = [
     turkish: 'fırın, pastane',
     phonetic: '/ˈbeɪ.kər.i/',
     level: 'A1',
+    wordType: 'term',
+    visualMotif: 'food',
     imageUrl: '/word-images/bakery.jpg',
     exampleSentence: 'Fresh sourdough smells wonderful at the corner bakery.',
     exampleTranslation: 'Köşedeki fırında taze ekşi mayalı ekmek harika kokuyor.',
@@ -77,6 +90,8 @@ export const SEED_WORDS: SeedWordInput[] = [
     turkish: 'bagaj, valiz',
     phonetic: '/ˈlʌɡ.ɪdʒ/',
     level: 'A2',
+    wordType: 'term',
+    visualMotif: 'travel',
     imageUrl: '/word-images/luggage.jpg',
     exampleSentence: 'Please keep your luggage close while waiting at the station.',
     exampleTranslation: 'İstasyonda beklerken lütfen bagajınızı yanınızda tutun.',
@@ -88,6 +103,8 @@ export const SEED_WORDS: SeedWordInput[] = [
     turkish: 'hasat, mahsul',
     phonetic: '/ˈhɑːr.vɪst/',
     level: 'A2',
+    wordType: 'term',
+    visualMotif: 'nature',
     imageUrl: '/word-images/harvest.svg',
     exampleSentence: 'Autumn is the busiest season for the olive harvest.',
     exampleTranslation: 'Sonbahar, zeytin hasadı için en yoğun mevsimdir.',
@@ -99,6 +116,8 @@ export const SEED_WORDS: SeedWordInput[] = [
     turkish: 'fısıldamak, fısıltı',
     phonetic: '/ˈwɪs.pər/',
     level: 'A2',
+    wordType: 'verb',
+    visualMotif: 'speech',
     imageUrl: '/word-images/whisper.jpg',
     exampleSentence: 'She spoke in a soft whisper inside the quiet library.',
     exampleTranslation: 'Sessiz kütüphanenin içinde yumuşak bir fısıltıyla konuştu.',
@@ -110,6 +129,8 @@ export const SEED_WORDS: SeedWordInput[] = [
     turkish: 'kestirme yol, kısayol',
     phonetic: '/ˈʃɔːrt.kʌt/',
     level: 'A2',
+    wordType: 'term',
+    visualMotif: 'path',
     imageUrl: '/word-images/shortcut.jpg',
     exampleSentence: 'Taking a shortcut through the park saved us ten minutes.',
     exampleTranslation: 'Parkın içinden kestirme yol kullanmak bize on dakika kazandırdı.',
@@ -121,6 +142,8 @@ export const SEED_WORDS: SeedWordInput[] = [
     turkish: 'meraklı',
     phonetic: '/ˈkjʊə.ri.əs/',
     level: 'A2',
+    wordType: 'adjective',
+    visualMotif: 'animal',
     imageUrl: '/word-images/curious.svg',
     exampleSentence: 'The curious kitten peered into every open drawer.',
     exampleTranslation: 'Meraklı kedi yavrusu açık olan her çekmeceye baktı.',
@@ -132,6 +155,8 @@ export const SEED_WORDS: SeedWordInput[] = [
     turkish: 'son teslim tarihi',
     phonetic: '/ˈdɛd.laɪn/',
     level: 'A2',
+    wordType: 'term',
+    visualMotif: 'time',
     imageUrl: '/word-images/deadline.svg',
     exampleSentence: 'The team stayed late to meet the Friday deadline.',
     exampleTranslation: 'Ekip cuma günkü son teslim tarihine yetişmek için geç saate kadar kaldı.',
@@ -145,6 +170,8 @@ export const SEED_WORDS: SeedWordInput[] = [
     turkish: 'dönüm noktası, kilometre taşı',
     phonetic: '/ˈmaɪl.stoʊn/',
     level: 'B1',
+    wordType: 'term',
+    visualMotif: 'growth',
     imageUrl: '/word-images/milestone.jpg',
     exampleSentence: 'Publishing her first book was an unforgettable milestone.',
     exampleTranslation: 'İlk kitabını yayımlamak unutulmaz bir dönüm noktasıydı.',
@@ -156,6 +183,8 @@ export const SEED_WORDS: SeedWordInput[] = [
     turkish: 'ufuk, ufuk çizgisi',
     phonetic: '/həˈraɪ.zən/',
     level: 'B1',
+    wordType: 'term',
+    visualMotif: 'nature',
     imageUrl: '/word-images/horizon.jpg',
     exampleSentence: 'A pale amber glow appeared right above the horizon.',
     exampleTranslation: 'Ufuk çizgisinin hemen üzerinde soluk kehribar bir parıltı belirdi.',
@@ -167,6 +196,8 @@ export const SEED_WORDS: SeedWordInput[] = [
     turkish: 'taslak, mimari plan',
     phonetic: '/ˈbluː.prɪnt/',
     level: 'B1',
+    wordType: 'term',
+    visualMotif: 'work',
     imageUrl: '/word-images/blueprint.svg',
     exampleSentence: 'Before building the bridge, engineers reviewed every blueprint.',
     exampleTranslation: 'Mühendisler köprüyü inşa etmeden önce her mimari planı inceledi.',
@@ -178,6 +209,8 @@ export const SEED_WORDS: SeedWordInput[] = [
     turkish: 'minnettarlık, şükran',
     phonetic: '/ˈɡræt.ɪ.tjuːd/',
     level: 'B1',
+    wordType: 'term',
+    visualMotif: 'emotion',
     imageUrl: '/word-images/gratitude.jpg',
     exampleSentence: 'Writing down small moments of gratitude calms the mind.',
     exampleTranslation: 'Küçük minnettarlık anlarını yazmak zihni sakinleştirir.',
@@ -189,6 +222,8 @@ export const SEED_WORDS: SeedWordInput[] = [
     turkish: 'bant genişliği, kapasite',
     phonetic: '/ˈbænd.wɪdθ/',
     level: 'B1',
+    wordType: 'term',
+    visualMotif: 'tech',
     imageUrl: '/word-images/bandwidth.jpg',
     exampleSentence: 'Do you have the bandwidth to review this design today?',
     exampleTranslation: 'Bugün bu tasarımı incelemek için yeterli kapasiten var mı?',
@@ -200,6 +235,8 @@ export const SEED_WORDS: SeedWordInput[] = [
     turkish: 'huzurlu yalnızlık, tenhalık',
     phonetic: '/ˈsɒl.ɪ.tjuːd/',
     level: 'B1',
+    wordType: 'term',
+    visualMotif: 'home',
     imageUrl: '/word-images/solitude.jpg',
     exampleSentence: 'Early morning solitude is the best time to read and write.',
     exampleTranslation: 'Sabah erken saatlerdeki huzurlu yalnızlık okumak ve yazmak için en iyi zamandır.',
@@ -213,6 +250,8 @@ export const SEED_WORDS: SeedWordInput[] = [
     turkish: 'dirençli, çabuk toparlanan',
     phonetic: '/rɪˈzɪl.jənt/',
     level: 'B2',
+    wordType: 'adjective',
+    visualMotif: 'nature',
     imageUrl: '/word-images/resilient.svg',
     exampleSentence: 'Even after a tough winter, the olive tree remained resilient.',
     exampleTranslation: 'Zorlu bir kıştan sonra bile zeytin ağacı dirençli kaldı.',
@@ -224,6 +263,8 @@ export const SEED_WORDS: SeedWordInput[] = [
     turkish: 'geçmişe özlem, nostalji',
     phonetic: '/nɒˈstæl.dʒə/',
     level: 'B2',
+    wordType: 'term',
+    visualMotif: 'time',
     imageUrl: '/word-images/nostalgia.svg',
     exampleSentence: 'The scent of roasted chestnuts filled him with nostalgia.',
     exampleTranslation: 'Kızarmış kestane kokusu içini geçmişe özlemle doldurdu.',
@@ -235,6 +276,8 @@ export const SEED_WORDS: SeedWordInput[] = [
     turkish: 'gecikme, gecikme süresi',
     phonetic: '/ˈleɪ.tən.si/',
     level: 'B2',
+    wordType: 'term',
+    visualMotif: 'tech',
     imageUrl: '/word-images/latency.svg',
     exampleSentence: 'Lower latency makes voice calls feel much more natural.',
     exampleTranslation: 'Daha düşük gecikme süresi sesli aramaları çok daha doğal hissettirir.',
@@ -246,6 +289,8 @@ export const SEED_WORDS: SeedWordInput[] = [
     turkish: 'uygulanabilir, faydacı, gerçekçi',
     phonetic: '/præɡˈmæt.ɪk/',
     level: 'B2',
+    wordType: 'adjective',
+    visualMotif: 'work',
     imageUrl: '/word-images/pragmatic.svg',
     exampleSentence: 'We need a pragmatic solution before the deadline arrives.',
     exampleTranslation: 'Son teslim tarihi gelmeden uygulanabilir bir çözüme ihtiyacımız var.',
@@ -257,6 +302,8 @@ export const SEED_WORDS: SeedWordInput[] = [
     turkish: 'kullanımdan kaldırılmış, eskiyen',
     phonetic: '/ˈdɛp.rə.keɪ.tɪd/',
     level: 'B2',
+    wordType: 'adjective',
+    visualMotif: 'tech',
     imageUrl: '/word-images/deprecated.jpg',
     exampleSentence: 'That authentication endpoint is deprecated and will be removed soon.',
     exampleTranslation: 'O kimlik doğrulama uç noktası kullanımdan kaldırıldı ve yakında silinecek.',
@@ -268,6 +315,8 @@ export const SEED_WORDS: SeedWordInput[] = [
     turkish: 'katalizör, tetikleyici',
     phonetic: '/ˈkæt.ə.lɪst/',
     level: 'B2',
+    wordType: 'term',
+    visualMotif: 'science',
     imageUrl: '/word-images/catalyst.jpg',
     exampleSentence: 'A single spark acted as the catalyst for the whole project.',
     exampleTranslation: 'Tek bir kıvılcım tüm proje için tetikleyici oldu.',
@@ -281,6 +330,8 @@ export const SEED_WORDS: SeedWordInput[] = [
     turkish: 'her yerde bulunan, yaygın',
     phonetic: '/juːˈbɪk.wɪ.təs/',
     level: 'C1',
+    wordType: 'adjective',
+    visualMotif: 'home',
     imageUrl: '/word-images/ubiquitous.svg',
     exampleSentence: 'Smartphones have become ubiquitous in daily city life.',
     exampleTranslation: 'Akıllı telefonlar günlük şehir hayatında her yerde bulunur hale geldi.',
@@ -292,6 +343,8 @@ export const SEED_WORDS: SeedWordInput[] = [
     turkish: 'hüzün, melankoli, iç burukluğu',
     phonetic: '/ˈmɛl.ən.kɒl.i/',
     level: 'C1',
+    wordType: 'term',
+    visualMotif: 'emotion',
     imageUrl: '/word-images/melancholy.svg',
     exampleSentence: 'A quiet melancholy lingered in the room after the song ended.',
     exampleTranslation: 'Şarkı bittikten sonra odada sessiz bir hüzün asılı kaldı.',
@@ -303,6 +356,8 @@ export const SEED_WORDS: SeedWordInput[] = [
     turkish: 'berrak, anlaşılır, açık',
     phonetic: '/ˈluː.sɪd/',
     level: 'C1',
+    wordType: 'adjective',
+    visualMotif: 'mind',
     imageUrl: '/word-images/lucid.svg',
     exampleSentence: 'She gave a remarkably lucid explanation of the paradox.',
     exampleTranslation: 'Paradoks hakkında son derece berrak ve anlaşılır bir açıklama yaptı.',
@@ -314,6 +369,8 @@ export const SEED_WORDS: SeedWordInput[] = [
     turkish: 'etkili konuşan, akıcı, belagatli',
     phonetic: '/ˈɛl.ə.kwənt/',
     level: 'C1',
+    wordType: 'adjective',
+    visualMotif: 'speech',
     imageUrl: '/word-images/eloquent.svg',
     exampleSentence: 'His eloquent essay stayed with every reader for weeks.',
     exampleTranslation: 'Etkili ve akıcı denemesi haftalarca her okurun aklında kaldı.',
@@ -325,6 +382,8 @@ export const SEED_WORDS: SeedWordInput[] = [
     turkish: 'labirent, karmaşık düzen',
     phonetic: '/ˈlæb.ə.rɪnθ/',
     level: 'C1',
+    wordType: 'term',
+    visualMotif: 'path',
     imageUrl: '/word-images/labyrinth.svg',
     exampleSentence: 'The old town felt like a charming labyrinth of narrow alleys.',
     exampleTranslation: 'Eski şehir dar sokaklardan oluşan büyüleyici bir labirent gibiydi.',
@@ -336,6 +395,8 @@ export const SEED_WORDS: SeedWordInput[] = [
     turkish: 'paradoks, çelişki',
     phonetic: '/ˈpær.ə.dɒks/',
     level: 'C1',
+    wordType: 'term',
+    visualMotif: 'contrast',
     imageUrl: '/word-images/paradox.svg',
     exampleSentence: 'It is a curious paradox that resting can make us more productive.',
     exampleTranslation: 'Dinlenmenin bizi daha üretken kılması ilginç bir paradokstur.',
@@ -349,6 +410,8 @@ export const SEED_WORDS: SeedWordInput[] = [
     turkish: 'geçici, kısa ömürlü',
     phonetic: '/ɪˈfɛm.ər.əl/',
     level: 'C2',
+    wordType: 'adjective',
+    visualMotif: 'nature',
     imageUrl: '/word-images/ephemeral.svg',
     exampleSentence: 'Morning dew on the inkstone is ephemeral, gone before noon.',
     exampleTranslation: 'Sabah çiyi geçicidir, öğlen olmadan kaybolur.',
@@ -360,6 +423,8 @@ export const SEED_WORDS: SeedWordInput[] = [
     turkish: 'hoş tesadüf, şans eseri bulma',
     phonetic: '/ˌsɛr.ənˈdɪp.ɪ.ti/',
     level: 'C2',
+    wordType: 'term',
+    visualMotif: 'book',
     imageUrl: '/word-images/serendipity.svg',
     exampleSentence: 'Finding that dusty notebook in the bookshop was pure serendipity.',
     exampleTranslation: 'Sahaf dükkânında o tozlu defteri bulmak tam bir hoş tesadüftü.',
@@ -371,6 +436,8 @@ export const SEED_WORDS: SeedWordInput[] = [
     turkish: 'yağmur sonrası toprak kokusu',
     phonetic: '/ˈpɛt.rɪ.kɔːr/',
     level: 'C2',
+    wordType: 'term',
+    visualMotif: 'nature',
     imageUrl: '/word-images/petrichor.svg',
     exampleSentence: 'After weeks of heat, the petrichor felt like a quiet blessing.',
     exampleTranslation: 'Haftalar süren sıcakların ardından yağmur sonrası toprak kokusu sessiz bir lütuf gibiydi.',
@@ -382,6 +449,8 @@ export const SEED_WORDS: SeedWordInput[] = [
     turkish: 'herkesin derin bir yaşamı olduğunu fark etme',
     phonetic: '/ˈsɒn.dər/',
     level: 'C2',
+    wordType: 'term',
+    visualMotif: 'people',
     imageUrl: '/word-images/sonder.svg',
     exampleSentence: 'Watching the passing train windows awakened a deep sense of sonder.',
     exampleTranslation: 'Geçen tren pencerelerini izlemek derin bir sonder hissi uyandırdı.',
@@ -393,6 +462,8 @@ export const SEED_WORDS: SeedWordInput[] = [
     turkish: 'gerçeğe benzerlik, inandırıcılık',
     phonetic: '/ˌvɛr.ɪ.sɪˈmɪl.ɪ.tjuːd/',
     level: 'C2',
+    wordType: 'term',
+    visualMotif: 'art',
     imageUrl: '/word-images/verisimilitude.svg',
     exampleSentence: 'Fine ink shading gave the botanical sketch startling verisimilitude.',
     exampleTranslation: 'İnce mürekkep gölgelemeleri botanik çizime çarpıcı bir gerçeğe benzerlik kazandırdı.',
@@ -404,6 +475,8 @@ export const SEED_WORDS: SeedWordInput[] = [
     turkish: 'şevk, hevesli çabukluk',
     phonetic: '/əˈlæk.rə.ti/',
     level: 'C2',
+    wordType: 'term',
+    visualMotif: 'motion',
     imageUrl: '/word-images/alacrity.svg',
     exampleSentence: 'She accepted the invitation to explore the island with alacrity.',
     exampleTranslation: 'Adayı keşfetme davetini büyük bir şevk ve hevesle kabul etti.',
@@ -412,11 +485,41 @@ export const SEED_WORDS: SeedWordInput[] = [
   },
 ];
 
+const QUIZLET_SEED_WORDS: SeedWordInput[] = (quizletWordsRaw as SeedWordInput[]);
+
+export const SEED_WORDS: SeedWordInput[] = (() => {
+  const seen = new Set<string>();
+  const combined: SeedWordInput[] = [];
+  for (const item of [...CORE_SEED_WORDS, ...QUIZLET_SEED_WORDS]) {
+    const key = item.english.trim().toLowerCase().replace(/\s+/g, ' ');
+    if (!key || seen.has(key)) continue;
+    seen.add(key);
+    combined.push(item);
+  }
+  return combined;
+})();
+
 export function getSeedWordsByLevel(level: WordLevel): SeedWordInput[] {
   return SEED_WORDS.filter((word) => word.level === level);
 }
 
-export function getMixedSeedWords(level?: WordLevel): SeedWordInput[] {
-  const source = level ? getSeedWordsByLevel(level) : SEED_WORDS;
+export function getSeedWordsByLevelAndType(
+  level: WordLevel,
+  wordType: WordType,
+): SeedWordInput[] {
+  return SEED_WORDS.filter(
+    (word) => word.level === level && word.wordType === wordType,
+  );
+}
+
+export function getMixedSeedWords(
+  level?: WordLevel,
+  wordType?: WordType,
+): SeedWordInput[] {
+  const source = SEED_WORDS.filter((word) => {
+    if (level && word.level !== level) return false;
+    if (wordType && word.wordType !== wordType) return false;
+    return true;
+  });
   return shuffleArray(source);
 }

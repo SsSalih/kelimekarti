@@ -25,7 +25,9 @@ db.exec(`
     example_translation TEXT,
     mnemonic TEXT,
     level TEXT,
+    word_type TEXT,
     image_url TEXT,
+    visual_motif TEXT,
     tags TEXT NOT NULL DEFAULT '[]',
     status TEXT NOT NULL DEFAULT 'new',
     strength INTEGER NOT NULL DEFAULT 100,
@@ -36,7 +38,9 @@ db.exec(`
     next_review_at TEXT,
     created_at TEXT NOT NULL,
     updated_at TEXT NOT NULL,
-    deleted_at TEXT
+    deleted_at TEXT,
+    in_notebook INTEGER NOT NULL DEFAULT 0,
+    notebook_added_at TEXT
   );
 
   CREATE TABLE IF NOT EXISTS review_logs (
@@ -65,6 +69,26 @@ try {
 } catch {
   // Column already exists
 }
+try {
+  db.exec('ALTER TABLE words ADD COLUMN word_type TEXT;');
+} catch {
+  // Column already exists
+}
+try {
+  db.exec('ALTER TABLE words ADD COLUMN visual_motif TEXT;');
+} catch {
+  // Column already exists
+}
+try {
+  db.exec('ALTER TABLE words ADD COLUMN in_notebook INTEGER NOT NULL DEFAULT 0;');
+} catch {
+  // Column already exists
+}
+try {
+  db.exec('ALTER TABLE words ADD COLUMN notebook_added_at TEXT;');
+} catch {
+  // Column already exists
+}
 
 const selectAllWordsStmt = db.prepare('SELECT * FROM words ORDER BY created_at DESC');
 const selectAllLogsStmt = db.prepare('SELECT * FROM review_logs ORDER BY reviewed_at DESC');
@@ -75,12 +99,12 @@ const countLogsStmt = db.prepare('SELECT COUNT(*) AS count FROM review_logs');
 const upsertWordStmt = db.prepare(`
   INSERT INTO words (
     id, english, turkish, phonetic, example_sentence, example_translation,
-    mnemonic, level, image_url, tags, status, strength, correct_count, wrong_count, streak,
-    last_reviewed_at, next_review_at, created_at, updated_at, deleted_at
+    mnemonic, level, word_type, image_url, visual_motif, tags, status, strength, correct_count, wrong_count, streak,
+    last_reviewed_at, next_review_at, created_at, updated_at, deleted_at, in_notebook, notebook_added_at
   ) VALUES (
     ?, ?, ?, ?, ?, ?,
-    ?, ?, ?, ?, ?, ?, ?, ?, ?,
-    ?, ?, ?, ?, ?
+    ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?,
+    ?, ?, ?, ?, ?, ?, ?
   )
   ON CONFLICT(id) DO UPDATE SET
     english = excluded.english,
@@ -90,7 +114,9 @@ const upsertWordStmt = db.prepare(`
     example_translation = excluded.example_translation,
     mnemonic = excluded.mnemonic,
     level = excluded.level,
+    word_type = excluded.word_type,
     image_url = excluded.image_url,
+    visual_motif = excluded.visual_motif,
     tags = excluded.tags,
     status = excluded.status,
     strength = excluded.strength,
@@ -101,7 +127,9 @@ const upsertWordStmt = db.prepare(`
     next_review_at = excluded.next_review_at,
     created_at = excluded.created_at,
     updated_at = excluded.updated_at,
-    deleted_at = excluded.deleted_at
+    deleted_at = excluded.deleted_at,
+    in_notebook = excluded.in_notebook,
+    notebook_added_at = excluded.notebook_added_at
 `);
 
 const insertLogStmt = db.prepare(`
@@ -112,6 +140,7 @@ const insertLogStmt = db.prepare(`
 
 const VALID_STATUSES = new Set(['new', 'learning', 'known']);
 const VALID_LEVELS = new Set(['A1', 'A2', 'B1', 'B2', 'C1', 'C2']);
+const VALID_WORD_TYPES = new Set(['term', 'adjective', 'verb']);
 const VALID_MODES = new Set(['classic', 'sticky', 'sprint', 'decay_refresh']);
 const VALID_RESULTS = new Set(['exact', 'close', 'wrong', 'skipped']);
 
@@ -143,9 +172,14 @@ function rowToWord(row) {
     exampleTranslation: row.example_translation ?? undefined,
     mnemonic: row.mnemonic ?? undefined,
     level: VALID_LEVELS.has(row.level) ? row.level : undefined,
+    wordType: VALID_WORD_TYPES.has(row.word_type) ? row.word_type : undefined,
     imageUrl:
       typeof row.image_url === 'string' && row.image_url.trim()
         ? row.image_url.trim()
+        : undefined,
+    visualMotif:
+      typeof row.visual_motif === 'string' && row.visual_motif.trim()
+        ? row.visual_motif.trim()
         : undefined,
     tags,
     status: VALID_STATUSES.has(row.status) ? row.status : 'new',
@@ -158,6 +192,8 @@ function rowToWord(row) {
     createdAt: row.created_at,
     updatedAt: row.updated_at,
     deletedAt: row.deleted_at ?? null,
+    inNotebook: Boolean(row.in_notebook),
+    notebookAddedAt: row.notebook_added_at ?? null,
   };
 }
 
@@ -439,7 +475,9 @@ const server = http.createServer(async (req, res) => {
                 : null,
               typeof w.mnemonic === 'string' && w.mnemonic.trim() ? w.mnemonic : null,
               VALID_LEVELS.has(w.level) ? w.level : null,
+              VALID_WORD_TYPES.has(w.wordType) ? w.wordType : null,
               typeof w.imageUrl === 'string' && w.imageUrl.trim() ? w.imageUrl.trim() : null,
+              typeof w.visualMotif === 'string' && w.visualMotif.trim() ? w.visualMotif.trim() : null,
               tagsJson,
               status,
               Number.isFinite(Number(w.strength)) ? Number(w.strength) : 100,
@@ -451,6 +489,8 @@ const server = http.createServer(async (req, res) => {
               createdAt,
               incomingUpdatedAt,
               typeof w.deletedAt === 'string' ? w.deletedAt : null,
+              w.inNotebook ? 1 : 0,
+              typeof w.notebookAddedAt === 'string' ? w.notebookAddedAt : null,
             );
           }
         }

@@ -26,12 +26,8 @@ import { useVocab } from '../context/VocabContext';
 import { speakEnglish } from '../lib/tts';
 import { playHintClick } from '../lib/audio';
 import { isNativeCapacitor } from '../lib/serverSync';
-import {
-  APP_VERSION,
-  GITHUB_REPO,
-  checkForAppUpdate,
-  type AppUpdateInfo,
-} from '../lib/appUpdater';
+import { APP_VERSION, GITHUB_REPO, checkForAppUpdate, type AppUpdateInfo } from '../lib/appUpdater';
+import { SEED_WORDS } from '../lib/seedData';
 import type { AppSettings, SyncStatus } from '../types/vocab';
 
 interface SettingsViewProps {
@@ -983,7 +979,7 @@ export function SettingsView({ onToast }: SettingsViewProps) {
           className="mt-2 inline-flex w-full items-center justify-center gap-2 rounded-xl border border-amber/35 bg-[var(--amber-soft)] px-3 py-2.5 text-xs font-semibold text-amber transition-transform active:scale-[0.99]"
         >
           <Sparkles className="h-4 w-4" />
-          Seviye Seviye 36 Resimli Örnek Kelime Yükle
+          Seviye Seviye {SEED_WORDS.length} Resimli Kelime Yükle
         </button>
 
         <div className="mt-4 border-t border-border pt-3">

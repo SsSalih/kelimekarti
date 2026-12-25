@@ -1,10 +1,12 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import {
   AlertCircle,
+  BookmarkCheck,
   BookOpen,
   CheckCircle2,
   Cloud,
   CloudOff,
+  GraduationCap,
   HardDrive,
   Moon,
   Network,
@@ -16,13 +18,17 @@ import {
   X,
 } from 'lucide-react';
 import type { ActiveTab } from './types/contracts';
-import type { SyncStatus, VocabWord, WordLevel } from './types/vocab';
+import type { SyncStatus, VocabWord, WordLevel, WordType } from './types/vocab';
 import type { ReviewDeckFilter } from './lib/sessionEngine';
 import { isNeedsRefresh } from './lib/decay';
+import { GRAMMAR_RULES } from './lib/grammarData';
+import { isGrammarNeedsRefresh } from './lib/grammarEngine';
 import { isNativeCapacitor } from './lib/serverSync';
 import { APP_VERSION, checkForAppUpdate, type AppUpdateInfo } from './lib/appUpdater';
 import { useVocab } from './context/VocabContext';
 import { DeckView } from './components/DeckView';
+import { NotebookView } from './components/NotebookView';
+import { GrammarView } from './components/GrammarView';
 import { ReviewView } from './components/ReviewView';
 import { InsightsView } from './components/InsightsView';
 import { SettingsView } from './components/SettingsView';
@@ -71,11 +77,12 @@ function SyncPillIcon({ state }: { state: SyncStatus['state'] }) {
 }
 
 export function App() {
-  const { words, settings, syncStatus, isLoading, updateSettings } = useVocab();
+  const { words, grammarProgress, settings, syncStatus, isLoading, updateSettings } = useVocab();
 
   const [activeTab, setActiveTab] = useState<ActiveTab>('deck');
   const [reviewFilter, setReviewFilter] = useState<ReviewDeckFilter>('all');
   const [reviewLevel, setReviewLevel] = useState<WordLevel | 'all'>('all');
+  const [reviewWordType, setReviewWordType] = useState<WordType | 'all'>('all');
   const [reviewLaunchKey, setReviewLaunchKey] = useState(0);
 
   const [sheetOpen, setSheetOpen] = useState(false);
@@ -132,6 +139,11 @@ export function App() {
     return false;
   }, [settings.theme]);
 
+  const notebookCount = useMemo(
+    () => words.filter((w) => Boolean(w.inNotebook)).length,
+    [words],
+  );
+
   const decayCount = useMemo(() => {
     let count = 0;
     for (const word of words) {
@@ -141,6 +153,17 @@ export function App() {
     }
     return count;
   }, [words, settings.decayHalfLifeDays]);
+
+  const grammarDueCount = useMemo(() => {
+    let count = 0;
+    for (const rule of GRAMMAR_RULES) {
+      const p = grammarProgress[rule.id];
+      if (p?.status === 'learning' || isGrammarNeedsRefresh(p, settings.decayHalfLifeDays)) {
+        count += 1;
+      }
+    }
+    return count;
+  }, [grammarProgress, settings.decayHalfLifeDays]);
 
   const handleToggleTheme = useCallback(() => {
     void updateSettings({ theme: isDark ? 'light' : 'dark' });
@@ -162,9 +185,14 @@ export function App() {
   }, []);
 
   const handleStartReview = useCallback(
-    (filter: ReviewDeckFilter, level: WordLevel | 'all' = 'all') => {
+    (
+      filter: ReviewDeckFilter,
+      level: WordLevel | 'all' = 'all',
+      wordType: WordType | 'all' = 'all',
+    ) => {
       setReviewFilter(filter);
       setReviewLevel(level);
+      setReviewWordType(wordType);
       setReviewLaunchKey((k) => k + 1);
       setActiveTab('review');
     },
@@ -174,6 +202,7 @@ export function App() {
   const handleStartDecayRefresh = useCallback(() => {
     setReviewFilter('decay');
     setReviewLevel('all');
+    setReviewWordType('all');
     setReviewLaunchKey((k) => k + 1);
     setActiveTab('review');
   }, []);
@@ -236,11 +265,67 @@ export function App() {
                   className={`w-4.5 h-4.5 ${activeTab === 'deck' ? 'stroke-[2.2] text-terracotta' : 'stroke-[1.7]'}`}
                   aria-hidden="true"
                 />
-                <span>Kartlar</span>
+                <span>Tüm Kelimeler</span>
               </span>
               <span className="rounded-full bg-bg px-2 py-0.5 font-mono text-[10px] font-semibold tabular-nums text-ink-muted border border-border/60">
                 {words.length}
               </span>
+            </button>
+
+            <button
+              type="button"
+              onClick={() => setActiveTab('notebook')}
+              aria-current={activeTab === 'notebook' ? 'page' : undefined}
+              className={`w-full flex items-center justify-between gap-2 rounded-xl px-3 py-2.5 text-sm font-medium transition-colors cursor-pointer ${
+                activeTab === 'notebook'
+                  ? 'bg-surface-elevated text-ink shadow-sm border border-border/80'
+                  : 'text-ink-muted hover:text-ink hover:bg-surface-elevated/60 border border-transparent'
+              }`}
+            >
+              <span className="inline-flex items-center gap-2.5">
+                <BookmarkCheck
+                  className={`w-4.5 h-4.5 ${activeTab === 'notebook' ? 'stroke-[2.2] text-terracotta' : 'stroke-[1.7]'}`}
+                  aria-hidden="true"
+                />
+                <span>Kelime Defterim</span>
+              </span>
+              <span
+                className={`rounded-full px-2 py-0.5 font-mono text-[10px] font-semibold tabular-nums border ${
+                  notebookCount > 0
+                    ? 'bg-[var(--terracotta-soft)] border-terracotta/30 text-terracotta'
+                    : 'bg-bg border-border/60 text-ink-muted'
+                }`}
+              >
+                {notebookCount}
+              </span>
+            </button>
+
+            <button
+              type="button"
+              onClick={() => setActiveTab('grammar')}
+              aria-current={activeTab === 'grammar' ? 'page' : undefined}
+              className={`w-full flex items-center justify-between gap-2 rounded-xl px-3 py-2.5 text-sm font-medium transition-colors cursor-pointer ${
+                activeTab === 'grammar'
+                  ? 'bg-surface-elevated text-ink shadow-sm border border-border/80'
+                  : 'text-ink-muted hover:text-ink hover:bg-surface-elevated/60 border border-transparent'
+              }`}
+            >
+              <span className="inline-flex items-center gap-2.5">
+                <GraduationCap
+                  className={`w-4.5 h-4.5 ${activeTab === 'grammar' ? 'stroke-[2.2] text-terracotta' : 'stroke-[1.7]'}`}
+                  aria-hidden="true"
+                />
+                <span>Gramer</span>
+              </span>
+              {grammarDueCount > 0 ? (
+                <span className="rounded-full bg-[var(--amber-soft)] border border-amber/35 px-2 py-0.5 font-mono text-[10px] font-semibold tabular-nums text-amber">
+                  {grammarDueCount}
+                </span>
+              ) : (
+                <span className="rounded-full bg-bg px-2 py-0.5 font-mono text-[10px] font-semibold tabular-nums text-ink-muted border border-border/60">
+                  {GRAMMAR_RULES.length}
+                </span>
+              )}
             </button>
 
             <button
@@ -363,7 +448,26 @@ export function App() {
               </span>
             </button>
 
-            <div className="flex items-center gap-2">
+            <div className="flex items-center gap-1.5">
+              <button
+                type="button"
+                onClick={() => setActiveTab('notebook')}
+                aria-current={activeTab === 'notebook' ? 'page' : undefined}
+                className={`inline-flex items-center gap-1 px-2.5 py-1 rounded-full border text-[11px] font-semibold tracking-tight transition-colors cursor-pointer focus:outline-none focus-visible:ring-2 focus-visible:ring-terracotta/40 ${
+                  activeTab === 'notebook'
+                    ? 'border-terracotta bg-terracotta text-[#FFFDF8]'
+                    : 'border-terracotta/35 bg-[var(--terracotta-soft)] text-terracotta hover:border-terracotta/60'
+                }`}
+                aria-label={`Kelime Defterim (${notebookCount})`}
+                title="Kelime Defterim"
+              >
+                <BookmarkCheck className="w-3.5 h-3.5 shrink-0" aria-hidden="true" />
+                <span className="leading-none">Defterim</span>
+                <span className="font-mono text-[10px] tabular-nums leading-none opacity-90">
+                  {notebookCount}
+                </span>
+              </button>
+
               <button
                 type="button"
                 onClick={() => setActiveTab('settings')}
@@ -387,6 +491,21 @@ export function App() {
                 ) : (
                   <Moon className="w-4 h-4" aria-hidden="true" />
                 )}
+              </button>
+
+              <button
+                type="button"
+                onClick={() => setActiveTab('settings')}
+                aria-current={activeTab === 'settings' ? 'page' : undefined}
+                className={`w-8 h-8 rounded-full border inline-flex items-center justify-center transition-colors cursor-pointer focus:outline-none focus-visible:ring-2 focus-visible:ring-terracotta/40 ${
+                  activeTab === 'settings'
+                    ? 'border-ink bg-ink text-surface'
+                    : 'border-border bg-surface text-ink-muted hover:text-ink hover:bg-surface-elevated'
+                }`}
+                aria-label="Ayarlar"
+                title="Ayarlar"
+              >
+                <SlidersHorizontal className="w-4 h-4" aria-hidden="true" />
               </button>
             </div>
           </div>
@@ -440,14 +559,26 @@ export function App() {
             <DeckView
               onAddClick={handleOpenAdd}
               onEditWord={handleEditWord}
+              onOpenNotebook={() => setActiveTab('notebook')}
               onStartReview={handleStartReview}
               onToast={showToast}
             />
+          ) : activeTab === 'notebook' ? (
+            <NotebookView
+              onAddClick={handleOpenAdd}
+              onEditWord={handleEditWord}
+              onStartReview={handleStartReview}
+              onBrowseAll={() => setActiveTab('deck')}
+              onToast={showToast}
+            />
+          ) : activeTab === 'grammar' ? (
+            <GrammarView onToast={showToast} />
           ) : activeTab === 'review' ? (
             <ReviewView
               key={reviewLaunchKey}
               initialFilter={reviewFilter}
               initialLevel={reviewLevel}
+              initialWordType={reviewWordType}
               onAddClick={handleOpenAdd}
               onToast={showToast}
             />
@@ -499,20 +630,28 @@ export function App() {
 
               <button
                 type="button"
-                onClick={() => setActiveTab('review')}
-                aria-current={activeTab === 'review' ? 'page' : undefined}
+                onClick={() => setActiveTab('grammar')}
+                aria-current={activeTab === 'grammar' ? 'page' : undefined}
                 className={`relative flex flex-col items-center justify-center gap-1 py-1.5 rounded-xl transition-colors cursor-pointer focus:outline-none focus-visible:ring-2 focus-visible:ring-terracotta/40 ${
-                  activeTab === 'review'
+                  activeTab === 'grammar'
                     ? 'text-ink'
                     : 'text-ink-muted hover:text-ink'
                 }`}
               >
-                <RotateCcw
-                  className={`w-5 h-5 ${activeTab === 'review' ? 'stroke-[2.2]' : 'stroke-[1.7]'}`}
-                  aria-hidden="true"
-                />
+                <span className="relative">
+                  <GraduationCap
+                    className={`w-5 h-5 ${activeTab === 'grammar' ? 'stroke-[2.2]' : 'stroke-[1.7]'}`}
+                    aria-hidden="true"
+                  />
+                  {grammarDueCount > 0 && (
+                    <span
+                      className="absolute -top-0.5 -right-1 w-2 h-2 rounded-full bg-amber ring-2 ring-surface"
+                      aria-hidden="true"
+                    />
+                  )}
+                </span>
                 <span className="text-[10px] font-medium leading-none tracking-tight">
-                  Tekrar
+                  Gramer
                 </span>
               </button>
 
@@ -529,6 +668,25 @@ export function App() {
                   Ekle
                 </span>
               </div>
+
+              <button
+                type="button"
+                onClick={() => setActiveTab('review')}
+                aria-current={activeTab === 'review' ? 'page' : undefined}
+                className={`relative flex flex-col items-center justify-center gap-1 py-1.5 rounded-xl transition-colors cursor-pointer focus:outline-none focus-visible:ring-2 focus-visible:ring-terracotta/40 ${
+                  activeTab === 'review'
+                    ? 'text-ink'
+                    : 'text-ink-muted hover:text-ink'
+                }`}
+              >
+                <RotateCcw
+                  className={`w-5 h-5 ${activeTab === 'review' ? 'stroke-[2.2]' : 'stroke-[1.7]'}`}
+                  aria-hidden="true"
+                />
+                <span className="text-[10px] font-medium leading-none tracking-tight">
+                  Tekrar
+                </span>
+              </button>
 
               <button
                 type="button"
@@ -554,25 +712,6 @@ export function App() {
                 </span>
                 <span className="text-[10px] font-medium leading-none tracking-tight">
                   Analiz
-                </span>
-              </button>
-
-              <button
-                type="button"
-                onClick={() => setActiveTab('settings')}
-                aria-current={activeTab === 'settings' ? 'page' : undefined}
-                className={`flex flex-col items-center justify-center gap-1 py-1.5 rounded-xl transition-colors cursor-pointer focus:outline-none focus-visible:ring-2 focus-visible:ring-terracotta/40 ${
-                  activeTab === 'settings'
-                    ? 'text-ink'
-                    : 'text-ink-muted hover:text-ink'
-                }`}
-              >
-                <SlidersHorizontal
-                  className={`w-5 h-5 ${activeTab === 'settings' ? 'stroke-[2.2]' : 'stroke-[1.7]'}`}
-                  aria-hidden="true"
-                />
-                <span className="text-[10px] font-medium leading-none tracking-tight">
-                  Ayarlar
                 </span>
               </button>
             </div>

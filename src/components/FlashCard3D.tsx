@@ -1,5 +1,7 @@
 import { useEffect, useState } from 'react';
 import {
+  Bookmark,
+  BookmarkCheck,
   Lightbulb,
   Pencil,
   RotateCw,
@@ -12,12 +14,14 @@ import { useVocab } from '../context/VocabContext';
 import { calculateDecay, getVitalityStyle } from '../lib/decay';
 import { speakEnglish } from '../lib/tts';
 import { playCardFlip } from '../lib/audio';
-import { StatusStamp, TagBadge, VitalityBar, LevelBadge } from './TagBadge';
+import { StatusStamp, TagBadge, VitalityBar, LevelBadge, WordTypeBadge } from './TagBadge';
+import { WordIllustration } from './WordIllustration';
 
 export interface FlashCard3DProps {
   word: VocabWord;
   onEdit?: (word: VocabWord) => void;
   onDelete?: (id: string) => void;
+  onToggleNotebook?: (word: VocabWord) => void;
   defaultFlipped?: boolean;
   compact?: boolean;
   showFlipHint?: boolean;
@@ -27,6 +31,7 @@ export function FlashCard3D({
   word,
   onEdit,
   onDelete,
+  onToggleNotebook,
   defaultFlipped = false,
   compact = false,
   showFlipHint = false,
@@ -35,16 +40,10 @@ export function FlashCard3D({
   const [flipped, setFlipped] = useState(defaultFlipped);
   const [confirmingDelete, setConfirmingDelete] = useState(false);
   const [speaking, setSpeaking] = useState(false);
-  const [imageError, setImageError] = useState(false);
 
   const decay = calculateDecay(word, settings.decayHalfLifeDays);
   const vitalityStyle = getVitalityStyle(decay);
   const isKnownWithDecay = word.status === 'known' && decay.state !== 'fresh';
-  const hasValidImage = Boolean(word.imageUrl && !imageError);
-
-  useEffect(() => {
-    setImageError(false);
-  }, [word.imageUrl]);
 
   useEffect(() => {
     setFlipped(defaultFlipped);
@@ -102,6 +101,11 @@ export function FlashCard3D({
     setConfirmingDelete(false);
   };
 
+  const handleToggleNotebookClick = (e: React.MouseEvent) => {
+    e.stopPropagation();
+    onToggleNotebook?.(word);
+  };
+
   const cardPadding = compact ? 'p-4' : 'p-5';
   const minHeight = compact ? 'min-h-[156px]' : 'min-h-[188px]';
 
@@ -136,12 +140,41 @@ export function FlashCard3D({
                 decayState={word.status === 'known' ? decay.state : undefined}
               />
               {word.level && <LevelBadge level={word.level} size="sm" />}
+              {word.wordType && <WordTypeBadge wordType={word.wordType} size="sm" />}
             </div>
             <div className="flex shrink-0 items-center gap-1">
               {isKnownWithDecay && (
                 <span className="mr-1 rounded-full bg-[var(--amber-soft)] px-2 py-0.5 font-mono text-[10px] font-medium text-amber">
                   {vitalityStyle.label}
                 </span>
+              )}
+              {onToggleNotebook && (
+                <button
+                  type="button"
+                  onClick={handleToggleNotebookClick}
+                  aria-label={
+                    word.inNotebook
+                      ? 'Kelime Defterinden çıkar'
+                      : 'Kelime Defterine ekle'
+                  }
+                  title={
+                    word.inNotebook
+                      ? 'Kelime Defterinden çıkar'
+                      : 'Kelime Defterine ekle'
+                  }
+                  aria-pressed={Boolean(word.inNotebook)}
+                  className={`inline-flex h-8 w-8 items-center justify-center rounded-full border transition-all active:scale-90 ${
+                    word.inNotebook
+                      ? 'border-terracotta/45 bg-[var(--terracotta-soft)] text-terracotta hover:border-terracotta/70'
+                      : 'border-border bg-surface-elevated/70 text-ink-muted hover:border-ink/30 hover:text-ink'
+                  }`}
+                >
+                  {word.inNotebook ? (
+                    <BookmarkCheck className="h-3.5 w-3.5" />
+                  ) : (
+                    <Bookmark className="h-3.5 w-3.5" />
+                  )}
+                </button>
               )}
               <button
                 type="button"
@@ -157,17 +190,7 @@ export function FlashCard3D({
           </div>
 
           {/* Editorial Illustration Banner */}
-          {hasValidImage && (
-            <div className="mt-3 aspect-[16/10] w-full overflow-hidden rounded-xl border border-border/80 bg-surface-elevated">
-              <img
-                src={word.imageUrl}
-                alt={word.english}
-                loading="lazy"
-                onError={() => setImageError(true)}
-                className="h-full w-full object-cover transition-transform duration-500 ease-out group-hover:scale-[1.03]"
-              />
-            </div>
-          )}
+          <WordIllustration word={word} variant="banner" className="mt-3" />
 
           {/* English Word */}
           <div className="my-3 flex flex-col items-start gap-1">
@@ -250,31 +273,54 @@ export function FlashCard3D({
                 size="sm"
               />
               {word.level && <LevelBadge level={word.level} size="sm" />}
+              {word.wordType && <WordTypeBadge wordType={word.wordType} size="sm" />}
             </div>
-            <button
-              type="button"
-              onClick={handleSpeak}
-              aria-label={`${word.english} telaffuzunu dinle`}
-              className={`inline-flex h-7 w-7 shrink-0 items-center justify-center rounded-full border border-border bg-surface-elevated/70 text-ink-muted transition-all hover:text-ink active:scale-90 ${
-                speaking ? 'border-emerald/50 text-emerald' : ''
-              }`}
-            >
-              <Volume2 className="h-3.5 w-3.5" />
-            </button>
+            <div className="flex shrink-0 items-center gap-1">
+              {onToggleNotebook && (
+                <button
+                  type="button"
+                  onClick={handleToggleNotebookClick}
+                  aria-label={
+                    word.inNotebook
+                      ? 'Kelime Defterinden çıkar'
+                      : 'Kelime Defterine ekle'
+                  }
+                  title={
+                    word.inNotebook
+                      ? 'Kelime Defterinden çıkar'
+                      : 'Kelime Defterine ekle'
+                  }
+                  aria-pressed={Boolean(word.inNotebook)}
+                  className={`inline-flex h-7 w-7 shrink-0 items-center justify-center rounded-full border transition-all active:scale-90 ${
+                    word.inNotebook
+                      ? 'border-terracotta/45 bg-[var(--terracotta-soft)] text-terracotta hover:border-terracotta/70'
+                      : 'border-border bg-surface-elevated/70 text-ink-muted hover:text-ink'
+                  }`}
+                >
+                  {word.inNotebook ? (
+                    <BookmarkCheck className="h-3.5 w-3.5" />
+                  ) : (
+                    <Bookmark className="h-3.5 w-3.5" />
+                  )}
+                </button>
+              )}
+              <button
+                type="button"
+                onClick={handleSpeak}
+                aria-label={`${word.english} telaffuzunu dinle`}
+                className={`inline-flex h-7 w-7 shrink-0 items-center justify-center rounded-full border border-border bg-surface-elevated/70 text-ink-muted transition-all hover:text-ink active:scale-90 ${
+                  speaking ? 'border-emerald/50 text-emerald' : ''
+                }`}
+              >
+                <Volume2 className="h-3.5 w-3.5" />
+              </button>
+            </div>
           </div>
 
           {/* Turkish Meaning + Context */}
           <div className="my-3 flex flex-col gap-2.5">
             <div className="flex items-center gap-3">
-              {hasValidImage && (
-                <img
-                  src={word.imageUrl}
-                  alt={word.english}
-                  loading="lazy"
-                  onError={() => setImageError(true)}
-                  className="h-14 w-20 shrink-0 rounded-lg border border-border/80 bg-surface-elevated object-cover"
-                />
-              )}
+              <WordIllustration word={word} variant="thumb" />
               <p
                 className={`min-w-0 flex-1 font-serif font-medium leading-snug text-ink ${
                   compact ? 'text-xl' : 'text-2xl'

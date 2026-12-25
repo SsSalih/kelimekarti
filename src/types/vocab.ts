@@ -2,6 +2,8 @@ export type WordStatus = 'new' | 'learning' | 'known';
 
 export type WordLevel = 'A1' | 'A2' | 'B1' | 'B2' | 'C1' | 'C2';
 
+export type WordType = 'term' | 'adjective' | 'verb';
+
 export type DecayState = 'fresh' | 'fading' | 'decayed';
 
 export type ReviewMode = 'classic' | 'sticky' | 'sprint' | 'decay_refresh';
@@ -17,7 +19,9 @@ export interface VocabWord {
   exampleTranslation?: string;
   mnemonic?: string;
   level?: WordLevel;
+  wordType?: WordType;
   imageUrl?: string;
+  visualMotif?: string;
   tags: string[];
   status: WordStatus;
   strength: number;
@@ -29,6 +33,8 @@ export interface VocabWord {
   createdAt: string;
   updatedAt: string;
   deletedAt?: string | null;
+  inNotebook?: boolean;
+  notebookAddedAt?: string | null;
 }
 
 export interface ReviewLog {

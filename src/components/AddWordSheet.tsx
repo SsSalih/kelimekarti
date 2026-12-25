@@ -1,5 +1,7 @@
-import { useEffect, useRef, useState } from 'react';
+import { useEffect, useMemo, useRef, useState } from 'react';
 import {
+  ArrowLeft,
+  BookmarkCheck,
   Check,
   ChevronDown,
   ChevronUp,
@@ -8,13 +10,18 @@ import {
   Lightbulb,
   Plus,
   RotateCw,
+  Search,
+  Volume2,
   X,
 } from 'lucide-react';
-import type { VocabWord, WordLevel } from '../types/vocab';
+import type { VocabWord, WordLevel, WordType } from '../types/vocab';
 import { useVocab } from '../context/VocabContext';
 import { playCardFlip, playHintClick } from '../lib/audio';
-import { LEVEL_META, WORD_LEVELS } from '../lib/levels';
-import { LevelBadge, StatusStamp, TagBadge } from './TagBadge';
+import { LEVEL_META, WORD_LEVELS, WORD_TYPES, WORD_TYPE_META } from '../lib/levels';
+import { speakEnglish } from '../lib/tts';
+import { findExactExistingWord, findMatchingWords } from '../lib/wordSearch';
+import { LevelBadge, StatusStamp, TagBadge, WordTypeBadge } from './TagBadge';
+import { WordIllustration } from './WordIllustration';
 
 const PRESET_TAGS = [
   'Günlük',
@@ -94,12 +101,16 @@ export function AddWordSheet({
   onClose,
   onSaved,
 }: AddWordSheetProps) {
-  const { addWord, updateWord, settings } = useVocab();
+  const { words, addWord, updateWord, addToNotebook, settings } = useVocab();
   const isEditing = Boolean(editingWord);
+
+  const [selectedExisting, setSelectedExisting] = useState<VocabWord | null>(null);
+  const [speakingExisting, setSpeakingExisting] = useState(false);
 
   const [english, setEnglish] = useState('');
   const [turkish, setTurkish] = useState('');
   const [level, setLevel] = useState<WordLevel | undefined>(undefined);
+  const [wordType, setWordType] = useState<WordType | undefined>(undefined);
   const [imageUrl, setImageUrl] = useState('');
   const [imageError, setImageError] = useState(false);
   const [uploadError, setUploadError] = useState<string | null>(null);
@@ -132,6 +143,7 @@ export function AddWordSheet({
       setEnglish(editingWord.english);
       setTurkish(editingWord.turkish);
       setLevel(editingWord.level);
+      setWordType(editingWord.wordType);
       setImageUrl(editingWord.imageUrl ?? '');
       setPhonetic(editingWord.phonetic ?? '');
       setExampleSentence(editingWord.exampleSentence ?? '');
@@ -151,6 +163,7 @@ export function AddWordSheet({
       setEnglish('');
       setTurkish('');
       setLevel(undefined);
+      setWordType(undefined);
       setImageUrl('');
       setPhonetic('');
       setExampleSentence('');
@@ -164,6 +177,8 @@ export function AddWordSheet({
     setUploadError(null);
     setCustomTag('');
     setPreviewFlipped(false);
+    setSelectedExisting(null);
+    setSpeakingExisting(false);
     setError(null);
     setJustAdded(false);
 
@@ -200,15 +215,31 @@ export function AddWordSheet({
     };
   }, []);
 
+  const matches = useMemo(
+    () =>
+      isEditing || selectedExisting
+        ? []
+        : findMatchingWords(words, english, 5),
+    [isEditing, selectedExisting, words, english],
+  );
+
+  const hasExactMatch = useMemo(
+    () => matches.some((m) => m.matchKind === 'exact'),
+    [matches],
+  );
+
   if (!open) return null;
 
   const trimmedImageUrl = imageUrl.trim();
   const hasPreviewImage = Boolean(trimmedImageUrl && !imageError);
 
   const clearFormForNext = () => {
+    setSelectedExisting(null);
+    setSpeakingExisting(false);
     setEnglish('');
     setTurkish('');
     setLevel(undefined);
+    setWordType(undefined);
     setImageUrl('');
     setImageError(false);
     setUploadError(null);
@@ -260,6 +291,60 @@ export function AddWordSheet({
     setCustomTag('');
   };
 
+  const handleSelectExisting = (word: VocabWord) => {
+    playHintClick(settings.soundEffects);
+    setSelectedExisting(word);
+    setError(null);
+  };
+
+  const handleBackToSearch = () => {
+    setSelectedExisting(null);
+    setSpeakingExisting(false);
+    setEnglish('');
+    setError(null);
+    window.setTimeout(() => {
+      englishInputRef.current?.focus();
+    }, 30);
+  };
+
+  const handleSpeakExisting = () => {
+    if (!selectedExisting) return;
+    const ok = speakEnglish(selectedExisting.english, {
+      rate: settings.ttsRate,
+      accent: settings.ttsAccent,
+    });
+    if (ok) {
+      setSpeakingExisting(true);
+      window.setTimeout(() => setSpeakingExisting(false), 900);
+    }
+  };
+
+  const handleAddExistingToNotebook = async (keepOpen: boolean) => {
+    if (!selectedExisting) return;
+    setSaving(true);
+    setError(null);
+    try {
+      await addToNotebook(selectedExisting.id);
+      if (keepOpen) {
+        setJustAdded(true);
+        if (justAddedTimerRef.current !== null) {
+          window.clearTimeout(justAddedTimerRef.current);
+        }
+        justAddedTimerRef.current = window.setTimeout(() => {
+          setJustAdded(false);
+        }, 1800);
+        clearFormForNext();
+      } else {
+        onSaved?.(`“${selectedExisting.english}” Kelime Defterine eklendi`);
+        onClose();
+      }
+    } catch {
+      setError('Kelime Defterine eklenirken bir sorun oluştu. Tekrar dene.');
+    } finally {
+      setSaving(false);
+    }
+  };
+
   const submit = async (keepOpen: boolean) => {
     const cleanEnglish = english.trim();
     const cleanTurkish = turkish.trim();
@@ -295,6 +380,7 @@ export function AddWordSheet({
       english: cleanEnglish,
       turkish: cleanTurkish,
       level: level || undefined,
+      wordType: wordType || undefined,
       imageUrl: imageUrl.trim() || undefined,
       phonetic: phonetic.trim() || undefined,
       exampleSentence: exampleSentence.trim() || undefined,
@@ -309,7 +395,32 @@ export function AddWordSheet({
         onSaved?.(`“${cleanEnglish}” güncellendi`);
         onClose();
       } else {
-        await addWord(payload);
+        const exact = findExactExistingWord(words, cleanEnglish);
+        if (exact) {
+          if (!exact.inNotebook) {
+            await addToNotebook(exact.id);
+          }
+          const toastMsg = exact.inNotebook
+            ? `“${exact.english}” zaten Kelime Defterinde`
+            : `“${exact.english}” zaten kayıtlıydı — Kelime Defterine eklendi`;
+          if (keepOpen) {
+            setJustAdded(true);
+            onSaved?.(toastMsg);
+            if (justAddedTimerRef.current !== null) {
+              window.clearTimeout(justAddedTimerRef.current);
+            }
+            justAddedTimerRef.current = window.setTimeout(() => {
+              setJustAdded(false);
+            }, 1800);
+            clearFormForNext();
+          } else {
+            onSaved?.(toastMsg);
+            onClose();
+          }
+          return;
+        }
+
+        await addWord({ ...payload, inNotebook: true });
         if (keepOpen) {
           setJustAdded(true);
           if (justAddedTimerRef.current !== null) {
@@ -320,7 +431,7 @@ export function AddWordSheet({
           }, 1800);
           clearFormForNext();
         } else {
-          onSaved?.(`“${cleanEnglish}” desteye eklendi`);
+          onSaved?.(`“${cleanEnglish}” Kelime Defterim ve Tüm Kelimeler'e eklendi`);
           onClose();
         }
       }
@@ -398,6 +509,124 @@ export function AddWordSheet({
 
         {/* Scrollable body */}
         <div className="flex-1 space-y-4 overflow-y-auto px-5 py-4">
+          {selectedExisting && !isEditing ? (
+            <div className="space-y-4">
+              <div className="flex items-center justify-between gap-2">
+                <button
+                  type="button"
+                  onClick={handleBackToSearch}
+                  className="inline-flex items-center gap-1.5 rounded-full border border-border bg-surface-elevated px-3 py-1 font-sans text-xs font-medium text-ink transition-colors hover:border-ink/30"
+                >
+                  <ArrowLeft className="h-3.5 w-3.5" />
+                  Farklı kelime ara
+                </button>
+                <span className="font-mono text-[10px] font-medium uppercase tracking-[0.14em] text-ink-muted">
+                  Kayıtlı Kelime
+                </span>
+              </div>
+
+              <div className="paper-card rounded-2xl p-4 space-y-3.5">
+                <div className="flex items-start justify-between gap-2">
+                  <div className="flex flex-wrap items-center gap-1.5">
+                    <StatusStamp status={selectedExisting.status} size="sm" />
+                    {selectedExisting.level && (
+                      <LevelBadge level={selectedExisting.level} size="sm" />
+                    )}
+                    {selectedExisting.wordType && (
+                      <WordTypeBadge wordType={selectedExisting.wordType} size="sm" />
+                    )}
+                  </div>
+                  <button
+                    type="button"
+                    onClick={handleSpeakExisting}
+                    aria-label={`${selectedExisting.english} telaffuzunu dinle`}
+                    className={`inline-flex h-8 w-8 shrink-0 items-center justify-center rounded-full border border-border bg-surface-elevated text-ink-muted transition-all hover:border-ink/30 hover:text-ink active:scale-90 ${
+                      speakingExisting ? 'border-emerald/50 text-emerald' : ''
+                    }`}
+                  >
+                    <Volume2 className="h-3.5 w-3.5" />
+                  </button>
+                </div>
+
+                <WordIllustration word={selectedExisting} variant="banner" />
+
+                <div>
+                  <h3 className="font-serif text-2xl font-medium leading-tight text-ink">
+                    {selectedExisting.english}
+                  </h3>
+                  {selectedExisting.phonetic && (
+                    <p className="mt-0.5 font-mono text-xs text-ink-muted">
+                      {selectedExisting.phonetic}
+                    </p>
+                  )}
+                  <p className="mt-2 font-serif text-xl text-ink">
+                    {selectedExisting.turkish}
+                  </p>
+                </div>
+
+                {selectedExisting.exampleSentence && (
+                  <div className="border-l-2 border-border pl-3">
+                    <p className="font-serif text-sm italic leading-relaxed text-ink/90">
+                      “{selectedExisting.exampleSentence}”
+                    </p>
+                    {selectedExisting.exampleTranslation && (
+                      <p className="mt-0.5 font-sans text-xs text-ink-muted">
+                        {selectedExisting.exampleTranslation}
+                      </p>
+                    )}
+                  </div>
+                )}
+
+                {selectedExisting.mnemonic && (
+                  <div className="flex items-start gap-2 rounded-xl border border-amber/25 bg-[var(--amber-soft)] px-3 py-2">
+                    <Lightbulb className="mt-0.5 h-3.5 w-3.5 shrink-0 text-amber" />
+                    <div className="min-w-0">
+                      <span className="block font-mono text-[9.5px] font-semibold uppercase tracking-[0.12em] text-amber">
+                        Çağrışım İpucu
+                      </span>
+                      <p className="mt-0.5 font-sans text-xs leading-relaxed text-ink/90">
+                        {selectedExisting.mnemonic}
+                      </p>
+                    </div>
+                  </div>
+                )}
+
+                {selectedExisting.tags.length > 0 && (
+                  <div className="flex flex-wrap gap-1.5">
+                    {selectedExisting.tags.map((tag) => (
+                      <TagBadge key={tag} label={tag} size="sm" />
+                    ))}
+                  </div>
+                )}
+              </div>
+
+              <div
+                className={`flex items-start gap-2.5 rounded-2xl border px-3.5 py-3 text-xs leading-relaxed ${
+                  selectedExisting.inNotebook
+                    ? 'border-emerald/35 bg-[var(--emerald-soft)] text-emerald'
+                    : 'border-amber/35 bg-[var(--amber-soft)] text-ink'
+                }`}
+              >
+                <BookmarkCheck
+                  className={`mt-0.5 h-4 w-4 shrink-0 ${
+                    selectedExisting.inNotebook ? 'text-emerald' : 'text-amber'
+                  }`}
+                />
+                <p>
+                  {selectedExisting.inNotebook
+                    ? 'Bu kelime zaten Kelime Defterim bölümünde kayıtlı.'
+                    : "Bu kelime Tüm Kelimeler koleksiyonunda zaten var. Tekrar oluşturmadan doğrudan Kelime Defterim'e ekleyebilirsin."}
+                </p>
+              </div>
+
+              {error && (
+                <p className="rounded-xl border border-terracotta/30 bg-[var(--terracotta-soft)] px-3 py-2 text-xs font-medium text-terracotta">
+                  {error}
+                </p>
+              )}
+            </div>
+          ) : (
+          <>
           {/* Live mini index-card preview */}
           <div>
             <div className="mb-1.5 flex items-center justify-between">
@@ -430,6 +659,7 @@ export function AddWordSheet({
                         size="sm"
                       />
                       {level && <LevelBadge level={level} size="sm" />}
+                      {wordType && <WordTypeBadge wordType={wordType} size="sm" />}
                     </div>
                     {phonetic.trim() && (
                       <span className="truncate font-mono text-[10px] text-ink-muted">
@@ -459,14 +689,17 @@ export function AddWordSheet({
                         </div>
                       )}
                     </div>
-                    {hasPreviewImage && (
-                      <img
-                        src={trimmedImageUrl}
-                        alt={english.trim() || 'Önizleme'}
-                        onError={() => setImageError(true)}
-                        className="h-12 w-[76px] shrink-0 rounded-lg border border-border/80 bg-surface-elevated object-cover"
-                      />
-                    )}
+                    <WordIllustration
+                      word={{
+                        english: english.trim() || 'ephemeral',
+                        turkish: turkish.trim() || 'geçici',
+                        tags,
+                        wordType,
+                        imageUrl: hasPreviewImage ? trimmedImageUrl : undefined,
+                      }}
+                      variant="thumb"
+                      className="h-12 w-[76px]"
+                    />
                   </div>
                 </div>
 
@@ -476,17 +709,23 @@ export function AddWordSheet({
                     <span className="truncate font-serif text-[11px] italic text-ink-muted">
                       {english.trim() || 'ephemeral'}
                     </span>
-                    {level && <LevelBadge level={level} size="sm" />}
+                    <div className="flex items-center gap-1">
+                      {level && <LevelBadge level={level} size="sm" />}
+                      {wordType && <WordTypeBadge wordType={wordType} size="sm" />}
+                    </div>
                   </div>
                   <div className="mt-1 flex items-center gap-2.5">
-                    {hasPreviewImage && (
-                      <img
-                        src={trimmedImageUrl}
-                        alt={english.trim() || 'Önizleme'}
-                        onError={() => setImageError(true)}
-                        className="h-10 w-16 shrink-0 rounded-md border border-border/80 bg-surface-elevated object-cover"
-                      />
-                    )}
+                    <WordIllustration
+                      word={{
+                        english: english.trim() || 'ephemeral',
+                        turkish: turkish.trim() || 'geçici',
+                        tags,
+                        wordType,
+                        imageUrl: hasPreviewImage ? trimmedImageUrl : undefined,
+                      }}
+                      variant="thumb"
+                      className="h-10 w-16"
+                    />
                     <p
                       className={`min-w-0 flex-1 font-serif text-lg font-medium ${
                         turkish.trim() ? 'text-ink' : 'italic text-ink-muted/45'
@@ -539,6 +778,67 @@ export function AddWordSheet({
                 placeholder="örn. ephemeral"
                 className="w-full rounded-xl border border-border bg-bg/60 px-3.5 py-2.5 font-serif text-lg text-ink placeholder:text-ink-muted/45 focus:border-ink/50 focus:bg-surface focus:outline-none focus:ring-2 focus:ring-ink/10"
               />
+
+              {!isEditing && matches.length > 0 && (
+                <div
+                  className="mt-2.5 overflow-hidden rounded-2xl border border-amber/35 bg-[var(--amber-soft)]/70"
+                  role="region"
+                  aria-label="Kayıtlı kelime önerileri"
+                >
+                  <div className="flex items-center gap-1.5 border-b border-amber/20 px-3 py-2">
+                    <Search className="h-3.5 w-3.5 shrink-0 text-amber" />
+                    <span className="font-sans text-[11px] font-semibold text-ink">
+                      {hasExactMatch
+                        ? 'Bu kelime uygulamada zaten kayıtlı — öneriden seçebilirsin'
+                        : 'Kayıtlı kelimeler arasında bulundu'}
+                    </span>
+                  </div>
+                  <div className="divide-y divide-border/60 bg-surface/90">
+                    {matches.map(({ word }) => (
+                      <button
+                        key={word.id}
+                        type="button"
+                        onClick={() => handleSelectExisting(word)}
+                        className="flex w-full items-center gap-2.5 px-3 py-2.5 text-left transition-colors hover:bg-surface-elevated"
+                      >
+                        <WordIllustration
+                          word={word}
+                          variant="thumb"
+                          className="h-10 w-14 shrink-0"
+                        />
+                        <div className="min-w-0 flex-1">
+                          <div className="flex flex-wrap items-center gap-1.5">
+                            <span className="truncate font-serif text-sm font-semibold text-ink">
+                              {word.english}
+                            </span>
+                            {word.phonetic && (
+                              <span className="truncate font-mono text-[10px] text-ink-muted">
+                                {word.phonetic}
+                              </span>
+                            )}
+                            {word.level && <LevelBadge level={word.level} size="sm" />}
+                            {word.wordType && (
+                              <WordTypeBadge wordType={word.wordType} size="sm" />
+                            )}
+                          </div>
+                          <p className="truncate font-sans text-xs text-ink-muted">
+                            {word.turkish}
+                          </p>
+                        </div>
+                        <span
+                          className={`inline-flex shrink-0 items-center gap-1 rounded-full border px-2 py-0.5 font-sans text-[10px] font-semibold ${
+                            word.inNotebook
+                              ? 'border-emerald/35 bg-[var(--emerald-soft)] text-emerald'
+                              : 'border-border bg-surface-elevated text-ink'
+                          }`}
+                        >
+                          {word.inNotebook ? 'Defterde ✓' : 'Ekrana Getir'}
+                        </span>
+                      </button>
+                    ))}
+                  </div>
+                </div>
+              )}
             </div>
 
             <div>
@@ -603,6 +903,41 @@ export function AddWordSheet({
                   <span className="font-medium text-ink">{LEVEL_META[level].title}</span>
                   {' · '}
                   {LEVEL_META[level].subtitle}
+                </p>
+              )}
+            </div>
+
+            {/* Word Type Subgroup Pills */}
+            <div>
+              <span className="mb-1.5 block text-xs font-semibold text-ink">
+                Alt Grup (Tür)
+              </span>
+              <div className="flex flex-wrap gap-1.5" role="group" aria-label="Kelime türü seç">
+                <button
+                  type="button"
+                  onClick={() => setWordType(undefined)}
+                  aria-pressed={!wordType}
+                  className={`inline-flex shrink-0 select-none items-center rounded-full border px-2.5 py-1 font-sans text-[11px] font-medium transition-all active:scale-95 ${
+                    !wordType
+                      ? 'border-ink bg-ink text-surface shadow-sm'
+                      : 'border-border bg-surface-elevated text-ink-muted hover:border-ink/30 hover:text-ink'
+                  }`}
+                >
+                  Seçilmedi
+                </button>
+                {WORD_TYPES.map((wt) => (
+                  <WordTypeBadge
+                    key={wt}
+                    wordType={wt}
+                    size="md"
+                    active={wordType === wt}
+                    onClick={() => setWordType(wt)}
+                  />
+                ))}
+              </div>
+              {wordType && (
+                <p className="mt-1 font-sans text-[11px] leading-snug text-ink-muted">
+                  {WORD_TYPE_META[wordType].description}
                 </p>
               )}
             </div>
@@ -856,11 +1191,58 @@ export function AddWordSheet({
               </div>
             )}
           </div>
+          {!isEditing && (
+            <p className="rounded-xl border border-border/70 bg-bg/60 px-3 py-2 font-sans text-[11px] leading-relaxed text-ink-muted">
+              Uygulamada olmayan yeni kelimeler hem <strong className="font-semibold text-ink">Kelime Defterim</strong>&apos;e hem de <strong className="font-semibold text-ink">Tüm Kelimeler</strong>&apos;e eklenir.
+            </p>
+          )}
+          </>
+          )}
         </div>
 
         {/* Sticky Footer Submit Actions */}
         <div className="border-t border-border/80 bg-surface px-5 pb-safe pt-3 sm:pb-4">
-          {isEditing ? (
+          {selectedExisting && !isEditing ? (
+            selectedExisting.inNotebook ? (
+              <div className="grid grid-cols-2 gap-2.5">
+                <button
+                  type="button"
+                  onClick={handleBackToSearch}
+                  className="flex items-center justify-center gap-1.5 rounded-xl border border-border bg-surface-elevated px-3 py-3 font-sans text-xs font-semibold text-ink transition-all hover:border-ink/30 active:scale-[0.98]"
+                >
+                  Başka Kelime Ara
+                </button>
+                <button
+                  type="button"
+                  onClick={onClose}
+                  className="flex items-center justify-center gap-1.5 rounded-xl bg-ink px-4 py-3 font-sans text-sm font-semibold text-surface shadow-sm transition-transform active:scale-[0.98]"
+                >
+                  Kapat
+                </button>
+              </div>
+            ) : (
+              <div className="grid grid-cols-2 gap-2.5">
+                <button
+                  type="button"
+                  disabled={saving}
+                  onClick={() => void handleAddExistingToNotebook(true)}
+                  className="flex items-center justify-center gap-1.5 rounded-xl border border-border bg-surface-elevated px-3 py-3 font-sans text-xs font-semibold text-ink transition-all hover:border-ink/30 active:scale-[0.98] disabled:opacity-60"
+                >
+                  <Plus className="h-3.5 w-3.5" />
+                  Deftere Ekle &amp; Yeni Ara
+                </button>
+                <button
+                  type="button"
+                  disabled={saving}
+                  onClick={() => void handleAddExistingToNotebook(false)}
+                  className="flex items-center justify-center gap-1.5 rounded-xl bg-terracotta px-3 py-3 font-sans text-xs font-semibold text-[#FFFDF8] shadow-sm transition-transform active:scale-[0.98] disabled:opacity-60 sm:text-sm"
+                >
+                  <BookmarkCheck className="h-4 w-4" />
+                  {saving ? 'Ekleniyor...' : 'Kelime Defterime Ekle'}
+                </button>
+              </div>
+            )
+          ) : isEditing ? (
             <button
               type="button"
               disabled={saving}

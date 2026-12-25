@@ -1,7 +1,13 @@
-import type { VocabWord, WordLevel } from '../types/vocab';
+import type { VocabWord, WordLevel, WordType } from '../types/vocab';
 import { isNeedsRefresh } from './decay';
 
-export type ReviewDeckFilter = 'all' | 'learning' | 'known' | 'decay' | 'new';
+export type ReviewDeckFilter =
+  | 'all'
+  | 'notebook'
+  | 'learning'
+  | 'known'
+  | 'decay'
+  | 'new';
 
 /**
  * Non-mutating Fisher-Yates shuffle.
@@ -27,14 +33,21 @@ export function buildReviewQueue(
   baseHalfLifeDays: number,
   now: number = Date.now(),
   levelFilter: WordLevel | 'all' = 'all',
+  wordTypeFilter: WordType | 'all' = 'all',
 ): string[] {
   let active = words.filter((word) => !word.deletedAt);
   if (levelFilter !== 'all') {
     active = active.filter((word) => word.level === levelFilter);
   }
+  if (wordTypeFilter !== 'all') {
+    active = active.filter((word) => word.wordType === wordTypeFilter);
+  }
 
   let filtered: VocabWord[];
   switch (filter) {
+    case 'notebook':
+      filtered = active.filter((w) => Boolean(w.inNotebook));
+      break;
     case 'new':
       filtered = active.filter((w) => w.status === 'new');
       break;

@@ -8,7 +8,7 @@ npm-debug.log*
 .DS_Store
 Thumbs.db
 coverage/
-data/
+/data/
 *.apk
 android/.gradle/
 android/build/

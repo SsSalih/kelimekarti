@@ -1,6 +1,6 @@
 import { X } from 'lucide-react';
-import type { DecayState, WordLevel, WordStatus } from '../types/vocab';
-import { LEVEL_META } from '../lib/levels';
+import type { DecayState, WordLevel, WordStatus, WordType } from '../types/vocab';
+import { LEVEL_META, WORD_TYPE_META } from '../lib/levels';
 
 export interface TagBadgeProps {
   label: string;
@@ -270,6 +270,69 @@ export function LevelBadge({
   return (
     <span
       className={`inline-flex shrink-0 select-none items-center rounded-full border font-mono uppercase ${sizeClass} ${toneClass} ${className}`}
+    >
+      {content}
+    </span>
+  );
+}
+
+export interface WordTypeBadgeProps {
+  wordType: WordType;
+  size?: 'sm' | 'md';
+  active?: boolean;
+  onClick?: () => void;
+  className?: string;
+}
+
+export function WordTypeBadge({
+  wordType,
+  size = 'sm',
+  active = false,
+  onClick,
+  className = '',
+}: WordTypeBadgeProps) {
+  const meta = WORD_TYPE_META[wordType];
+  const sizeClass =
+    size === 'sm'
+      ? 'gap-1 px-1.5 py-0.5 text-[9.5px] tracking-[0.06em]'
+      : 'gap-1.5 px-2.5 py-1 text-[11px] tracking-[0.04em]';
+  const dotSizeClass = size === 'sm' ? 'h-1.5 w-1.5' : 'h-2 w-2';
+
+  const toneClass = active
+    ? 'border-ink bg-ink text-surface shadow-sm'
+    : `${meta.badgeClass} ${onClick ? 'hover:border-ink/35' : ''}`;
+
+  const content = (
+    <>
+      <span
+        aria-hidden="true"
+        className={`shrink-0 rounded-full ${dotSizeClass} ${
+          active ? `${meta.dotClass} ring-1 ring-surface/60` : meta.dotClass
+        }`}
+      />
+      <span className="font-semibold leading-none">{meta.label}</span>
+    </>
+  );
+
+  if (onClick) {
+    return (
+      <button
+        type="button"
+        onClick={(e) => {
+          e.stopPropagation();
+          onClick();
+        }}
+        aria-pressed={active}
+        className={`inline-flex shrink-0 select-none items-center rounded-full border font-sans transition-all active:scale-95 ${sizeClass} ${toneClass} ${className}`}
+      >
+        {content}
+      </button>
+    );
+  }
+
+  return (
+    <span
+      className={`inline-flex shrink-0 select-none items-center rounded-full border font-sans ${sizeClass} ${toneClass} ${className}`}
     >
       {content}
     </span>
