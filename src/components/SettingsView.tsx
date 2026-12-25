@@ -895,6 +895,9 @@ export function SettingsView({ onToast }: SettingsViewProps) {
               <Volume2 className="h-3.5 w-3.5" />
               Telaffuzu Test Et
             </button>
+            <p className="text-[11px] leading-relaxed text-ink-muted">
+              3 katmanlı doğal telaffuz: Sunucu önbellekli doğal ses → Android yerel TTS → Tarayıcı sesi.
+            </p>
           </div>
 
           <ToggleRow

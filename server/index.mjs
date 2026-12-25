@@ -1,15 +1,18 @@
 import http from 'node:http';
+import crypto from 'node:crypto';
 import fs from 'node:fs';
 import path from 'node:path';
 import { DatabaseSync } from 'node:sqlite';
 
 const PORT = Number.parseInt(process.env.PORT || '8080', 10);
 const DB_PATH = path.resolve(process.cwd(), process.env.DB_PATH || './data/murekkep.db');
+const TTS_CACHE_DIR = path.join(path.dirname(DB_PATH), 'tts-cache');
 const DIST_DIR = path.resolve(process.cwd(), process.env.DIST_DIR || './dist');
 const API_KEY = (process.env.MUREKKEP_API_KEY || '').trim();
 const MAX_BODY_BYTES = 10 * 1024 * 1024; // 10 MB
 
 fs.mkdirSync(path.dirname(DB_PATH), { recursive: true });
+fs.mkdirSync(TTS_CACHE_DIR, { recursive: true });
 
 const db = new DatabaseSync(DB_PATH);
 db.exec('PRAGMA journal_mode = WAL;');
@@ -370,6 +373,99 @@ function serveStatic(req, res, pathname) {
   fs.createReadStream(filePath).pipe(res);
 }
 
+function splitTextIntoChunks(text, maxLen = 180) {
+  const words = text.split(/\s+/).filter(Boolean);
+  const chunks = [];
+  let current = '';
+
+  for (const word of words) {
+    if (!current) {
+      current = word.length > maxLen ? word.slice(0, maxLen) : word;
+      continue;
+    }
+    if (current.length + 1 + word.length <= maxLen) {
+      current += ` ${word}`;
+    } else {
+      chunks.push(current);
+      current = word.length > maxLen ? word.slice(0, maxLen) : word;
+    }
+  }
+  if (current) chunks.push(current);
+  return chunks;
+}
+
+function sendAudioBuffer(res, buffer) {
+  setCorsHeaders(res);
+  res.writeHead(200, {
+    'Content-Type': 'audio/mpeg',
+    'Content-Length': buffer.length,
+    'Cache-Control': 'public, max-age=31536000, immutable',
+    'X-Content-Type-Options': 'nosniff',
+  });
+  res.end(buffer);
+}
+
+function writeCacheAtomic(cachePath, buffer) {
+  const tmpPath = `${cachePath}.${process.pid}.${Date.now()}.tmp`;
+  fs.writeFileSync(tmpPath, buffer);
+  fs.renameSync(tmpPath, cachePath);
+}
+
+async function fetchDictionaryAudio(word, accent) {
+  const dictUrl = `https://api.dictionaryapi.dev/api/v2/entries/en/${encodeURIComponent(word.toLowerCase())}`;
+  const res = await fetch(dictUrl, {
+    headers: { 'User-Agent': 'Mozilla/5.0' },
+    signal: AbortSignal.timeout(5000),
+  });
+  if (!res.ok) return null;
+
+  const data = await res.json();
+  if (!Array.isArray(data) || !data[0] || !Array.isArray(data[0].phonetics)) {
+    return null;
+  }
+
+  const urls = data[0].phonetics
+    .map((p) => (p && typeof p.audio === 'string' ? p.audio.trim() : ''))
+    .filter((u) => u.startsWith('http') && u.toLowerCase().endsWith('.mp3'));
+
+  if (urls.length === 0) return null;
+
+  const preferred =
+    accent === 'en-GB'
+      ? urls.find((u) => /(-uk|\/uk|-gb|\/gb)/i.test(u))
+      : urls.find((u) => /(-us|\/us)/i.test(u));
+  const chosenUrl = preferred || urls[0];
+
+  const audioRes = await fetch(chosenUrl, {
+    headers: { 'User-Agent': 'Mozilla/5.0' },
+    signal: AbortSignal.timeout(5000),
+  });
+  if (!audioRes.ok) return null;
+
+  const buf = Buffer.from(await audioRes.arrayBuffer());
+  return buf.length > 500 ? buf : null;
+}
+
+async function fetchGoogleTtsAudio(text, accent) {
+  const chunks = splitTextIntoChunks(text, 180);
+  if (chunks.length === 0) return null;
+
+  const buffers = [];
+  for (const chunk of chunks) {
+    const ttsUrl = `https://translate.google.com/translate_tts?ie=UTF-8&client=tw-ob&tl=${encodeURIComponent(accent)}&q=${encodeURIComponent(chunk)}`;
+    const res = await fetch(ttsUrl, {
+      headers: { 'User-Agent': 'Mozilla/5.0' },
+      signal: AbortSignal.timeout(5000),
+    });
+    if (!res.ok) return null;
+    const buf = Buffer.from(await res.arrayBuffer());
+    if (buf.length <= 200) return null;
+    buffers.push(buf);
+  }
+
+  return Buffer.concat(buffers);
+}
+
 const server = http.createServer(async (req, res) => {
   const host = req.headers.host || `127.0.0.1:${PORT}`;
   let url;
@@ -409,6 +505,72 @@ const server = http.createServer(async (req, res) => {
 
     if (!isAuthorized(req)) {
       sendJson(res, 401, { error: 'API anahtarı geçersiz veya eksik.' });
+      return;
+    }
+
+    if (pathname === '/api/tts' && req.method === 'GET') {
+      const rawText = url.searchParams.get('text') || '';
+      const cleanText = rawText.trim().replace(/\s+/g, ' ').slice(0, 240);
+      if (!cleanText) {
+        sendJson(res, 400, { error: 'text parametresi gerekli.' });
+        return;
+      }
+
+      const rawAccent = url.searchParams.get('accent');
+      const accent = rawAccent === 'en-GB' ? 'en-GB' : 'en-US';
+      const cacheKey = crypto
+        .createHash('sha1')
+        .update(`${accent}|${cleanText.toLowerCase()}`)
+        .digest('hex');
+      const cachePath = path.join(TTS_CACHE_DIR, `${cacheKey}.mp3`);
+
+      try {
+        const stat = fs.statSync(cachePath);
+        if (stat.isFile() && stat.size > 200) {
+          setCorsHeaders(res);
+          res.writeHead(200, {
+            'Content-Type': 'audio/mpeg',
+            'Content-Length': stat.size,
+            'Cache-Control': 'public, max-age=31536000, immutable',
+            'X-Content-Type-Options': 'nosniff',
+          });
+          fs.createReadStream(cachePath).pipe(res);
+          return;
+        }
+      } catch {
+        // Cache miss
+      }
+
+      let audioBuffer = null;
+
+      if (/^[a-z][a-z'-]{0,35}$/i.test(cleanText)) {
+        try {
+          audioBuffer = await fetchDictionaryAudio(cleanText, accent);
+        } catch {
+          audioBuffer = null;
+        }
+      }
+
+      if (!audioBuffer) {
+        try {
+          audioBuffer = await fetchGoogleTtsAudio(cleanText, accent);
+        } catch {
+          audioBuffer = null;
+        }
+      }
+
+      if (!audioBuffer) {
+        sendJson(res, 503, { error: 'TTS kaynağına ulaşılamadı.' });
+        return;
+      }
+
+      try {
+        writeCacheAtomic(cachePath, audioBuffer);
+      } catch {
+        // Still return audio even if disk write fails
+      }
+
+      sendAudioBuffer(res, audioBuffer);
       return;
     }
 

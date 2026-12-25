@@ -1,4 +1,4 @@
-const CACHE_NAME = 'murekkep-cache-v6';
+const CACHE_NAME = 'murekkep-cache-v7';
 const APP_SHELL = ['/', '/index.html', '/manifest.webmanifest', '/icon.svg'];
 
 self.addEventListener('install', (event) => {
@@ -34,6 +34,10 @@ self.addEventListener('fetch', (event) => {
 
   const url = new URL(request.url);
   if (url.origin !== self.location.origin) {
+    return;
+  }
+
+  if (url.pathname.startsWith('/api/')) {
     return;
   }
 
