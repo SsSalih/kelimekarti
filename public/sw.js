@@ -1,4 +1,4 @@
-const CACHE_NAME = 'murekkep-cache-v21';
+const CACHE_NAME = 'murekkep-cache-v22';
 const APP_SHELL = ['/', '/index.html', '/manifest.webmanifest', '/icon.svg'];
 
 self.addEventListener('install', (event) => {
