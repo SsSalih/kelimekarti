@@ -533,7 +533,7 @@ export function ReviewView({ initialFilter = 'all', onAddClick, onToast }: Revie
   // --- Empty deck state ---
   if (words.length === 0) {
     return (
-      <div className="space-y-4">
+      <div className="mx-auto w-full max-w-2xl space-y-4 md:space-y-5">
         <header className="pt-1">
           <p className="font-mono text-[11px] uppercase tracking-[0.16em] text-ink-muted">
             Pratik Masası
@@ -577,7 +577,7 @@ export function ReviewView({ initialFilter = 'all', onAddClick, onToast }: Revie
     sprintAnswered > 0 ? Math.round((sprintCorrect / sprintAnswered) * 100) : 0;
 
   return (
-    <div className="space-y-4">
+    <div className="mx-auto w-full max-w-2xl space-y-4 md:space-y-5">
       <header className="pt-1">
         <p className="font-mono text-[11px] uppercase tracking-[0.16em] text-ink-muted">
           Pratik Masası

@@ -175,10 +175,169 @@ export function App() {
   const syncMeta = SYNC_PILL_META[syncStatus.state];
 
   return (
-    <div className="min-h-dvh bg-bg text-ink">
-      <div className="max-w-md mx-auto min-h-dvh flex flex-col relative bg-bg sm:border-x sm:border-border/70 sm:shadow-[var(--paper-shadow-lg)]">
-        {/* Top Bar */}
-        <header className="sticky top-0 z-30 pt-safe bg-bg/90 backdrop-blur-md border-b border-border/80">
+    <div className="min-h-dvh bg-bg text-ink md:flex">
+      {/* Desktop Editorial Left Sidebar */}
+      <aside
+        aria-label="Masaüstü gezinme"
+        className="hidden md:flex md:w-64 lg:w-72 shrink-0 sticky top-0 h-dvh flex-col justify-between border-r border-border/80 bg-surface/75 backdrop-blur-md px-4 py-6"
+      >
+        <div className="space-y-6">
+          <button
+            type="button"
+            onClick={() => setActiveTab('deck')}
+            className="block text-left cursor-pointer group focus:outline-none focus-visible:ring-2 focus-visible:ring-terracotta/50 rounded-xl px-2 py-1"
+            aria-label="Mürekkep ana sayfa"
+          >
+            <div className="inline-flex items-baseline gap-1.5">
+              <span className="font-serif text-[1.7rem] font-semibold tracking-tight leading-none text-ink group-hover:opacity-85 transition-opacity">
+                Mürekkep
+              </span>
+              <span
+                className="inline-block w-1.5 h-1.5 rounded-full bg-terracotta mb-0.5 shrink-0"
+                aria-hidden="true"
+              />
+              <span className="font-mono text-[10px] text-ink-muted ml-0.5 leading-none">
+                v{APP_VERSION}
+              </span>
+            </div>
+            <p className="mt-1 font-sans text-xs text-ink-muted">
+              Kişisel Kelime Defteri
+            </p>
+          </button>
+
+          <button
+            type="button"
+            onClick={handleOpenAdd}
+            className="w-full inline-flex items-center justify-center gap-2 rounded-2xl bg-terracotta px-4 py-3 text-sm font-semibold text-[#FFFDF8] shadow-[0_6px_16px_-6px_rgba(184,66,44,0.5)] transition-all hover:brightness-105 active:scale-[0.98] cursor-pointer focus:outline-none focus-visible:ring-2 focus-visible:ring-terracotta"
+          >
+            <Plus className="w-4 h-4 stroke-[2.5]" aria-hidden="true" />
+            <span>Yeni Kelime Ekle</span>
+          </button>
+
+          <nav aria-label="Ana bölümler" className="space-y-1">
+            <button
+              type="button"
+              onClick={() => setActiveTab('deck')}
+              aria-current={activeTab === 'deck' ? 'page' : undefined}
+              className={`w-full flex items-center justify-between gap-2 rounded-xl px-3 py-2.5 text-sm font-medium transition-colors cursor-pointer ${
+                activeTab === 'deck'
+                  ? 'bg-surface-elevated text-ink shadow-sm border border-border/80'
+                  : 'text-ink-muted hover:text-ink hover:bg-surface-elevated/60 border border-transparent'
+              }`}
+            >
+              <span className="inline-flex items-center gap-2.5">
+                <BookOpen
+                  className={`w-4.5 h-4.5 ${activeTab === 'deck' ? 'stroke-[2.2] text-terracotta' : 'stroke-[1.7]'}`}
+                  aria-hidden="true"
+                />
+                <span>Kartlar</span>
+              </span>
+              <span className="rounded-full bg-bg px-2 py-0.5 font-mono text-[10px] font-semibold tabular-nums text-ink-muted border border-border/60">
+                {words.length}
+              </span>
+            </button>
+
+            <button
+              type="button"
+              onClick={() => setActiveTab('review')}
+              aria-current={activeTab === 'review' ? 'page' : undefined}
+              className={`w-full flex items-center justify-between gap-2 rounded-xl px-3 py-2.5 text-sm font-medium transition-colors cursor-pointer ${
+                activeTab === 'review'
+                  ? 'bg-surface-elevated text-ink shadow-sm border border-border/80'
+                  : 'text-ink-muted hover:text-ink hover:bg-surface-elevated/60 border border-transparent'
+              }`}
+            >
+              <span className="inline-flex items-center gap-2.5">
+                <RotateCcw
+                  className={`w-4.5 h-4.5 ${activeTab === 'review' ? 'stroke-[2.2] text-terracotta' : 'stroke-[1.7]'}`}
+                  aria-hidden="true"
+                />
+                <span>Tekrar Et</span>
+              </span>
+            </button>
+
+            <button
+              type="button"
+              onClick={() => setActiveTab('insights')}
+              aria-current={activeTab === 'insights' ? 'page' : undefined}
+              className={`w-full flex items-center justify-between gap-2 rounded-xl px-3 py-2.5 text-sm font-medium transition-colors cursor-pointer ${
+                activeTab === 'insights'
+                  ? 'bg-surface-elevated text-ink shadow-sm border border-border/80'
+                  : 'text-ink-muted hover:text-ink hover:bg-surface-elevated/60 border border-transparent'
+              }`}
+            >
+              <span className="inline-flex items-center gap-2.5">
+                <Network
+                  className={`w-4.5 h-4.5 ${activeTab === 'insights' ? 'stroke-[2.2] text-terracotta' : 'stroke-[1.7]'}`}
+                  aria-hidden="true"
+                />
+                <span>Analiz</span>
+              </span>
+              {decayCount > 0 && (
+                <span className="rounded-full bg-[var(--amber-soft)] border border-amber/35 px-2 py-0.5 font-mono text-[10px] font-semibold tabular-nums text-amber">
+                  {decayCount}
+                </span>
+              )}
+            </button>
+
+            <button
+              type="button"
+              onClick={() => setActiveTab('settings')}
+              aria-current={activeTab === 'settings' ? 'page' : undefined}
+              className={`w-full flex items-center justify-between gap-2 rounded-xl px-3 py-2.5 text-sm font-medium transition-colors cursor-pointer ${
+                activeTab === 'settings'
+                  ? 'bg-surface-elevated text-ink shadow-sm border border-border/80'
+                  : 'text-ink-muted hover:text-ink hover:bg-surface-elevated/60 border border-transparent'
+              }`}
+            >
+              <span className="inline-flex items-center gap-2.5">
+                <SlidersHorizontal
+                  className={`w-4.5 h-4.5 ${activeTab === 'settings' ? 'stroke-[2.2] text-terracotta' : 'stroke-[1.7]'}`}
+                  aria-hidden="true"
+                />
+                <span>Ayarlar</span>
+              </span>
+            </button>
+          </nav>
+        </div>
+
+        <div className="space-y-2 border-t border-border/70 pt-4">
+          <button
+            type="button"
+            onClick={() => setActiveTab('settings')}
+            className={`w-full inline-flex items-center justify-between gap-2 px-3 py-2 rounded-xl border text-xs font-medium tracking-tight transition-colors cursor-pointer hover:opacity-85 ${syncMeta.className}`}
+            title={syncStatus.errorMessage || `Bulut durumu: ${syncMeta.label}`}
+          >
+            <span className="inline-flex items-center gap-1.5">
+              <SyncPillIcon state={syncStatus.state} />
+              <span>{syncMeta.label}</span>
+            </span>
+            <span className="text-[10px] opacity-75">Ayarlar</span>
+          </button>
+
+          <button
+            type="button"
+            onClick={handleToggleTheme}
+            className="w-full flex items-center justify-between gap-2 rounded-xl border border-border bg-bg px-3 py-2 text-xs font-medium text-ink-muted hover:text-ink hover:bg-surface-elevated transition-colors cursor-pointer"
+            aria-label={isDark ? 'Açık kağıt temasına geç' : 'Gece masası temasına geç'}
+          >
+            <span className="inline-flex items-center gap-2">
+              {isDark ? (
+                <Sun className="w-4 h-4 text-amber" aria-hidden="true" />
+              ) : (
+                <Moon className="w-4 h-4" aria-hidden="true" />
+              )}
+              <span>{isDark ? 'Gece Masası' : 'Açık Kağıt'}</span>
+            </span>
+            <span className="text-[10px] opacity-70">Değiştir</span>
+          </button>
+        </div>
+      </aside>
+
+      {/* Main Column */}
+      <div className="flex-1 min-w-0 flex flex-col relative min-h-dvh">
+        {/* Mobile Top Bar */}
+        <header className="md:hidden sticky top-0 z-30 pt-safe bg-bg/90 backdrop-blur-md border-b border-border/80">
           <div className="h-14 px-4 flex items-center justify-between gap-2">
             <button
               type="button"
@@ -229,38 +388,40 @@ export function App() {
 
         {/* Update Banner (Android APK only) */}
         {updateInfo?.hasUpdate && !updateDismissed && (
-          <div className="mx-4 mt-3 flex items-center justify-between gap-2 rounded-2xl border border-amber/40 bg-[var(--amber-soft)] px-3.5 py-2.5">
-            <div className="min-w-0">
-              <p className="text-xs font-semibold text-ink">
-                Yeni sürüm hazır (v{updateInfo.latestVersion})
-              </p>
-              <p className="text-[11px] text-ink-muted">
-                Mevcut sürüm: v{updateInfo.currentVersion}
-              </p>
-            </div>
-            <div className="flex shrink-0 items-center gap-1.5">
-              <a
-                href={updateInfo.downloadUrl}
-                target="_blank"
-                rel="noopener noreferrer"
-                className="rounded-xl bg-amber px-3 py-1.5 text-[11px] font-semibold text-[#FFFDF8] transition-opacity hover:opacity-90"
-              >
-                Güncelle
-              </a>
-              <button
-                type="button"
-                onClick={() => setUpdateDismissed(true)}
-                aria-label="Güncelleme uyarısını kapat"
-                className="rounded-full p-1 text-ink-muted hover:bg-surface/60 hover:text-ink"
-              >
-                <X className="h-3.5 w-3.5" aria-hidden="true" />
-              </button>
+          <div className="w-full max-w-6xl mx-auto px-4 md:px-8 lg:px-10 pt-3">
+            <div className="flex items-center justify-between gap-2 rounded-2xl border border-amber/40 bg-[var(--amber-soft)] px-3.5 py-2.5">
+              <div className="min-w-0">
+                <p className="text-xs font-semibold text-ink">
+                  Yeni sürüm hazır (v{updateInfo.latestVersion})
+                </p>
+                <p className="text-[11px] text-ink-muted">
+                  Mevcut sürüm: v{updateInfo.currentVersion}
+                </p>
+              </div>
+              <div className="flex shrink-0 items-center gap-1.5">
+                <a
+                  href={updateInfo.downloadUrl}
+                  target="_blank"
+                  rel="noopener noreferrer"
+                  className="rounded-xl bg-amber px-3 py-1.5 text-[11px] font-semibold text-[#FFFDF8] transition-opacity hover:opacity-90"
+                >
+                  Güncelle
+                </a>
+                <button
+                  type="button"
+                  onClick={() => setUpdateDismissed(true)}
+                  aria-label="Güncelleme uyarısını kapat"
+                  className="rounded-full p-1 text-ink-muted hover:bg-surface/60 hover:text-ink"
+                >
+                  <X className="h-3.5 w-3.5" aria-hidden="true" />
+                </button>
+              </div>
             </div>
           </div>
         )}
 
         {/* Main Content */}
-        <main className="flex-1 px-4 pt-4 pb-safe-nav">
+        <main className="w-full max-w-6xl mx-auto flex-1 px-4 pt-4 pb-safe-nav md:px-8 md:py-7 lg:px-10 lg:py-8">
           {isLoading ? (
             <div className="paper-card rounded-2xl p-8 mt-6 flex flex-col items-center justify-center text-center gap-3">
               <div className="w-9 h-9 rounded-full bg-[var(--terracotta-soft)] text-terracotta flex items-center justify-center">
@@ -295,7 +456,7 @@ export function App() {
           <div
             role="status"
             aria-live="polite"
-            className="fixed left-1/2 -translate-x-1/2 bottom-[calc(5.25rem+env(safe-area-inset-bottom,0px))] z-40 w-max max-w-[calc(100vw-2rem)] pointer-events-none"
+            className="fixed left-1/2 -translate-x-1/2 bottom-[calc(5.25rem+env(safe-area-inset-bottom,0px))] md:bottom-6 md:left-[calc(50%+8rem)] lg:left-[calc(50%+9rem)] z-40 w-max max-w-[calc(100vw-2rem)] pointer-events-none"
           >
             <div className="px-4 py-2 rounded-2xl bg-ink text-bg text-xs font-medium leading-snug text-center tracking-tight shadow-lg break-words animate-toast-in">
               {toastMessage}
@@ -303,12 +464,12 @@ export function App() {
           </div>
         )}
 
-        {/* Fixed 5-Slot Bottom Navigation */}
+        {/* Mobile Fixed 5-Slot Bottom Navigation */}
         <nav
           aria-label="Ana gezinme"
-          className="fixed bottom-0 left-0 right-0 z-30 pointer-events-none"
+          className="md:hidden fixed bottom-0 left-0 right-0 z-30 pointer-events-none"
         >
-          <div className="max-w-md mx-auto pointer-events-auto bg-surface/95 backdrop-blur-md border-t border-border/90 pb-safe px-2 pt-1.5 shadow-[0_-4px_20px_-10px_rgba(28,25,23,0.12)]">
+          <div className="w-full pointer-events-auto bg-surface/95 backdrop-blur-md border-t border-border/90 pb-safe px-2 pt-1.5 shadow-[0_-4px_20px_-10px_rgba(28,25,23,0.12)]">
             <div className="grid grid-cols-5 items-end">
               <button
                 type="button"

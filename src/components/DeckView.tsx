@@ -175,13 +175,13 @@ export function DeckView({
   return (
     <div className="space-y-4 pb-4">
       {/* Editorial Stats Strip */}
-      <section className="paper-card rounded-2xl px-4 py-3.5">
-        <div className="mb-2.5 flex items-baseline justify-between gap-2">
+      <section className="paper-card rounded-2xl px-4 py-3.5 md:flex md:items-center md:justify-between md:gap-6 md:px-6 md:py-4">
+        <div className="mb-2.5 flex items-baseline justify-between gap-2 md:mb-0">
           <div>
             <p className="font-mono text-[10px] font-medium uppercase tracking-[0.16em] text-ink-muted">
               Kelime Koleksiyonu
             </p>
-            <h2 className="font-serif text-lg font-medium text-ink">
+            <h2 className="font-serif text-lg font-medium text-ink md:text-2xl">
               {counts.total === 0
                 ? 'Bugün ilk kartını yaz'
                 : counts.decay > 0
@@ -195,7 +195,7 @@ export function DeckView({
             <button
               type="button"
               onClick={onAddClick}
-              className="inline-flex shrink-0 items-center gap-1 rounded-full border border-border bg-surface-elevated px-2.5 py-1 font-sans text-[11px] font-semibold text-ink transition-all hover:border-ink/30 active:scale-95"
+              className="md:hidden inline-flex shrink-0 items-center gap-1 rounded-full border border-border bg-surface-elevated px-2.5 py-1 font-sans text-[11px] font-semibold text-ink transition-all hover:border-ink/30 active:scale-95"
             >
               <Plus className="h-3 w-3" />
               Ekle
@@ -203,7 +203,7 @@ export function DeckView({
           )}
         </div>
 
-        <div className="grid grid-cols-4 divide-x divide-border/70 border-t border-border/70 pt-2.5">
+        <div className="grid grid-cols-4 divide-x divide-border/70 border-t border-border/70 pt-2.5 md:min-w-[320px] md:border-t-0 md:pt-0">
           <div className="pr-2 text-center">
             <span className="block font-mono text-base font-semibold tabular-nums text-ink">
               {counts.total}
@@ -235,7 +235,7 @@ export function DeckView({
 
       {/* Deck Empty State */}
       {words.length === 0 ? (
-        <section className="paper-card flex flex-col items-center rounded-3xl px-6 py-10 text-center">
+        <section className="paper-card mx-auto flex max-w-lg flex-col items-center rounded-3xl px-6 py-10 text-center md:py-12">
           {/* Tactile stacked paper-card illustration */}
           <div className="relative mb-6 flex h-28 w-40 items-center justify-center">
             <div className="absolute h-20 w-32 -rotate-6 rounded-2xl border border-border bg-surface-elevated shadow-sm" />
@@ -251,12 +251,12 @@ export function DeckView({
           <h3 className="font-serif text-2xl font-medium text-ink">
             Mürekkebin henüz taze
           </h3>
-          <p className="mt-2 max-w-[260px] font-sans text-xs leading-relaxed text-ink-muted">
+          <p className="mt-2 max-w-[300px] font-sans text-xs leading-relaxed text-ink-muted">
             Kendi İngilizce-Türkçe kelimelerini ekle ya da zengin örneklerle
             hazırlanmış 12 kartlık başlangıç destesini hemen yükle.
           </p>
 
-          <div className="mt-6 flex w-full flex-col gap-2.5">
+          <div className="mt-6 flex w-full flex-col gap-2.5 sm:flex-row">
             <button
               type="button"
               disabled={seeding}
@@ -278,49 +278,51 @@ export function DeckView({
         </section>
       ) : (
         <>
-          {/* Search Bar */}
-          <div className="relative">
-            <Search className="pointer-events-none absolute left-3.5 top-1/2 h-4 w-4 -translate-y-1/2 text-ink-muted" />
-            <input
-              type="search"
-              value={searchQuery}
-              onChange={(e) => setSearchQuery(e.target.value)}
-              placeholder="Kelime, anlam, ipucu veya etiket ara..."
-              aria-label="Kelime destesinde ara"
-              className="w-full rounded-xl border border-border bg-surface py-2.5 pl-10 pr-9 font-sans text-sm text-ink placeholder:text-ink-muted/60 focus:border-ink/40 focus:outline-none focus:ring-2 focus:ring-ink/10"
-            />
-            {searchQuery && (
-              <button
-                type="button"
-                onClick={() => setSearchQuery('')}
-                aria-label="Aramayı temizle"
-                className="absolute right-2.5 top-1/2 inline-flex h-6 w-6 -translate-y-1/2 items-center justify-center rounded-full text-ink-muted hover:bg-surface-elevated hover:text-ink"
-              >
-                <X className="h-3.5 w-3.5" />
-              </button>
-            )}
-          </div>
+          {/* Search Bar & Filter Chips Toolbar */}
+          <div className="space-y-3 md:flex md:items-center md:justify-between md:gap-4 md:space-y-0">
+            <div className="relative md:flex-1 md:max-w-sm">
+              <Search className="pointer-events-none absolute left-3.5 top-1/2 h-4 w-4 -translate-y-1/2 text-ink-muted" />
+              <input
+                type="search"
+                value={searchQuery}
+                onChange={(e) => setSearchQuery(e.target.value)}
+                placeholder="Kelime, anlam, ipucu veya etiket ara..."
+                aria-label="Kelime destesinde ara"
+                className="w-full rounded-xl border border-border bg-surface py-2.5 pl-10 pr-9 font-sans text-sm text-ink placeholder:text-ink-muted/60 focus:border-ink/40 focus:outline-none focus:ring-2 focus:ring-ink/10"
+              />
+              {searchQuery && (
+                <button
+                  type="button"
+                  onClick={() => setSearchQuery('')}
+                  aria-label="Aramayı temizle"
+                  className="absolute right-2.5 top-1/2 inline-flex h-6 w-6 -translate-y-1/2 items-center justify-center rounded-full text-ink-muted hover:bg-surface-elevated hover:text-ink"
+                >
+                  <X className="h-3.5 w-3.5" />
+                </button>
+              )}
+            </div>
 
-          {/* Horizontal Filter Chips */}
-          <div className="-mx-4 flex gap-2 overflow-x-auto px-4 pb-1 [scrollbar-width:none] [&::-webkit-scrollbar]:hidden">
-            {filterChips.map((chip) => (
-              <button
-                key={chip.key}
-                type="button"
-                onClick={() => setActiveFilter(chip.key)}
-                className={`inline-flex shrink-0 items-center gap-1.5 rounded-full border px-3 py-1.5 font-sans text-xs font-semibold transition-all active:scale-95 ${getChipClasses(chip.key, chip.tone)}`}
-              >
-                <span>{chip.label}</span>
-                <span className="rounded-full bg-current/15 px-1.5 py-0.5 font-mono text-[10px] leading-none tabular-nums">
-                  {chip.count}
-                </span>
-              </button>
-            ))}
+            {/* Horizontal Filter Chips */}
+            <div className="-mx-4 flex gap-2 overflow-x-auto px-4 pb-1 md:mx-0 md:flex-wrap md:px-0 md:pb-0 [scrollbar-width:none] [&::-webkit-scrollbar]:hidden">
+              {filterChips.map((chip) => (
+                <button
+                  key={chip.key}
+                  type="button"
+                  onClick={() => setActiveFilter(chip.key)}
+                  className={`inline-flex shrink-0 items-center gap-1.5 rounded-full border px-3 py-1.5 font-sans text-xs font-semibold transition-all active:scale-95 ${getChipClasses(chip.key, chip.tone)}`}
+                >
+                  <span>{chip.label}</span>
+                  <span className="rounded-full bg-current/15 px-1.5 py-0.5 font-mono text-[10px] leading-none tabular-nums">
+                    {chip.count}
+                  </span>
+                </button>
+              ))}
+            </div>
           </div>
 
           {/* Optional Tag Pills */}
           {allTags.length > 0 && (
-            <div className="-mx-4 flex items-center gap-1.5 overflow-x-auto px-4 pb-1 [scrollbar-width:none] [&::-webkit-scrollbar]:hidden">
+            <div className="-mx-4 flex items-center gap-1.5 overflow-x-auto px-4 pb-1 md:mx-0 md:flex-wrap md:px-0 [scrollbar-width:none] [&::-webkit-scrollbar]:hidden">
               {selectedTag && (
                 <TagBadge
                   label="Tümü"
@@ -380,7 +382,7 @@ export function DeckView({
               </button>
             </section>
           ) : (
-            <div className="flex flex-col gap-3.5">
+            <div className="grid grid-cols-1 items-start gap-3.5 md:grid-cols-2 md:gap-4 xl:grid-cols-3 xl:gap-5">
               {filteredWords.map((word, index) => (
                 <FlashCard3D
                   key={word.id}

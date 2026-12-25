@@ -260,7 +260,7 @@ export function AddWordSheet({
       aria-labelledby="add-word-sheet-title"
     >
       <div
-        className="paper-card-elevated relative flex max-h-[92dvh] w-full max-w-md flex-col overflow-hidden rounded-t-3xl bg-surface sm:rounded-3xl"
+        className="paper-card-elevated relative flex max-h-[92dvh] w-full max-w-md flex-col overflow-hidden rounded-t-3xl bg-surface sm:max-w-xl sm:rounded-3xl"
         onClick={(e) => e.stopPropagation()}
       >
         {/* Mobile grab handle */}
