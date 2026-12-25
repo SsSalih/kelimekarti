@@ -1,8 +1,11 @@
 import { useMemo, useRef, useState } from 'react';
 import {
   CheckCircle2,
+  ChevronDown,
   ChevronRight,
+  ChevronUp,
   Flame,
+  Layers,
   Play,
   Sparkles,
   Trophy,
@@ -53,6 +56,7 @@ export function StudyUnitsPath({
     () => summary.currentUnit?.id ?? null,
   );
   const [wordFilter, setWordFilter] = useState<UnitWordFilter>('all');
+  const [pathOpen, setPathOpen] = useState(false);
 
   const resolvedLevel = useMemo<WordLevel>(() => {
     if ((summary.unitsByLevel[selectedLevel] ?? []).length > 0) {
@@ -100,6 +104,9 @@ export function StudyUnitsPath({
   const handleSelectUnit = (unit: StudyUnit) => {
     setSelectedUnitId(unit.id);
     setWordFilter('all');
+    if (typeof window !== 'undefined' && window.innerWidth < 1024) {
+      setPathOpen(false);
+    }
     if (typeof window !== 'undefined' && window.innerWidth < 768) {
       window.setTimeout(() => {
         detailRef.current?.scrollIntoView({ behavior: 'smooth', block: 'nearest' });
@@ -175,21 +182,21 @@ export function StudyUnitsPath({
         </div>
       </section>
 
-      {/* Level Selector Pills */}
+      {/* Main CEFR Level Selector Pills (always visible & selectable: A1..C2) */}
       <div className="-mx-3.5 flex gap-2 overflow-x-auto px-3.5 pb-1 sm:mx-0 sm:flex-wrap sm:px-0 [scrollbar-width:none] [&::-webkit-scrollbar]:hidden">
         {WORD_LEVELS.map((level) => {
           const units = summary.unitsByLevel[level];
-          if (units.length === 0) return null;
           const completedInLevel = units.filter((u) => u.completed).length;
-          const allDone = completedInLevel === units.length;
+          const allDone = units.length > 0 && completedInLevel === units.length;
           const active = resolvedLevel === level;
           const meta = LEVEL_META[level];
           return (
             <button
               key={level}
               type="button"
+              disabled={units.length === 0}
               onClick={() => handleSelectLevel(level)}
-              className={`inline-flex shrink-0 items-center gap-1.5 rounded-full border px-3.5 py-1.5 font-mono text-xs font-semibold transition-all active:scale-95 ${
+              className={`inline-flex shrink-0 items-center gap-1.5 rounded-full border px-3.5 py-1.5 font-mono text-xs font-semibold transition-all active:scale-95 disabled:cursor-not-allowed disabled:opacity-45 ${
                 active
                   ? 'border-ink bg-ink text-surface shadow-sm'
                   : allDone
@@ -203,6 +210,9 @@ export function StudyUnitsPath({
                 }`}
               />
               <span>{level}</span>
+              <span className="hidden sm:inline font-sans text-[11px] font-medium opacity-85">
+                {meta.title}
+              </span>
               <span className="rounded-full bg-current/15 px-1.5 py-0.5 text-[10px] leading-none tabular-nums">
                 {completedInLevel}/{units.length}
               </span>
@@ -211,26 +221,53 @@ export function StudyUnitsPath({
         })}
       </div>
 
-      {/* Main Split: Winding Path + Selected Unit Cards */}
-      <div className="grid grid-cols-1 items-start gap-4 lg:grid-cols-12 lg:gap-5">
-        {/* Path Column */}
-        <section className="paper-card rounded-3xl p-4 sm:p-5 lg:col-span-5">
-          <div className="mb-4 flex items-center justify-between gap-2 border-b border-border/70 pb-3">
-            <div>
-              <h3 className="font-serif text-lg font-semibold text-ink">
-                {resolvedLevel} Ünite Yolu
-              </h3>
-              <p className="text-[11px] text-ink-muted">
-                Üniteye dokunup kelimelerini aç veya hemen tekrar et
-              </p>
+      {/* Collapsible Ünite Yolu + Selected Unit Cards */}
+      <div className="space-y-4">
+        {/* Collapsible Path Card */}
+        <section className="paper-card rounded-3xl p-3.5 sm:p-4">
+          <button
+            type="button"
+            aria-expanded={pathOpen}
+            onClick={() => setPathOpen((prev) => !prev)}
+            className="flex w-full items-center justify-between gap-3 text-left cursor-pointer"
+          >
+            <div className="flex min-w-0 items-center gap-2.5">
+              <div className="flex h-9 w-9 shrink-0 items-center justify-center rounded-xl border border-terracotta/30 bg-[var(--terracotta-soft)] text-terracotta">
+                <Layers className="h-4 w-4" />
+              </div>
+              <div className="min-w-0">
+                <div className="flex flex-wrap items-center gap-1.5">
+                  <h3 className="font-serif text-base font-semibold text-ink sm:text-lg">
+                    {resolvedLevel} Ünite Yolu
+                  </h3>
+                  {activeUnit && (
+                    <span className="rounded-full border border-border bg-surface-elevated px-2 py-0.5 font-mono text-[10.5px] font-semibold text-ink">
+                      {activeUnit.code} ({activeUnit.knownCount}/{activeUnit.totalCount})
+                    </span>
+                  )}
+                </div>
+                <p className="truncate text-[11px] text-ink-muted">
+                  {pathOpen
+                    ? `${levelUnits.length} ünite · Kapatmak için dokun`
+                    : `${levelUnits.length} ünite · Başka bir ünite seçmek için aç`}
+                </p>
+              </div>
             </div>
-            <span className="rounded-full border border-border bg-surface-elevated px-2.5 py-0.5 font-mono text-[10.5px] font-semibold text-ink-muted">
-              {levelUnits.length} ünite
-            </span>
-          </div>
 
-          {/* Mobile: Winding Zig-Zag Stepping Path | Desktop: Clean Tactile 2-Col Path */}
-          <div className="relative space-y-3 sm:grid sm:grid-cols-2 sm:gap-3 sm:space-y-0">
+            <span className="inline-flex shrink-0 items-center gap-1 rounded-full border border-border bg-surface-elevated px-2.5 py-1 text-[11px] font-semibold text-ink-muted">
+              <span>{pathOpen ? 'Gizle' : 'Üniteler'}</span>
+              {pathOpen ? (
+                <ChevronUp className="h-3.5 w-3.5" />
+              ) : (
+                <ChevronDown className="h-3.5 w-3.5" />
+              )}
+            </span>
+          </button>
+
+          {/* Collapsible Winding Path Body */}
+          {pathOpen && (
+          <div className="mt-4 border-t border-border/70 pt-4">
+          <div className="relative space-y-3 sm:grid sm:grid-cols-2 sm:gap-3 sm:space-y-0 lg:grid-cols-3">
             {levelUnits.map((unit, idx) => {
               const isSelected = activeUnit?.id === unit.id;
               const dashOffset =
@@ -350,11 +387,13 @@ export function StudyUnitsPath({
               );
             })}
           </div>
+          </div>
+          )}
         </section>
 
         {/* Selected Unit Cards Column */}
         {activeUnit && (
-          <section ref={detailRef} className="space-y-3.5 lg:col-span-7">
+          <section ref={detailRef} className="space-y-3.5">
             <div
               className={`rounded-3xl border p-4 sm:p-5 space-y-3 ${
                 activeUnit.completed
