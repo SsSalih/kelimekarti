@@ -1,0 +1,78 @@
+export type WordStatus = 'new' | 'learning' | 'known';
+
+export type DecayState = 'fresh' | 'fading' | 'decayed';
+
+export type ReviewMode = 'classic' | 'sticky' | 'sprint' | 'decay_refresh';
+
+export type EvalResult = 'exact' | 'close' | 'wrong' | 'skipped';
+
+export interface VocabWord {
+  id: string;
+  english: string;
+  turkish: string;
+  phonetic?: string;
+  exampleSentence?: string;
+  exampleTranslation?: string;
+  mnemonic?: string;
+  tags: string[];
+  status: WordStatus;
+  strength: number;
+  correctCount: number;
+  wrongCount: number;
+  streak: number;
+  lastReviewedAt: string | null;
+  nextReviewAt: string | null;
+  createdAt: string;
+  updatedAt: string;
+  deletedAt?: string | null;
+}
+
+export interface ReviewLog {
+  id: string;
+  wordId: string;
+  mode: ReviewMode;
+  userAnswer: string;
+  result: EvalResult;
+  hintCount: number;
+  responseMs: number;
+  reviewedAt: string;
+}
+
+export interface AppSettings {
+  theme: 'light' | 'dark' | 'system';
+  fuzzyTolerance: boolean;
+  ttsAutoPlay: boolean;
+  ttsRate: number;
+  ttsAccent: 'en-US' | 'en-GB';
+  decayHalfLifeDays: number;
+  stickyRetryEnabled: boolean;
+  soundEffects: boolean;
+}
+
+export interface SyncConfig {
+  supabaseUrl: string;
+  supabaseAnonKey: string;
+}
+
+export interface SyncStatus {
+  state: 'local_only' | 'idle' | 'syncing' | 'error' | 'offline';
+  lastSyncedAt: string | null;
+  pendingCount: number;
+  userEmail: string | null;
+  errorMessage?: string;
+}
+
+export interface EvaluationOutcome {
+  result: EvalResult;
+  matchedMeaning?: string;
+  acceptedMeanings: string[];
+  distance: number;
+  note?: string;
+}
+
+export interface DecayInfo {
+  vitality: number;
+  state: DecayState;
+  daysSinceReview: number | null;
+  effectiveHalfLifeDays: number;
+}

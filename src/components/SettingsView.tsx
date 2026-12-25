@@ -1,0 +1,744 @@
+import { useRef, useState } from 'react';
+import {
+  Cloud,
+  CloudOff,
+  RefreshCw,
+  CheckCircle2,
+  AlertCircle,
+  ChevronDown,
+  ChevronUp,
+  Volume2,
+  Download,
+  Upload,
+  Sparkles,
+  Trash2,
+  Sun,
+  Moon,
+  Monitor,
+  Sliders,
+  LogOut,
+  LogIn,
+  UserPlus,
+} from 'lucide-react';
+import { useVocab } from '../context/VocabContext';
+import { speakEnglish } from '../lib/tts';
+import { playHintClick } from '../lib/audio';
+import type { AppSettings, SyncStatus } from '../types/vocab';
+
+interface SettingsViewProps {
+  onToast: (msg: string) => void;
+}
+
+const SYNC_BADGE_META: Record<
+  SyncStatus['state'],
+  { label: string; className: string; icon: 'local' | 'idle' | 'syncing' | 'offline' | 'error' }
+> = {
+  local_only: {
+    label: 'Yalnızca Cihazda',
+    className: 'border-border bg-surface-elevated text-ink-muted',
+    icon: 'local',
+  },
+  idle: {
+    label: 'Senkron',
+    className: 'border-emerald/40 bg-[var(--emerald-soft)] text-emerald',
+    icon: 'idle',
+  },
+  syncing: {
+    label: 'Senkronize Ediliyor',
+    className: 'border-amber/40 bg-[var(--amber-soft)] text-amber',
+    icon: 'syncing',
+  },
+  offline: {
+    label: 'Çevrimdışı',
+    className: 'border-amber/40 bg-[var(--amber-soft)] text-amber',
+    icon: 'offline',
+  },
+  error: {
+    label: 'Hata',
+    className: 'border-terracotta/40 bg-[var(--terracotta-soft)] text-terracotta',
+    icon: 'error',
+  },
+};
+
+const TTS_RATES = [
+  { value: 0.75, label: '0.75x' },
+  { value: 0.95, label: '0.95x' },
+  { value: 1.15, label: '1.15x' },
+];
+
+const THEME_OPTIONS: Array<{ value: AppSettings['theme']; label: string; icon: typeof Sun }> = [
+  { value: 'light', label: 'Açık Kağıt', icon: Sun },
+  { value: 'dark', label: 'Gece Masası', icon: Moon },
+  { value: 'system', label: 'Sistem', icon: Monitor },
+];
+
+function formatSyncTime(iso: string | null): string {
+  if (!iso) return 'Henüz senkronize edilmedi';
+  const date = new Date(iso);
+  if (Number.isNaN(date.getTime())) return 'Henüz senkronize edilmedi';
+  return date.toLocaleString('tr-TR', {
+    day: 'numeric',
+    month: 'short',
+    hour: '2-digit',
+    minute: '2-digit',
+  });
+}
+
+function getBackupDateSuffix(): string {
+  const d = new Date();
+  const y = d.getFullYear();
+  const m = String(d.getMonth() + 1).padStart(2, '0');
+  const day = String(d.getDate()).padStart(2, '0');
+  return `${y}-${m}-${day}`;
+}
+
+interface ToggleRowProps {
+  label: string;
+  description: string;
+  checked: boolean;
+  onChange: (next: boolean) => void;
+}
+
+function ToggleRow({ label, description, checked, onChange }: ToggleRowProps) {
+  return (
+    <div className="flex items-start justify-between gap-3 py-3">
+      <div className="min-w-0">
+        <p className="text-sm font-medium text-ink">{label}</p>
+        <p className="mt-0.5 text-xs leading-relaxed text-ink-muted">{description}</p>
+      </div>
+      <button
+        type="button"
+        role="switch"
+        aria-checked={checked}
+        onClick={() => onChange(!checked)}
+        className={[
+          'relative mt-0.5 inline-flex h-6 w-11 shrink-0 cursor-pointer items-center rounded-full border transition-colors',
+          checked ? 'border-emerald bg-emerald' : 'border-border bg-surface-elevated',
+        ].join(' ')}
+      >
+        <span
+          className={[
+            'inline-block h-4.5 w-4.5 transform rounded-full bg-surface shadow-sm transition-transform',
+            checked ? 'translate-x-5' : 'translate-x-0.5',
+          ].join(' ')}
+        />
+      </button>
+    </div>
+  );
+}
+
+export function SettingsView({ onToast }: SettingsViewProps) {
+  const {
+    settings,
+    syncStatus,
+    syncConfig,
+    words,
+    updateSettings,
+    saveSyncConfig,
+    signInSupabase,
+    signUpSupabase,
+    signOutSupabase,
+    triggerSync,
+    exportBackupJson,
+    importBackupJson,
+    loadSeedDeck,
+    resetAllData,
+  } = useVocab();
+
+  const [supabaseUrl, setSupabaseUrl] = useState(syncConfig?.supabaseUrl ?? '');
+  const [supabaseAnonKey, setSupabaseAnonKey] = useState(syncConfig?.supabaseAnonKey ?? '');
+  const [email, setEmail] = useState('');
+  const [password, setPassword] = useState('');
+  const [authBusy, setAuthBusy] = useState(false);
+  const [authError, setAuthError] = useState<string | null>(null);
+  const [guideOpen, setGuideOpen] = useState(false);
+  const [confirmReset, setConfirmReset] = useState(false);
+  const fileInputRef = useRef<HTMLInputElement>(null);
+
+  const badge = SYNC_BADGE_META[syncStatus.state];
+  const hasConfig = Boolean(syncConfig?.supabaseUrl && syncConfig?.supabaseAnonKey);
+
+  const handleSaveConfig = async (e: React.FormEvent) => {
+    e.preventDefault();
+    setAuthError(null);
+    const url = supabaseUrl.trim();
+    const key = supabaseAnonKey.trim();
+    if (!url && !key) {
+      await saveSyncConfig(null);
+      onToast('Supabase bağlantısı temizlendi (Yalnızca Cihazda)');
+      return;
+    }
+    if (!url || !key) {
+      setAuthError('Lütfen hem Supabase URL hem de Anon Key alanını doldur.');
+      return;
+    }
+    await saveSyncConfig({ supabaseUrl: url, supabaseAnonKey: key });
+    onToast('Supabase bağlantı ayarları kaydedildi');
+  };
+
+  const handleAuth = async (mode: 'signin' | 'signup') => {
+    setAuthError(null);
+    if (!email.trim() || !password) {
+      setAuthError('E-posta ve şifre gerekli.');
+      return;
+    }
+    setAuthBusy(true);
+    try {
+      const res =
+        mode === 'signin'
+          ? await signInSupabase(email.trim(), password)
+          : await signUpSupabase(email.trim(), password);
+      if (res.error) {
+        setAuthError(res.error);
+      } else {
+        setPassword('');
+        onToast(
+          mode === 'signin'
+            ? 'Giriş yapıldı, senkronizasyon başlatıldı'
+            : 'Kayıt oluşturuldu! E-postanı doğrulamayı unutma.'
+        );
+      }
+    } finally {
+      setAuthBusy(false);
+    }
+  };
+
+  const handleSignOut = async () => {
+    setAuthBusy(true);
+    try {
+      await signOutSupabase();
+      onToast('Oturum kapatıldı');
+    } finally {
+      setAuthBusy(false);
+    }
+  };
+
+  const handleManualSync = async () => {
+    setAuthBusy(true);
+    try {
+      await triggerSync();
+      onToast('Bulut senkronizasyonu tamamlandı');
+    } finally {
+      setAuthBusy(false);
+    }
+  };
+
+  const handleExport = () => {
+    const json = exportBackupJson();
+    const blob = new Blob([json], { type: 'application/json;charset=utf-8' });
+    const url = URL.createObjectURL(blob);
+    const a = document.createElement('a');
+    a.href = url;
+    a.download = `murekkep-yedek-${getBackupDateSuffix()}.json`;
+    document.body.appendChild(a);
+    a.click();
+    a.remove();
+    URL.revokeObjectURL(url);
+    onToast('Yedek dosyası indirildi');
+  };
+
+  const handleImportFile = async (e: React.ChangeEvent<HTMLInputElement>) => {
+    const file = e.target.files?.[0];
+    e.target.value = '';
+    if (!file) return;
+    try {
+      const text = await file.text();
+      const { wordsImported, logsImported } = await importBackupJson(text);
+      onToast(`${wordsImported} kelime ve ${logsImported} kayıt içe aktarıldı`);
+    } catch {
+      onToast('Yedek dosyası okunamadı. Geçerli bir JSON seç.');
+    }
+  };
+
+  const handleLoadSeeds = async () => {
+    const added = await loadSeedDeck();
+    if (added > 0) {
+      onToast(`${added} örnek kelime desteye eklendi`);
+    } else {
+      onToast('Örnek kelimelerin tamamı zaten destende mevcut');
+    }
+  };
+
+  const handleReset = async () => {
+    await resetAllData();
+    setConfirmReset(false);
+    onToast('Tüm yerel veriler sıfırlandı');
+  };
+
+  const handleTestTts = () => {
+    speakEnglish('Ephemeral memory fades gently without fresh ink.', {
+      rate: settings.ttsRate,
+      accent: settings.ttsAccent,
+    });
+  };
+
+  return (
+    <div className="space-y-4">
+      <header className="pt-1">
+        <p className="font-mono text-[11px] uppercase tracking-[0.16em] text-ink-muted">
+          Tercihler &amp; Bulut
+        </p>
+        <h1 className="font-serif text-2xl font-semibold tracking-tight text-ink">
+          Ayarlar
+        </h1>
+      </header>
+
+      {/* 1. Bulut Senkronizasyonu (Supabase) */}
+      <section className="paper-card rounded-2xl p-4 sm:p-5">
+        <div className="flex flex-wrap items-start justify-between gap-2">
+          <div className="flex items-center gap-2">
+            <Cloud className="h-5 w-5 text-ink" />
+            <div>
+              <h2 className="font-serif text-lg font-semibold leading-tight text-ink">
+                Bulut Senkronizasyonu
+              </h2>
+              <p className="text-xs text-ink-muted">Supabase ile cihazlar arası eşitleme</p>
+            </div>
+          </div>
+
+          <span
+            className={`inline-flex items-center gap-1.5 rounded-full border px-2.5 py-1 text-[11px] font-semibold ${badge.className}`}
+          >
+            {badge.icon === 'syncing' && <RefreshCw className="h-3 w-3 animate-spin" />}
+            {badge.icon === 'idle' && <CheckCircle2 className="h-3 w-3" />}
+            {badge.icon === 'offline' && <CloudOff className="h-3 w-3" />}
+            {badge.icon === 'error' && <AlertCircle className="h-3 w-3" />}
+            {badge.label}
+          </span>
+        </div>
+
+        <div className="mt-3 flex flex-wrap items-center justify-between gap-2 rounded-xl border border-border bg-surface-elevated/70 px-3 py-2 text-xs text-ink-muted">
+          <span>Son eşitleme: {formatSyncTime(syncStatus.lastSyncedAt)}</span>
+          {syncStatus.pendingCount > 0 && (
+            <span className="font-mono text-amber">{syncStatus.pendingCount} bekleyen</span>
+          )}
+        </div>
+
+        {syncStatus.errorMessage && (
+          <p className="mt-2 rounded-xl border border-terracotta/30 bg-[var(--terracotta-soft)] px-3 py-2 text-xs text-terracotta">
+            {syncStatus.errorMessage}
+          </p>
+        )}
+
+        {/* Supabase credentials */}
+        <form onSubmit={handleSaveConfig} className="mt-3 space-y-2.5">
+          <div>
+            <label className="mb-1 block text-xs font-medium text-ink-muted" htmlFor="supa-url">
+              Supabase URL
+            </label>
+            <input
+              id="supa-url"
+              type="url"
+              value={supabaseUrl}
+              onChange={(e) => setSupabaseUrl(e.target.value)}
+              placeholder="https://proje-id.supabase.co"
+              className="w-full rounded-xl border border-border bg-surface px-3 py-2 font-mono text-xs text-ink placeholder:text-ink-muted/60 focus:border-ink focus:outline-none"
+            />
+          </div>
+          <div>
+            <label className="mb-1 block text-xs font-medium text-ink-muted" htmlFor="supa-key">
+              Anon Key
+            </label>
+            <input
+              id="supa-key"
+              type="password"
+              value={supabaseAnonKey}
+              onChange={(e) => setSupabaseAnonKey(e.target.value)}
+              placeholder="eyJhbGciOiJIUzI1NiIs..."
+              className="w-full rounded-xl border border-border bg-surface px-3 py-2 font-mono text-xs text-ink placeholder:text-ink-muted/60 focus:border-ink focus:outline-none"
+            />
+          </div>
+          <button
+            type="submit"
+            className="w-full rounded-xl border border-border bg-surface-elevated px-3 py-2 text-xs font-semibold text-ink transition-colors hover:border-ink/40"
+          >
+            Bağlantıyı Kaydet
+          </button>
+        </form>
+
+        {/* Auth section */}
+        <div className="mt-4 border-t border-border pt-4">
+          {syncStatus.userEmail ? (
+            <div className="space-y-3">
+              <div className="flex items-center justify-between gap-2 rounded-xl border border-emerald/30 bg-[var(--emerald-soft)] px-3 py-2.5">
+                <div className="min-w-0">
+                  <p className="text-[11px] font-medium text-emerald">Bağlı Hesap</p>
+                  <p className="truncate font-mono text-xs text-ink">{syncStatus.userEmail}</p>
+                </div>
+                <CheckCircle2 className="h-4 w-4 shrink-0 text-emerald" />
+              </div>
+
+              <div className="grid grid-cols-2 gap-2">
+                <button
+                  type="button"
+                  disabled={authBusy || syncStatus.state === 'syncing'}
+                  onClick={handleManualSync}
+                  className="inline-flex items-center justify-center gap-1.5 rounded-xl bg-ink px-3 py-2.5 text-xs font-semibold text-surface transition-opacity disabled:opacity-60"
+                >
+                  <RefreshCw
+                    className={`h-3.5 w-3.5 ${syncStatus.state === 'syncing' ? 'animate-spin' : ''}`}
+                  />
+                  Şimdi Senkronize Et
+                </button>
+                <button
+                  type="button"
+                  disabled={authBusy}
+                  onClick={handleSignOut}
+                  className="inline-flex items-center justify-center gap-1.5 rounded-xl border border-border bg-surface-elevated px-3 py-2.5 text-xs font-semibold text-ink transition-colors hover:border-terracotta/50 hover:text-terracotta disabled:opacity-60"
+                >
+                  <LogOut className="h-3.5 w-3.5" />
+                  Çıkış Yap
+                </button>
+              </div>
+            </div>
+          ) : (
+            <div className="space-y-2.5">
+              <p className="text-xs font-medium text-ink">
+                Hesap ile Giriş / Kayıt
+              </p>
+              {!hasConfig && (
+                <p className="text-[11px] text-ink-muted">
+                  Önce yukarıdan Supabase URL ve Anon Key bilgilerini kaydedip ardından giriş yapabilirsin.
+                </p>
+              )}
+              <div className="grid grid-cols-1 gap-2 sm:grid-cols-2">
+                <input
+                  type="email"
+                  value={email}
+                  onChange={(e) => setEmail(e.target.value)}
+                  placeholder="E-posta"
+                  autoComplete="email"
+                  className="w-full rounded-xl border border-border bg-surface px-3 py-2 text-xs text-ink placeholder:text-ink-muted/60 focus:border-ink focus:outline-none"
+                />
+                <input
+                  type="password"
+                  value={password}
+                  onChange={(e) => setPassword(e.target.value)}
+                  placeholder="Şifre"
+                  autoComplete="current-password"
+                  className="w-full rounded-xl border border-border bg-surface px-3 py-2 text-xs text-ink placeholder:text-ink-muted/60 focus:border-ink focus:outline-none"
+                />
+              </div>
+
+              {authError && (
+                <p className="text-xs text-terracotta">{authError}</p>
+              )}
+
+              <div className="grid grid-cols-2 gap-2">
+                <button
+                  type="button"
+                  disabled={!hasConfig || authBusy}
+                  onClick={() => handleAuth('signin')}
+                  className="inline-flex items-center justify-center gap-1.5 rounded-xl bg-ink px-3 py-2.5 text-xs font-semibold text-surface transition-opacity disabled:opacity-45"
+                >
+                  <LogIn className="h-3.5 w-3.5" />
+                  Giriş Yap
+                </button>
+                <button
+                  type="button"
+                  disabled={!hasConfig || authBusy}
+                  onClick={() => handleAuth('signup')}
+                  className="inline-flex items-center justify-center gap-1.5 rounded-xl border border-border bg-surface-elevated px-3 py-2.5 text-xs font-semibold text-ink transition-colors hover:border-ink/40 disabled:opacity-45"
+                >
+                  <UserPlus className="h-3.5 w-3.5" />
+                  Kayıt Ol
+                </button>
+              </div>
+            </div>
+          )}
+        </div>
+
+        {/* Expandable setup guide */}
+        <div className="mt-4 border-t border-border pt-3">
+          <button
+            type="button"
+            onClick={() => setGuideOpen((v) => !v)}
+            className="flex w-full items-center justify-between text-left text-xs font-semibold text-ink-muted hover:text-ink"
+          >
+            <span>Supabase Kurulum Rehberi</span>
+            {guideOpen ? <ChevronUp className="h-4 w-4" /> : <ChevronDown className="h-4 w-4" />}
+          </button>
+          {guideOpen && (
+            <div className="mt-2.5 space-y-2 rounded-xl border border-border bg-surface-elevated/70 p-3 text-xs leading-relaxed text-ink-muted">
+              <p>
+                <strong className="text-ink">1.</strong> Ücretsiz bir Supabase projesi oluştur ve{' '}
+                <code className="rounded bg-surface px-1 font-mono text-[11px] text-ink">
+                  supabase/schema.sql
+                </code>{' '}
+                dosyasını SQL Editor’de çalıştır. Bu işlem tabloları ve satır bazlı güvenlik (RLS) politikalarını kurar.
+              </p>
+              <p>
+                <strong className="text-ink">2.</strong> Project Settings → API bölümündeki URL ve{' '}
+                <code className="rounded bg-surface px-1 font-mono text-[11px] text-ink">anon</code>{' '}
+                anahtarını yukarıdaki alana yapıştırabilir ya da yerel geliştirmede{' '}
+                <code className="rounded bg-surface px-1 font-mono text-[11px] text-ink">
+                  .env.local
+                </code>{' '}
+                dosyasına{' '}
+                <code className="rounded bg-surface px-1 font-mono text-[11px] text-ink">
+                  VITE_SUPABASE_URL
+                </code>{' '}
+                ve{' '}
+                <code className="rounded bg-surface px-1 font-mono text-[11px] text-ink">
+                  VITE_SUPABASE_ANON_KEY
+                </code>{' '}
+                olarak ekleyebilirsin.
+              </p>
+              <p>
+                <strong className="text-ink">3.</strong> Uygulama çevrimdışı önceliklidir: bağlantın olmasa bile tüm değişikliklerin cihazında saklanır, çevrimiçi olduğunda en güncel kayıt korunarak eşitlenir.
+              </p>
+            </div>
+          )}
+        </div>
+      </section>
+
+      {/* 2. Öğrenme & Deneysel Ayarlar */}
+      <section className="paper-card rounded-2xl p-4 sm:p-5">
+        <div className="mb-2 flex items-center gap-2">
+          <Sliders className="h-5 w-5 text-ink" />
+          <div>
+            <h2 className="font-serif text-lg font-semibold leading-tight text-ink">
+              Öğrenme &amp; Deneysel Ayarlar
+            </h2>
+            <p className="text-xs text-ink-muted">Değerlendirme, ses ve görünüm tercihlerin</p>
+          </div>
+        </div>
+
+        <div className="divide-y divide-border">
+          <ToggleRow
+            label="Akıllı Türkçe Toleransı"
+            description="Ş/s, ğ/g, ı/i gibi Türkçe harf farkları ve küçük yazım hatalarını 'Yakın Doğru' olarak kabul eder."
+            checked={settings.fuzzyTolerance}
+            onChange={(fuzzyTolerance) => updateSettings({ fuzzyTolerance })}
+          />
+
+          <ToggleRow
+            label="Yapışkan Tekrar"
+            description="Yanlış bilinen kelimeleri aynı seans içinde 2–3 kart sonra pekiştirme için yeniden önüne getirir."
+            checked={settings.stickyRetryEnabled}
+            onChange={(stickyRetryEnabled) => updateSettings({ stickyRetryEnabled })}
+          />
+
+          {/* Decay half-life slider */}
+          <div className="py-3.5">
+            <div className="flex items-center justify-between gap-2">
+              <div>
+                <p className="text-sm font-medium text-ink">Hafıza Bozunumu Yarı Ömrü</p>
+                <p className="text-xs text-ink-muted">
+                  Bilinen kelimelerin mürekkebinin kaç günde yarıya solacağını belirler.
+                </p>
+              </div>
+              <span className="shrink-0 rounded-full border border-border bg-surface-elevated px-2.5 py-0.5 font-mono text-xs font-semibold text-ink">
+                {settings.decayHalfLifeDays} gün
+              </span>
+            </div>
+            <input
+              type="range"
+              min={3}
+              max={30}
+              step={1}
+              value={settings.decayHalfLifeDays}
+              onChange={(e) => updateSettings({ decayHalfLifeDays: Number(e.target.value) })}
+              aria-label="Hafıza bozunumu yarı ömrü"
+              className="mt-3 h-2 w-full cursor-pointer appearance-none rounded-full bg-surface-elevated accent-[var(--ink)]"
+            />
+            <div className="mt-1 flex justify-between font-mono text-[10px] text-ink-muted">
+              <span>3 gün (Sıkı)</span>
+              <span>15 gün</span>
+              <span>30 gün (Rahat)</span>
+            </div>
+          </div>
+
+          {/* TTS controls */}
+          <div className="space-y-3 py-3.5">
+            <ToggleRow
+              label="Otomatik Telaffuz (TTS)"
+              description="Yeni karta geçildiğinde İngilizce kelimeyi otomatik seslendirir."
+              checked={settings.ttsAutoPlay}
+              onChange={(ttsAutoPlay) => updateSettings({ ttsAutoPlay })}
+            />
+
+            <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
+              <div>
+                <p className="mb-1.5 text-xs font-medium text-ink-muted">Okuma Hızı</p>
+                <div className="grid grid-cols-3 gap-1 rounded-xl border border-border bg-surface-elevated p-1">
+                  {TTS_RATES.map((rate) => {
+                    const active = Math.abs(settings.ttsRate - rate.value) < 0.05;
+                    return (
+                      <button
+                        key={rate.value}
+                        type="button"
+                        onClick={() => updateSettings({ ttsRate: rate.value })}
+                        className={[
+                          'rounded-lg py-1.5 font-mono text-xs font-semibold transition-colors',
+                          active ? 'bg-surface text-ink shadow-sm' : 'text-ink-muted hover:text-ink',
+                        ].join(' ')}
+                      >
+                        {rate.label}
+                      </button>
+                    );
+                  })}
+                </div>
+              </div>
+
+              <div>
+                <p className="mb-1.5 text-xs font-medium text-ink-muted">Aksan</p>
+                <div className="grid grid-cols-2 gap-1 rounded-xl border border-border bg-surface-elevated p-1">
+                  {(
+                    [
+                      { value: 'en-US', label: 'ABD (US)' },
+                      { value: 'en-GB', label: 'İng. (GB)' },
+                    ] as const
+                  ).map((acc) => {
+                    const active = settings.ttsAccent === acc.value;
+                    return (
+                      <button
+                        key={acc.value}
+                        type="button"
+                        onClick={() => updateSettings({ ttsAccent: acc.value })}
+                        className={[
+                          'rounded-lg py-1.5 text-xs font-semibold transition-colors',
+                          active ? 'bg-surface text-ink shadow-sm' : 'text-ink-muted hover:text-ink',
+                        ].join(' ')}
+                      >
+                        {acc.label}
+                      </button>
+                    );
+                  })}
+                </div>
+              </div>
+            </div>
+
+            <button
+              type="button"
+              onClick={handleTestTts}
+              className="inline-flex items-center gap-1.5 rounded-xl border border-border bg-surface-elevated px-3 py-2 text-xs font-semibold text-ink transition-colors hover:border-ink/40"
+            >
+              <Volume2 className="h-3.5 w-3.5" />
+              Telaffuzu Test Et
+            </button>
+          </div>
+
+          <ToggleRow
+            label="Dokunsal Ses Efektleri"
+            description="Kart çevirme, mühür basma ve ipucu açma sesleri (Web Audio API)."
+            checked={settings.soundEffects}
+            onChange={(soundEffects) => {
+              updateSettings({ soundEffects });
+              if (soundEffects) playHintClick(true);
+            }}
+          />
+
+          {/* Theme */}
+          <div className="pt-3.5">
+            <p className="mb-2 text-sm font-medium text-ink">Görünüm Teması</p>
+            <div className="grid grid-cols-3 gap-1.5 rounded-xl border border-border bg-surface-elevated p-1">
+              {THEME_OPTIONS.map((opt) => {
+                const Icon = opt.icon;
+                const active = settings.theme === opt.value;
+                return (
+                  <button
+                    key={opt.value}
+                    type="button"
+                    onClick={() => updateSettings({ theme: opt.value })}
+                    className={[
+                      'flex flex-col items-center justify-center gap-1 rounded-lg px-2 py-2 text-[11px] font-semibold transition-colors',
+                      active ? 'bg-surface text-ink shadow-sm' : 'text-ink-muted hover:text-ink',
+                    ].join(' ')}
+                  >
+                    <Icon className="h-4 w-4" />
+                    <span>{opt.label}</span>
+                  </button>
+                );
+              })}
+            </div>
+          </div>
+        </div>
+      </section>
+
+      {/* 3. Veri & Yedekleme */}
+      <section className="paper-card rounded-2xl p-4 sm:p-5">
+        <div className="mb-3">
+          <h2 className="font-serif text-lg font-semibold leading-tight text-ink">
+            Veri &amp; Yedekleme
+          </h2>
+          <p className="text-xs text-ink-muted">
+            Destende şu an <strong className="font-mono text-ink">{words.length}</strong> kelime kayıtlı
+          </p>
+        </div>
+
+        <input
+          ref={fileInputRef}
+          type="file"
+          accept=".json,application/json"
+          onChange={handleImportFile}
+          className="hidden"
+        />
+
+        <div className="grid grid-cols-1 gap-2 sm:grid-cols-2">
+          <button
+            type="button"
+            onClick={handleExport}
+            className="inline-flex items-center justify-center gap-2 rounded-xl border border-border bg-surface-elevated px-3 py-2.5 text-xs font-semibold text-ink transition-colors hover:border-ink/40"
+          >
+            <Download className="h-4 w-4" />
+            JSON Dışa Aktar
+          </button>
+
+          <button
+            type="button"
+            onClick={() => fileInputRef.current?.click()}
+            className="inline-flex items-center justify-center gap-2 rounded-xl border border-border bg-surface-elevated px-3 py-2.5 text-xs font-semibold text-ink transition-colors hover:border-ink/40"
+          >
+            <Upload className="h-4 w-4" />
+            JSON İçe Aktar
+          </button>
+        </div>
+
+        <button
+          type="button"
+          onClick={handleLoadSeeds}
+          className="mt-2 inline-flex w-full items-center justify-center gap-2 rounded-xl border border-amber/35 bg-[var(--amber-soft)] px-3 py-2.5 text-xs font-semibold text-amber transition-transform active:scale-[0.99]"
+        >
+          <Sparkles className="h-4 w-4" />
+          12 Örnek Kelime Yükle
+        </button>
+
+        <div className="mt-4 border-t border-border pt-3">
+          {!confirmReset ? (
+            <button
+              type="button"
+              onClick={() => setConfirmReset(true)}
+              className="inline-flex w-full items-center justify-center gap-2 rounded-xl border border-terracotta/30 bg-transparent px-3 py-2.5 text-xs font-semibold text-terracotta transition-colors hover:bg-[var(--terracotta-soft)]"
+            >
+              <Trash2 className="h-4 w-4" />
+              Tüm Verileri Sıfırla
+            </button>
+          ) : (
+            <div className="rounded-xl border border-terracotta/40 bg-[var(--terracotta-soft)] p-3">
+              <p className="text-xs font-medium text-ink">
+                Tüm kelimeler ve tekrar geçmişi cihazdan silinecek. Emin misin?
+              </p>
+              <div className="mt-2.5 grid grid-cols-2 gap-2">
+                <button
+                  type="button"
+                  onClick={() => setConfirmReset(false)}
+                  className="rounded-lg border border-border bg-surface px-3 py-2 text-xs font-semibold text-ink"
+                >
+                  Vazgeç
+                </button>
+                <button
+                  type="button"
+                  onClick={handleReset}
+                  className="rounded-lg bg-terracotta px-3 py-2 text-xs font-semibold text-white"
+                >
+                  Evet, Hepsini Sil
+                </button>
+              </div>
+            </div>
+          )}
+        </div>
+      </section>
+    </div>
+  );
+}

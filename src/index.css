@@ -1,0 +1,198 @@
+@import "tailwindcss";
+
+@theme {
+  --font-serif: "Newsreader", Georgia, "Times New Roman", serif;
+  --font-sans: "Plus Jakarta Sans", system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
+  --font-mono: "JetBrains Mono", ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
+
+  --color-bg: var(--bg);
+  --color-surface: var(--surface);
+  --color-surface-elevated: var(--surface-elevated);
+  --color-border: var(--border);
+  --color-ink: var(--ink);
+  --color-ink-muted: var(--ink-muted);
+  --color-emerald: var(--emerald);
+  --color-terracotta: var(--terracotta);
+  --color-amber: var(--amber);
+}
+
+:root,
+[data-theme="light"] {
+  --bg: #F7F3EB;
+  --surface: #FFFDF8;
+  --surface-elevated: #F0EAE0;
+  --border: #E2D9C8;
+  --ink: #1C1917;
+  --ink-muted: #6B6258;
+  --emerald: #1F6E4A;
+  --terracotta: #B8422C;
+  --amber: #B47318;
+
+  --emerald-soft: rgba(31, 110, 74, 0.11);
+  --terracotta-soft: rgba(184, 66, 44, 0.11);
+  --amber-soft: rgba(180, 115, 24, 0.12);
+  --paper-shadow: 0 1px 2px rgba(28, 25, 23, 0.05), 0 8px 24px -12px rgba(28, 25, 23, 0.12);
+  --paper-shadow-lg: 0 2px 6px rgba(28, 25, 23, 0.06), 0 20px 44px -20px rgba(28, 25, 23, 0.22);
+  --grain-opacity: 0.032;
+  color-scheme: light;
+}
+
+[data-theme="dark"] {
+  --bg: #161412;
+  --surface: #211E1A;
+  --surface-elevated: #2B2722;
+  --border: #3A342C;
+  --ink: #F2ECE1;
+  --ink-muted: #A69B8C;
+  --emerald: #3BA373;
+  --terracotta: #E06B53;
+  --amber: #E0A140;
+
+  --emerald-soft: rgba(59, 163, 115, 0.16);
+  --terracotta-soft: rgba(224, 107, 83, 0.16);
+  --amber-soft: rgba(224, 161, 64, 0.16);
+  --paper-shadow: 0 1px 2px rgba(0, 0, 0, 0.28), 0 10px 26px -12px rgba(0, 0, 0, 0.52);
+  --paper-shadow-lg: 0 4px 10px rgba(0, 0, 0, 0.34), 0 24px 52px -20px rgba(0, 0, 0, 0.72);
+  --grain-opacity: 0.045;
+  color-scheme: dark;
+}
+
+@layer base {
+  html {
+    background-color: var(--bg);
+    color: var(--ink);
+    font-family: var(--font-sans);
+    -webkit-font-smoothing: antialiased;
+    -moz-osx-font-smoothing: grayscale;
+    text-rendering: optimizeLegibility;
+    -webkit-tap-highlight-color: transparent;
+  }
+
+  body {
+    min-height: 100dvh;
+    background-color: var(--bg);
+    color: var(--ink);
+    overflow-x: hidden;
+    transition: background-color 220ms ease, color 220ms ease;
+  }
+
+  body::before {
+    content: "";
+    position: fixed;
+    inset: 0;
+    pointer-events: none;
+    z-index: 50;
+    opacity: var(--grain-opacity);
+    background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='220' height='220' viewBox='0 0 220 220'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='0.82' numOctaves='3' stitchTiles='stitch'/%3E%3C/filter%3E%3Crect width='220' height='220' filter='url(%23n)' opacity='1'/%3E%3C/svg%3E");
+    background-repeat: repeat;
+    mix-blend-mode: multiply;
+  }
+
+  [data-theme="dark"] body::before {
+    mix-blend-mode: screen;
+  }
+
+  ::selection {
+    background-color: var(--terracotta-soft);
+    color: var(--ink);
+  }
+}
+
+/* Tactile paper surfaces */
+.paper-card {
+  background-color: var(--surface);
+  border: 1px solid var(--border);
+  box-shadow: var(--paper-shadow);
+}
+
+.paper-card-elevated {
+  background-color: var(--surface);
+  border: 1px solid var(--border);
+  box-shadow: var(--paper-shadow-lg);
+}
+
+/* 3D flip card utilities */
+.perspective-1200 {
+  perspective: 1200px;
+}
+
+.preserve-3d {
+  transform-style: preserve-3d;
+}
+
+.backface-hidden {
+  backface-visibility: hidden;
+  -webkit-backface-visibility: hidden;
+}
+
+.rotate-y-180 {
+  transform: rotateY(180deg);
+}
+
+/* Ink-decay visual states */
+.ink-fresh {
+  opacity: 1;
+  filter: none;
+}
+
+.ink-fading {
+  opacity: 0.8;
+  filter: sepia(0.18) contrast(0.94);
+}
+
+.ink-decayed {
+  opacity: 0.58;
+  filter: sepia(0.32) contrast(0.84) blur(0.25px);
+}
+
+/* Editorial stamp animation */
+@keyframes stamp-pop {
+  0% {
+    opacity: 0;
+    transform: scale(1.45) rotate(-12deg);
+  }
+  58% {
+    opacity: 1;
+    transform: scale(0.92) rotate(-4deg);
+  }
+  80% {
+    transform: scale(1.04) rotate(-6deg);
+  }
+  100% {
+    opacity: 1;
+    transform: scale(1) rotate(-5deg);
+  }
+}
+
+.animate-stamp-pop {
+  animation: stamp-pop 340ms cubic-bezier(0.22, 1, 0.36, 1) both;
+}
+
+/* Upright subtle toast entrance animation */
+@keyframes toast-in {
+  0% {
+    opacity: 0;
+    transform: translateY(8px) scale(0.96);
+  }
+  100% {
+    opacity: 1;
+    transform: translateY(0) scale(1);
+  }
+}
+
+.animate-toast-in {
+  animation: toast-in 220ms cubic-bezier(0.22, 1, 0.36, 1) both;
+}
+
+/* Mobile PWA safe-area helpers */
+.pb-safe {
+  padding-bottom: max(env(safe-area-inset-bottom, 0px), 0.5rem);
+}
+
+.pt-safe {
+  padding-top: env(safe-area-inset-top, 0px);
+}
+
+.pb-safe-nav {
+  padding-bottom: calc(5rem + env(safe-area-inset-bottom, 0px));
+}

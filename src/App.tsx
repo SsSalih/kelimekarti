@@ -1,0 +1,368 @@
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import {
+  AlertCircle,
+  BookOpen,
+  CheckCircle2,
+  Cloud,
+  CloudOff,
+  HardDrive,
+  Moon,
+  Network,
+  Plus,
+  RefreshCw,
+  RotateCcw,
+  SlidersHorizontal,
+  Sun,
+} from 'lucide-react';
+import type { ActiveTab } from './types/contracts';
+import type { SyncStatus, VocabWord } from './types/vocab';
+import type { ReviewDeckFilter } from './lib/sessionEngine';
+import { isNeedsRefresh } from './lib/decay';
+import { useVocab } from './context/VocabContext';
+import { DeckView } from './components/DeckView';
+import { ReviewView } from './components/ReviewView';
+import { InsightsView } from './components/InsightsView';
+import { SettingsView } from './components/SettingsView';
+import { AddWordSheet } from './components/AddWordSheet';
+
+const SYNC_PILL_META: Record<
+  SyncStatus['state'],
+  { label: string; className: string }
+> = {
+  local_only: {
+    label: 'Cihazda',
+    className: 'border-border bg-surface-elevated text-ink-muted',
+  },
+  idle: {
+    label: 'Senkron',
+    className: 'border-emerald/35 bg-[var(--emerald-soft)] text-emerald',
+  },
+  syncing: {
+    label: 'Senkronize…',
+    className: 'border-amber/35 bg-[var(--amber-soft)] text-amber',
+  },
+  offline: {
+    label: 'Çevrimdışı',
+    className: 'border-amber/35 bg-[var(--amber-soft)] text-amber',
+  },
+  error: {
+    label: 'Hata',
+    className: 'border-terracotta/35 bg-[var(--terracotta-soft)] text-terracotta',
+  },
+};
+
+function SyncPillIcon({ state }: { state: SyncStatus['state'] }) {
+  switch (state) {
+    case 'idle':
+      return <CheckCircle2 className="w-3.5 h-3.5 shrink-0" aria-hidden="true" />;
+    case 'syncing':
+      return <RefreshCw className="w-3.5 h-3.5 shrink-0 animate-spin" aria-hidden="true" />;
+    case 'offline':
+      return <CloudOff className="w-3.5 h-3.5 shrink-0" aria-hidden="true" />;
+    case 'error':
+      return <AlertCircle className="w-3.5 h-3.5 shrink-0" aria-hidden="true" />;
+    case 'local_only':
+    default:
+      return <HardDrive className="w-3.5 h-3.5 shrink-0" aria-hidden="true" />;
+  }
+}
+
+export function App() {
+  const { words, settings, syncStatus, isLoading, updateSettings } = useVocab();
+
+  const [activeTab, setActiveTab] = useState<ActiveTab>('deck');
+  const [reviewFilter, setReviewFilter] = useState<ReviewDeckFilter>('all');
+  const [reviewLaunchKey, setReviewLaunchKey] = useState(0);
+
+  const [sheetOpen, setSheetOpen] = useState(false);
+  const [editingWord, setEditingWord] = useState<VocabWord | null>(null);
+
+  const [toastMessage, setToastMessage] = useState<string | null>(null);
+  const toastTimerRef = useRef<number | null>(null);
+
+  const showToast = useCallback((message: string) => {
+    setToastMessage(message);
+    if (toastTimerRef.current !== null) {
+      window.clearTimeout(toastTimerRef.current);
+    }
+    toastTimerRef.current = window.setTimeout(() => {
+      setToastMessage(null);
+      toastTimerRef.current = null;
+    }, 2800);
+  }, []);
+
+  useEffect(() => {
+    return () => {
+      if (toastTimerRef.current !== null) {
+        window.clearTimeout(toastTimerRef.current);
+      }
+    };
+  }, []);
+
+  const isDark = useMemo(() => {
+    if (settings.theme === 'dark') return true;
+    if (settings.theme === 'light') return false;
+    if (typeof window !== 'undefined' && typeof window.matchMedia === 'function') {
+      return window.matchMedia('(prefers-color-scheme: dark)').matches;
+    }
+    return false;
+  }, [settings.theme]);
+
+  const decayCount = useMemo(() => {
+    let count = 0;
+    for (const word of words) {
+      if (isNeedsRefresh(word, settings.decayHalfLifeDays)) {
+        count += 1;
+      }
+    }
+    return count;
+  }, [words, settings.decayHalfLifeDays]);
+
+  const handleToggleTheme = useCallback(() => {
+    void updateSettings({ theme: isDark ? 'light' : 'dark' });
+  }, [isDark, updateSettings]);
+
+  const handleOpenAdd = useCallback(() => {
+    setEditingWord(null);
+    setSheetOpen(true);
+  }, []);
+
+  const handleEditWord = useCallback((word: VocabWord) => {
+    setEditingWord(word);
+    setSheetOpen(true);
+  }, []);
+
+  const handleCloseSheet = useCallback(() => {
+    setSheetOpen(false);
+    setEditingWord(null);
+  }, []);
+
+  const handleStartReview = useCallback((filter: ReviewDeckFilter) => {
+    setReviewFilter(filter);
+    setReviewLaunchKey((k) => k + 1);
+    setActiveTab('review');
+  }, []);
+
+  const handleStartDecayRefresh = useCallback(() => {
+    setReviewFilter('decay');
+    setReviewLaunchKey((k) => k + 1);
+    setActiveTab('review');
+  }, []);
+
+  const syncMeta = SYNC_PILL_META[syncStatus.state];
+
+  return (
+    <div className="min-h-dvh bg-bg text-ink">
+      <div className="max-w-md mx-auto min-h-dvh flex flex-col relative bg-bg sm:border-x sm:border-border/70 sm:shadow-[var(--paper-shadow-lg)]">
+        {/* Top Bar */}
+        <header className="sticky top-0 z-30 pt-safe bg-bg/90 backdrop-blur-md border-b border-border/80">
+          <div className="h-14 px-4 flex items-center justify-between gap-2">
+            <button
+              type="button"
+              onClick={() => setActiveTab('deck')}
+              className="inline-flex items-baseline gap-1.5 cursor-pointer group focus:outline-none focus-visible:ring-2 focus-visible:ring-terracotta/50 rounded-lg px-1 py-0.5 -ml-1"
+              aria-label="Mürekkep ana sayfa"
+            >
+              <span className="font-serif text-[1.45rem] font-semibold tracking-tight leading-none text-ink group-hover:opacity-85 transition-opacity">
+                Mürekkep
+              </span>
+              <span
+                className="inline-block w-1.5 h-1.5 rounded-full bg-terracotta mb-0.5 shrink-0"
+                aria-hidden="true"
+              />
+            </button>
+
+            <div className="flex items-center gap-2">
+              <button
+                type="button"
+                onClick={() => setActiveTab('settings')}
+                className={`inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full border text-[11px] font-medium tracking-tight transition-colors cursor-pointer hover:opacity-85 focus:outline-none focus-visible:ring-2 focus-visible:ring-terracotta/40 ${syncMeta.className}`}
+                title={syncStatus.errorMessage || `Bulut durumu: ${syncMeta.label}`}
+                aria-label={`Senkronizasyon durumu: ${syncMeta.label}. Ayarlara git`}
+              >
+                <SyncPillIcon state={syncStatus.state} />
+                <span className="leading-none">{syncMeta.label}</span>
+              </button>
+
+              <button
+                type="button"
+                onClick={handleToggleTheme}
+                className="w-8 h-8 rounded-full border border-border bg-surface text-ink-muted hover:text-ink hover:bg-surface-elevated inline-flex items-center justify-center transition-colors cursor-pointer focus:outline-none focus-visible:ring-2 focus-visible:ring-terracotta/40"
+                aria-label={isDark ? 'Açık kağıt temasına geç' : 'Gece masası temasına geç'}
+                title={isDark ? 'Açık Kağıt' : 'Gece Masası'}
+              >
+                {isDark ? (
+                  <Sun className="w-4 h-4" aria-hidden="true" />
+                ) : (
+                  <Moon className="w-4 h-4" aria-hidden="true" />
+                )}
+              </button>
+            </div>
+          </div>
+        </header>
+
+        {/* Main Content */}
+        <main className="flex-1 px-4 pt-4 pb-safe-nav">
+          {isLoading ? (
+            <div className="paper-card rounded-2xl p-8 mt-6 flex flex-col items-center justify-center text-center gap-3">
+              <div className="w-9 h-9 rounded-full bg-[var(--terracotta-soft)] text-terracotta flex items-center justify-center">
+                <Cloud className="w-4 h-4 animate-pulse" aria-hidden="true" />
+              </div>
+              <p className="font-serif text-lg text-ink">Mürekkep hazırlanıyor…</p>
+              <p className="text-xs text-ink-muted">Kart desten cihazından yükleniyor.</p>
+            </div>
+          ) : activeTab === 'deck' ? (
+            <DeckView
+              onAddClick={handleOpenAdd}
+              onEditWord={handleEditWord}
+              onStartReview={handleStartReview}
+              onToast={showToast}
+            />
+          ) : activeTab === 'review' ? (
+            <ReviewView
+              key={reviewLaunchKey}
+              initialFilter={reviewFilter}
+              onAddClick={handleOpenAdd}
+              onToast={showToast}
+            />
+          ) : activeTab === 'insights' ? (
+            <InsightsView onStartDecayRefresh={handleStartDecayRefresh} />
+          ) : (
+            <SettingsView onToast={showToast} />
+          )}
+        </main>
+
+        {/* Toast Notification */}
+        {toastMessage && (
+          <div
+            role="status"
+            aria-live="polite"
+            className="fixed left-1/2 -translate-x-1/2 bottom-[calc(5.25rem+env(safe-area-inset-bottom,0px))] z-40 w-max max-w-[calc(100vw-2rem)] pointer-events-none"
+          >
+            <div className="px-4 py-2 rounded-2xl bg-ink text-bg text-xs font-medium leading-snug text-center tracking-tight shadow-lg break-words animate-toast-in">
+              {toastMessage}
+            </div>
+          </div>
+        )}
+
+        {/* Fixed 5-Slot Bottom Navigation */}
+        <nav
+          aria-label="Ana gezinme"
+          className="fixed bottom-0 left-0 right-0 z-30 pointer-events-none"
+        >
+          <div className="max-w-md mx-auto pointer-events-auto bg-surface/95 backdrop-blur-md border-t border-border/90 pb-safe px-2 pt-1.5 shadow-[0_-4px_20px_-10px_rgba(28,25,23,0.12)]">
+            <div className="grid grid-cols-5 items-end">
+              <button
+                type="button"
+                onClick={() => setActiveTab('deck')}
+                aria-current={activeTab === 'deck' ? 'page' : undefined}
+                className={`flex flex-col items-center justify-center gap-1 py-1.5 rounded-xl transition-colors cursor-pointer focus:outline-none focus-visible:ring-2 focus-visible:ring-terracotta/40 ${
+                  activeTab === 'deck'
+                    ? 'text-ink'
+                    : 'text-ink-muted hover:text-ink'
+                }`}
+              >
+                <BookOpen
+                  className={`w-5 h-5 ${activeTab === 'deck' ? 'stroke-[2.2]' : 'stroke-[1.7]'}`}
+                  aria-hidden="true"
+                />
+                <span className="text-[10px] font-medium leading-none tracking-tight">
+                  Kartlar
+                </span>
+              </button>
+
+              <button
+                type="button"
+                onClick={() => setActiveTab('review')}
+                aria-current={activeTab === 'review' ? 'page' : undefined}
+                className={`relative flex flex-col items-center justify-center gap-1 py-1.5 rounded-xl transition-colors cursor-pointer focus:outline-none focus-visible:ring-2 focus-visible:ring-terracotta/40 ${
+                  activeTab === 'review'
+                    ? 'text-ink'
+                    : 'text-ink-muted hover:text-ink'
+                }`}
+              >
+                <RotateCcw
+                  className={`w-5 h-5 ${activeTab === 'review' ? 'stroke-[2.2]' : 'stroke-[1.7]'}`}
+                  aria-hidden="true"
+                />
+                <span className="text-[10px] font-medium leading-none tracking-tight">
+                  Tekrar
+                </span>
+              </button>
+
+              <div className="flex flex-col items-center justify-end pb-0.5">
+                <button
+                  type="button"
+                  onClick={handleOpenAdd}
+                  aria-label="Yeni kelime ekle"
+                  className="-mt-5 w-12 h-12 rounded-2xl bg-terracotta text-[#FFFDF8] border-2 border-surface shadow-[0_6px_16px_-4px_rgba(184,66,44,0.45)] flex items-center justify-center transition-transform active:scale-95 hover:brightness-105 cursor-pointer focus:outline-none focus-visible:ring-2 focus-visible:ring-terracotta"
+                >
+                  <Plus className="w-6 h-6 stroke-[2.4]" aria-hidden="true" />
+                </button>
+                <span className="text-[10px] font-semibold leading-none tracking-tight text-terracotta mt-1">
+                  Ekle
+                </span>
+              </div>
+
+              <button
+                type="button"
+                onClick={() => setActiveTab('insights')}
+                aria-current={activeTab === 'insights' ? 'page' : undefined}
+                className={`relative flex flex-col items-center justify-center gap-1 py-1.5 rounded-xl transition-colors cursor-pointer focus:outline-none focus-visible:ring-2 focus-visible:ring-terracotta/40 ${
+                  activeTab === 'insights'
+                    ? 'text-ink'
+                    : 'text-ink-muted hover:text-ink'
+                }`}
+              >
+                <span className="relative">
+                  <Network
+                    className={`w-5 h-5 ${activeTab === 'insights' ? 'stroke-[2.2]' : 'stroke-[1.7]'}`}
+                    aria-hidden="true"
+                  />
+                  {decayCount > 0 && (
+                    <span
+                      className="absolute -top-0.5 -right-1 w-2 h-2 rounded-full bg-amber ring-2 ring-surface"
+                      aria-hidden="true"
+                    />
+                  )}
+                </span>
+                <span className="text-[10px] font-medium leading-none tracking-tight">
+                  Analiz
+                </span>
+              </button>
+
+              <button
+                type="button"
+                onClick={() => setActiveTab('settings')}
+                aria-current={activeTab === 'settings' ? 'page' : undefined}
+                className={`flex flex-col items-center justify-center gap-1 py-1.5 rounded-xl transition-colors cursor-pointer focus:outline-none focus-visible:ring-2 focus-visible:ring-terracotta/40 ${
+                  activeTab === 'settings'
+                    ? 'text-ink'
+                    : 'text-ink-muted hover:text-ink'
+                }`}
+              >
+                <SlidersHorizontal
+                  className={`w-5 h-5 ${activeTab === 'settings' ? 'stroke-[2.2]' : 'stroke-[1.7]'}`}
+                  aria-hidden="true"
+                />
+                <span className="text-[10px] font-medium leading-none tracking-tight">
+                  Ayarlar
+                </span>
+              </button>
+            </div>
+          </div>
+        </nav>
+
+        {/* Add / Edit Word Sheet */}
+        <AddWordSheet
+          open={sheetOpen}
+          editingWord={editingWord}
+          onClose={handleCloseSheet}
+          onSaved={showToast}
+        />
+      </div>
+    </div>
+  );
+}
+
+export default App;

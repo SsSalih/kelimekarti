@@ -1,0 +1,71 @@
+import type {
+  AppSettings,
+  EvalResult,
+  ReviewLog,
+  ReviewMode,
+  SyncConfig,
+  SyncStatus,
+  VocabWord,
+} from './vocab';
+
+export type ActiveTab = 'deck' | 'review' | 'insights' | 'settings';
+
+export type SeedWordInput = Omit<
+  VocabWord,
+  | 'id'
+  | 'status'
+  | 'strength'
+  | 'correctCount'
+  | 'wrongCount'
+  | 'streak'
+  | 'lastReviewedAt'
+  | 'nextReviewAt'
+  | 'createdAt'
+  | 'updatedAt'
+  | 'deletedAt'
+>;
+
+export const DEFAULT_SETTINGS: AppSettings = {
+  theme: 'light',
+  fuzzyTolerance: true,
+  ttsAutoPlay: false,
+  ttsRate: 0.95,
+  ttsAccent: 'en-US',
+  decayHalfLifeDays: 7,
+  stickyRetryEnabled: true,
+  soundEffects: true,
+};
+
+export interface RecordReviewParams {
+  wordId: string;
+  mode: ReviewMode;
+  userAnswer: string;
+  result: EvalResult;
+  hintCount: number;
+  responseMs: number;
+  isStickyRetry?: boolean;
+}
+
+export interface VocabContextValue {
+  words: VocabWord[];
+  reviewLogs: ReviewLog[];
+  settings: AppSettings;
+  syncStatus: SyncStatus;
+  syncConfig: SyncConfig | null;
+  isLoading: boolean;
+  addWord: (input: SeedWordInput) => Promise<VocabWord>;
+  updateWord: (id: string, patch: Partial<SeedWordInput>) => Promise<VocabWord | null>;
+  deleteWord: (id: string) => Promise<void>;
+  recordReview: (params: RecordReviewParams) => Promise<void>;
+  promoteWordToKnown: (id: string) => Promise<void>;
+  updateSettings: (patch: Partial<AppSettings>) => Promise<void>;
+  loadSeedDeck: (words?: SeedWordInput[]) => Promise<number>;
+  exportBackupJson: () => string;
+  importBackupJson: (json: string) => Promise<{ wordsImported: number; logsImported: number }>;
+  resetAllData: () => Promise<void>;
+  saveSyncConfig: (config: SyncConfig | null) => Promise<void>;
+  signInSupabase: (email: string, password: string) => Promise<{ error?: string }>;
+  signUpSupabase: (email: string, password: string) => Promise<{ error?: string }>;
+  signOutSupabase: () => Promise<void>;
+  triggerSync: () => Promise<void>;
+}

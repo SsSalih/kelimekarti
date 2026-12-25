@@ -1,0 +1,20 @@
+{
+  "name": "Mürekkep — Kelime Kartları",
+  "short_name": "Mürekkep",
+  "description": "Dokunsal kağıt ve mürekkep estetiğinde, çevrimdışı çalışan İngilizce-Türkçe kelime kartı uygulaması.",
+  "lang": "tr",
+  "start_url": "/",
+  "scope": "/",
+  "display": "standalone",
+  "orientation": "portrait-primary",
+  "theme_color": "#F7F3EB",
+  "background_color": "#F7F3EB",
+  "icons": [
+    {
+      "src": "/icon.svg",
+      "sizes": "any",
+      "type": "image/svg+xml",
+      "purpose": "any maskable"
+    }
+  ]
+}
