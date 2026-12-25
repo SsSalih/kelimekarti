@@ -17,6 +17,18 @@ jobs:
       - name: Checkout repository
         uses: actions/checkout@v4
 
+      - name: Compute release version
+        id: version
+        run: |
+          VERSION_NAME="1.1.${{ github.run_number }}"
+          VERSION_CODE="${{ github.run_number }}"
+          TAG_NAME="v${VERSION_NAME}"
+          APK_NAME="murekkep-${TAG_NAME}.apk"
+          echo "version_name=${VERSION_NAME}" >> "$GITHUB_OUTPUT"
+          echo "version_code=${VERSION_CODE}" >> "$GITHUB_OUTPUT"
+          echo "tag_name=${TAG_NAME}" >> "$GITHUB_OUTPUT"
+          echo "apk_name=${APK_NAME}" >> "$GITHUB_OUTPUT"
+
       - name: Set up Node.js 22
         uses: actions/setup-node@v4
         with:
@@ -32,6 +44,9 @@ jobs:
         run: npm install --no-audit --no-fund
 
       - name: Build web app
+        env:
+          VITE_APP_VERSION: ${{ steps.version.outputs.version_name }}
+          VITE_APP_BUILD: ${{ steps.version.outputs.version_code }}
         run: npm run build
 
       - name: Sync Capacitor Android project
@@ -40,28 +55,52 @@ jobs:
       - name: Make Gradle wrapper executable
         run: chmod +x android/gradlew
 
-      - name: Build debug APK
-        working-directory: android
-        run: ./gradlew assembleDebug --no-daemon
-
-      - name: Copy APK to root
-        run: cp android/app/build/outputs/apk/debug/app-debug.apk murekkep-android.apk
+      - name: Build APK (fixed release signing when secrets exist, debug fallback)
+        id: build_apk
+        env:
+          ANDROID_VERSION_NAME: ${{ steps.version.outputs.version_name }}
+          ANDROID_VERSION_CODE: ${{ steps.version.outputs.version_code }}
+          ANDROID_KEYSTORE_BASE64: ${{ secrets.ANDROID_KEYSTORE_BASE64 }}
+          ANDROID_KEYSTORE_PASSWORD: ${{ secrets.ANDROID_KEYSTORE_PASSWORD }}
+          ANDROID_KEY_ALIAS: ${{ secrets.ANDROID_KEY_ALIAS }}
+          ANDROID_KEY_PASSWORD: ${{ secrets.ANDROID_KEY_PASSWORD }}
+        run: |
+          APK_NAME="${{ steps.version.outputs.apk_name }}"
+          if [ -n "$ANDROID_KEYSTORE_BASE64" ] && [ -n "$ANDROID_KEYSTORE_PASSWORD" ] && [ -n "$ANDROID_KEY_ALIAS" ] && [ -n "$ANDROID_KEY_PASSWORD" ]; then
+            echo "$ANDROID_KEYSTORE_BASE64" | base64 -d > android/app/release.keystore
+            export ANDROID_KEYSTORE_PATH="release.keystore"
+            (cd android && ./gradlew assembleRelease --no-daemon)
+            cp android/app/build/outputs/apk/release/app-release.apk "$APK_NAME"
+            echo "signing_note=Sabit Release İmzalı — eski sürümü silmeden doğrudan üzerine güncellenebilir." >> "$GITHUB_OUTPUT"
+            rm -f android/app/release.keystore
+          else
+            (cd android && ./gradlew assembleDebug --no-daemon)
+            cp android/app/build/outputs/apk/debug/app-debug.apk "$APK_NAME"
+            echo "signing_note=Debug İmzalı — sabit release imza için GitHub Secrets (ANDROID_KEYSTORE_*) eklenebilir." >> "$GITHUB_OUTPUT"
+          fi
 
       - name: Upload APK artifact
         uses: actions/upload-artifact@v4
         with:
           name: murekkep-android-apk
-          path: murekkep-android.apk
+          path: ${{ steps.version.outputs.apk_name }}
           retention-days: 30
 
-      - name: Publish direct-download GitHub Release
+      - name: Publish versioned GitHub Release (latest)
         env:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          TAG_NAME: ${{ steps.version.outputs.tag_name }}
+          VERSION_NAME: ${{ steps.version.outputs.version_name }}
+          APK_NAME: ${{ steps.version.outputs.apk_name }}
+          SIGNING_NOTE: ${{ steps.build_apk.outputs.signing_note }}
         run: |
-          if gh release view latest-apk >/dev/null 2>&1; then
-            gh release upload latest-apk murekkep-android.apk --clobber
+          NOTES=$(printf "Mürekkep Android v%s\n\n- %s\n- Varsayılan sunucu adresi: http://192.168.0.153:8080 (Ayarlar -> Sunucu Bağlantısı bölümünden değiştirilebilir).\n- Obtainium repo adresi: https://github.com/SsSalih/kelimekarti" "$VERSION_NAME" "$SIGNING_NOTE")
+          if gh release view "$TAG_NAME" >/dev/null 2>&1; then
+            gh release upload "$TAG_NAME" "$APK_NAME" --clobber
+            gh release edit "$TAG_NAME" --latest --notes "$NOTES"
           else
-            gh release create latest-apk murekkep-android.apk \
-              --title "Mürekkep Android APK (Son Sürüm)" \
-              --notes "Telefona doğrudan indirip kurabilirsin. Varsayılan sunucu adresi: http://192.168.0.153:8080 (Ayarlar -> Sunucu Bağlantısı bölümünden değiştirilebilir)."
+            gh release create "$TAG_NAME" "$APK_NAME" \
+              --title "Mürekkep v${VERSION_NAME}" \
+              --latest \
+              --notes "$NOTES"
           fi

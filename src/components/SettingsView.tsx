@@ -20,10 +20,18 @@ import {
   LogIn,
   UserPlus,
   Server,
+  Smartphone,
 } from 'lucide-react';
 import { useVocab } from '../context/VocabContext';
 import { speakEnglish } from '../lib/tts';
 import { playHintClick } from '../lib/audio';
+import { isNativeCapacitor } from '../lib/serverSync';
+import {
+  APP_VERSION,
+  GITHUB_REPO,
+  checkForAppUpdate,
+  type AppUpdateInfo,
+} from '../lib/appUpdater';
 import type { AppSettings, SyncStatus } from '../types/vocab';
 
 interface SettingsViewProps {
@@ -164,7 +172,31 @@ export function SettingsView({ onToast }: SettingsViewProps) {
   const [authError, setAuthError] = useState<string | null>(null);
   const [guideOpen, setGuideOpen] = useState(false);
   const [confirmReset, setConfirmReset] = useState(false);
+  const [updateChecking, setUpdateChecking] = useState(false);
+  const [updateResult, setUpdateResult] = useState<AppUpdateInfo | null>(null);
+  const [updateError, setUpdateError] = useState<string | null>(null);
   const fileInputRef = useRef<HTMLInputElement>(null);
+  const isAndroidApk = isNativeCapacitor();
+
+  const handleCheckUpdate = async () => {
+    setUpdateChecking(true);
+    setUpdateError(null);
+    try {
+      const info = await checkForAppUpdate(true);
+      setUpdateResult(info);
+      if (info.hasUpdate) {
+        onToast(`Yeni sürüm bulundu: v${info.latestVersion}`);
+      } else {
+        onToast('En güncel sürümü kullanıyorsun');
+      }
+    } catch (err) {
+      const msg = err instanceof Error ? err.message : 'Güncelleme kontrol edilemedi.';
+      setUpdateError(msg);
+      onToast(msg);
+    } finally {
+      setUpdateChecking(false);
+    }
+  };
 
   const badge =
     syncStatus.mode === 'server' && syncStatus.state === 'idle'
@@ -909,6 +941,79 @@ export function SettingsView({ onToast }: SettingsViewProps) {
             </div>
           )}
         </div>
+      </section>
+
+      {/* 4. Uygulama & Güncellemeler */}
+      <section className="paper-card rounded-2xl p-4 sm:p-5">
+        <div className="flex flex-wrap items-start justify-between gap-2">
+          <div className="flex items-center gap-2">
+            <Smartphone className="h-5 w-5 text-ink" />
+            <div>
+              <h2 className="font-serif text-lg font-semibold leading-tight text-ink">
+                Uygulama &amp; Güncellemeler
+              </h2>
+              <p className="text-xs text-ink-muted">Sürüm bilgisi ve APK güncelleme kontrolü</p>
+            </div>
+          </div>
+
+          <span className="inline-flex items-center gap-1.5 rounded-full border border-border bg-surface-elevated px-2.5 py-1 text-[11px] font-semibold text-ink-muted">
+            {isAndroidApk ? 'Android APK' : 'Web / PWA'}
+          </span>
+        </div>
+
+        <div className="mt-3 flex items-center justify-between gap-2 rounded-xl border border-border bg-surface-elevated/70 px-3 py-2 text-xs">
+          <span className="text-ink-muted">Kurulu sürüm</span>
+          <span className="font-mono font-semibold text-ink">v{APP_VERSION}</span>
+        </div>
+
+        {updateError && (
+          <p className="mt-2 rounded-xl border border-terracotta/30 bg-[var(--terracotta-soft)] px-3 py-2 text-xs text-terracotta">
+            {updateError}
+          </p>
+        )}
+
+        {updateResult && !updateResult.hasUpdate && (
+          <div className="mt-2 flex items-center gap-2 rounded-xl border border-emerald/35 bg-[var(--emerald-soft)] px-3 py-2 text-xs font-medium text-emerald">
+            <CheckCircle2 className="h-4 w-4 shrink-0" />
+            <span>En güncel sürümü kullanıyorsun (v{updateResult.latestVersion})</span>
+          </div>
+        )}
+
+        {updateResult?.hasUpdate && (
+          <div className="mt-2 space-y-2 rounded-xl border border-amber/40 bg-[var(--amber-soft)] p-3">
+            <p className="text-xs font-semibold text-ink">
+              Yeni sürüm bulundu: v{updateResult.latestVersion}
+            </p>
+            <a
+              href={updateResult.downloadUrl}
+              target="_blank"
+              rel="noopener noreferrer"
+              className="inline-flex w-full items-center justify-center gap-2 rounded-xl bg-amber px-3 py-2 text-xs font-semibold text-[#FFFDF8] transition-opacity hover:opacity-90"
+            >
+              <Download className="h-4 w-4" />
+              APK İndir &amp; Güncelle
+            </a>
+          </div>
+        )}
+
+        <button
+          type="button"
+          disabled={updateChecking}
+          onClick={() => {
+            void handleCheckUpdate();
+          }}
+          className="mt-3 inline-flex w-full items-center justify-center gap-2 rounded-xl border border-border bg-surface-elevated px-3 py-2.5 text-xs font-semibold text-ink transition-colors hover:border-ink/40 disabled:opacity-60"
+        >
+          <RefreshCw className={`h-3.5 w-3.5 ${updateChecking ? 'animate-spin' : ''}`} />
+          {updateChecking ? 'Kontrol ediliyor…' : 'Güncellemeleri Kontrol Et'}
+        </button>
+
+        <p className="mt-3 text-[11px] leading-relaxed text-ink-muted">
+          Obtainium ile otomatik takip için repo adresi:{' '}
+          <code className="rounded bg-surface-elevated px-1 py-0.5 font-mono text-[10px] text-ink break-all">
+            https://github.com/{GITHUB_REPO}
+          </code>
+        </p>
       </section>
     </div>
   );
