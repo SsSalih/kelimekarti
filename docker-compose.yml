@@ -1,0 +1,11 @@
+services:
+  murekkep:
+    build:
+      context: .
+      args:
+        VITE_SUPABASE_URL: ${VITE_SUPABASE_URL:-}
+        VITE_SUPABASE_ANON_KEY: ${VITE_SUPABASE_ANON_KEY:-}
+    container_name: murekkep
+    restart: unless-stopped
+    ports:
+      - "8080:80"
