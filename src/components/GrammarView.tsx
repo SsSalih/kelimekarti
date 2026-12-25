@@ -2,6 +2,7 @@ import { useMemo, useState } from 'react';
 import {
   ArrowRight,
   BookOpen,
+  BookText,
   Droplets,
   GraduationCap,
   Play,
@@ -19,6 +20,7 @@ import { useVocab } from '../context/VocabContext';
 import { LevelBadge, VitalityBar } from './TagBadge';
 import { GrammarLessonView } from './GrammarLessonView';
 import { GrammarReviewSession } from './GrammarReviewSession';
+import { StoriesView } from './StoriesView';
 
 export interface GrammarViewProps {
   onToast: (msg: string) => void;
@@ -29,7 +31,7 @@ type CategoryFilter = 'all' | GrammarCategory;
 export function GrammarView({ onToast }: GrammarViewProps) {
   const { grammarProgress, settings } = useVocab();
 
-  const [mode, setMode] = useState<'lessons' | 'review'>('lessons');
+  const [mode, setMode] = useState<'lessons' | 'review' | 'stories'>('lessons');
   const [selectedRuleId, setSelectedRuleId] = useState<string | null>(null);
   const [categoryFilter, setCategoryFilter] = useState<CategoryFilter>('all');
   const [reviewFilter, setReviewFilter] = useState<GrammarReviewFilter>('due');
@@ -135,19 +137,19 @@ export function GrammarView({ onToast }: GrammarViewProps) {
         </div>
       </section>
 
-      {/* Mode Switcher: Kurallar & Dersler vs Geriye Dönük Tekrar */}
-      <div className="grid grid-cols-2 gap-1 rounded-2xl border border-border bg-surface-elevated p-1">
+      {/* Mode Switcher: Kurallar | Tekrar | Mini Hikâyeler */}
+      <div className="grid grid-cols-3 gap-1 rounded-2xl border border-border bg-surface-elevated p-1">
         <button
           type="button"
           onClick={() => setMode('lessons')}
-          className={`flex items-center justify-center gap-2 rounded-xl px-3 py-2.5 text-xs font-semibold transition-all sm:text-sm ${
+          className={`flex min-w-0 items-center justify-center gap-1 rounded-xl px-2 py-2.5 text-[11px] font-semibold transition-all sm:gap-1.5 sm:px-3 sm:text-xs ${
             mode === 'lessons'
               ? 'bg-surface text-ink shadow-sm'
               : 'text-ink-muted hover:text-ink'
           }`}
         >
-          <GraduationCap className="h-4 w-4 text-terracotta" />
-          <span>Kurallar &amp; Dersler</span>
+          <GraduationCap className="h-3.5 w-3.5 shrink-0 text-terracotta sm:h-4 sm:w-4" />
+          <span className="truncate">Kurallar</span>
         </button>
         <button
           type="button"
@@ -155,24 +157,38 @@ export function GrammarView({ onToast }: GrammarViewProps) {
             setReviewFilter(stats.due > 0 ? 'due' : 'all');
             setMode('review');
           }}
-          className={`flex items-center justify-center gap-2 rounded-xl px-3 py-2.5 text-xs font-semibold transition-all sm:text-sm ${
+          className={`flex min-w-0 items-center justify-center gap-1 rounded-xl px-2 py-2.5 text-[11px] font-semibold transition-all sm:gap-1.5 sm:px-3 sm:text-xs ${
             mode === 'review'
               ? 'bg-surface text-ink shadow-sm'
               : 'text-ink-muted hover:text-ink'
           }`}
         >
-          <RotateCcw className="h-4 w-4 text-amber" />
-          <span>Geriye Dönük Tekrar</span>
+          <RotateCcw className="h-3.5 w-3.5 shrink-0 text-amber sm:h-4 sm:w-4" />
+          <span className="truncate">Tekrar</span>
           {stats.due > 0 && (
-            <span className="rounded-full bg-[var(--amber-soft)] px-1.5 py-0.5 font-mono text-[10px] leading-none text-amber border border-amber/35">
+            <span className="hidden rounded-full border border-amber/35 bg-[var(--amber-soft)] px-1.5 py-0.5 font-mono text-[9.5px] leading-none text-amber sm:inline">
               {stats.due}
             </span>
           )}
         </button>
+        <button
+          type="button"
+          onClick={() => setMode('stories')}
+          className={`flex min-w-0 items-center justify-center gap-1 rounded-xl px-2 py-2.5 text-[11px] font-semibold transition-all sm:gap-1.5 sm:px-3 sm:text-xs ${
+            mode === 'stories'
+              ? 'bg-surface text-ink shadow-sm'
+              : 'text-ink-muted hover:text-ink'
+          }`}
+        >
+          <BookText className="h-3.5 w-3.5 shrink-0 text-emerald sm:h-4 sm:w-4" />
+          <span className="truncate">Hikâyeler</span>
+        </button>
       </div>
 
-      {/* ================== REVIEW MODE ================== */}
-      {mode === 'review' ? (
+      {/* ================== STORIES MODE ================== */}
+      {mode === 'stories' ? (
+        <StoriesView onToast={onToast} />
+      ) : mode === 'review' ? (
         <GrammarReviewSession
           initialFilter={reviewFilter}
           onExit={() => setMode('lessons')}

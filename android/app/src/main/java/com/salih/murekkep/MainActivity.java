@@ -7,6 +7,7 @@ public class MainActivity extends BridgeActivity {
     @Override
     public void onCreate(Bundle savedInstanceState) {
         registerPlugin(MurekkepTtsPlugin.class);
+        registerPlugin(MurekkepReminderPlugin.class);
         super.onCreate(savedInstanceState);
     }
 }

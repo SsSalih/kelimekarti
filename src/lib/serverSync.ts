@@ -1,7 +1,9 @@
 import { Capacitor } from '@capacitor/core';
 import type { ServerHealthResult } from '../types/contracts';
-import type { ReviewLog, ServerConfig, VocabWord } from '../types/vocab';
-import { parseTimestamp } from './sync';
+import type { AppSettings, ReviewLog, ServerConfig, VocabWord } from '../types/vocab';
+import type { GrammarProgress } from '../types/grammar';
+import { sanitizeSettings } from './storage';
+import { normalizeImportedGrammarProgress, parseTimestamp } from './sync';
 
 export const DEFAULT_APK_SERVER_URL = 'http://192.168.0.153:8080';
 const SERVER_CONFIG_STORAGE_KEY = 'murekkep_server_config';
@@ -167,8 +169,25 @@ export async function syncWithSelfHostedServer(params: {
   config: ServerConfig;
   localWords: VocabWord[];
   localLogs: ReviewLog[];
-}): Promise<{ mergedWords: VocabWord[]; mergedLogs: ReviewLog[]; syncedAt: string }> {
-  const { config, localWords, localLogs } = params;
+  localGrammarProgress?: Record<string, GrammarProgress>;
+  localSettings?: AppSettings;
+  localSettingsUpdatedAt?: string | null;
+}): Promise<{
+  mergedWords: VocabWord[];
+  mergedLogs: ReviewLog[];
+  mergedGrammarProgress?: Record<string, GrammarProgress>;
+  mergedSettings?: AppSettings;
+  mergedSettingsUpdatedAt?: string | null;
+  syncedAt: string;
+}> {
+  const {
+    config,
+    localWords,
+    localLogs,
+    localGrammarProgress,
+    localSettings,
+    localSettingsUpdatedAt,
+  } = params;
   const base = normalizeServerUrl(config.serverUrl);
   if (!base) {
     throw new ServerSyncUnavailableError('Sunucu adresi yapılandırılmamış.');
@@ -184,6 +203,9 @@ export async function syncWithSelfHostedServer(params: {
         body: JSON.stringify({
           words: localWords,
           reviewLogs: localLogs,
+          ...(localGrammarProgress ? { grammarProgress: localGrammarProgress } : {}),
+          ...(localSettings ? { settings: localSettings } : {}),
+          ...(localSettingsUpdatedAt ? { settingsUpdatedAt: localSettingsUpdatedAt } : {}),
         }),
       },
       8000,
@@ -220,6 +242,9 @@ export async function syncWithSelfHostedServer(params: {
   const data = (await res.json()) as {
     words?: VocabWord[];
     reviewLogs?: ReviewLog[];
+    grammarProgress?: Record<string, unknown>;
+    settings?: Partial<AppSettings> | null;
+    settingsUpdatedAt?: string | null;
     serverTime?: string;
   };
 
@@ -229,10 +254,23 @@ export async function syncWithSelfHostedServer(params: {
   const mergedLogs = (Array.isArray(data.reviewLogs) ? data.reviewLogs : []).sort(
     (a, b) => parseTimestamp(b.reviewedAt) - parseTimestamp(a.reviewedAt),
   );
+  const mergedGrammarProgress =
+    data.grammarProgress && typeof data.grammarProgress === 'object'
+      ? normalizeImportedGrammarProgress(data.grammarProgress)
+      : undefined;
+  const mergedSettings =
+    data.settings && typeof data.settings === 'object'
+      ? sanitizeSettings(data.settings)
+      : undefined;
+  const mergedSettingsUpdatedAt =
+    typeof data.settingsUpdatedAt === 'string' ? data.settingsUpdatedAt : null;
 
   return {
     mergedWords,
     mergedLogs,
+    ...(mergedGrammarProgress ? { mergedGrammarProgress } : {}),
+    ...(mergedSettings ? { mergedSettings } : {}),
+    mergedSettingsUpdatedAt,
     syncedAt: typeof data.serverTime === 'string' ? data.serverTime : new Date().toISOString(),
   };
 }
@@ -249,4 +287,45 @@ export async function resetSelfHostedServer(config: ServerConfig): Promise<void>
     },
     6000,
   );
+}
+
+export async function postServerDeduplicate(config: ServerConfig): Promise<{
+  removedCount: number;
+  remainingCount: number;
+  words: VocabWord[];
+  serverTime: string;
+}> {
+  const base = normalizeServerUrl(config.serverUrl);
+  if (!base) {
+    throw new ServerSyncUnavailableError('Sunucu adresi yapılandırılmamış.');
+  }
+
+  const res = await fetchWithTimeout(
+    `${base}/api/deduplicate`,
+    {
+      method: 'POST',
+      headers: buildHeaders(config.apiKey, true),
+    },
+    10000,
+  );
+
+  if (!res.ok) {
+    throw new Error(`Tekilleştirme isteği başarısız (HTTP ${res.status}).`);
+  }
+
+  const data = (await res.json()) as {
+    removedCount?: number;
+    remainingCount?: number;
+    words?: VocabWord[];
+    serverTime?: string;
+  };
+
+  return {
+    removedCount: Number(data.removedCount ?? 0),
+    remainingCount: Number(data.remainingCount ?? 0),
+    words: (Array.isArray(data.words) ? data.words : []).sort(
+      (a, b) => parseTimestamp(b.createdAt) - parseTimestamp(a.createdAt),
+    ),
+    serverTime: typeof data.serverTime === 'string' ? data.serverTime : new Date().toISOString(),
+  };
 }

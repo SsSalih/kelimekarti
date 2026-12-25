@@ -1,9 +1,11 @@
 import { registerPlugin } from '@capacitor/core';
 import { isNativeCapacitor, loadServerConfig, normalizeServerUrl } from './serverSync';
+import { loadSettings } from './storage';
 
 export interface SpeakOptions {
   rate?: number;
   accent?: 'en-US' | 'en-GB';
+  voiceName?: string;
 }
 
 interface MurekkepTtsPlugin {
@@ -86,11 +88,32 @@ export function scoreEnglishVoice(
   return score;
 }
 
+export function getAvailableEnglishVoices(
+  accent: 'en-US' | 'en-GB',
+): SpeechSynthesisVoice[] {
+  if (!hasWebSpeech()) return [];
+  try {
+    return window.speechSynthesis
+      .getVoices()
+      .filter((voice) => (voice.lang || '').toLowerCase().replace(/_/g, '-').startsWith('en'))
+      .sort((a, b) => scoreEnglishVoice(b, accent) - scoreEnglishVoice(a, accent));
+  } catch {
+    return [];
+  }
+}
+
 export function pickBestEnglishVoice(
   voices: readonly SpeechSynthesisVoice[],
   accent: 'en-US' | 'en-GB',
+  preferredVoiceName?: string,
 ): SpeechSynthesisVoice | null {
   if (!voices || voices.length === 0) return null;
+
+  const preferred = (preferredVoiceName ?? '').trim();
+  if (preferred) {
+    const exact = voices.find((v) => v.name === preferred);
+    if (exact) return exact;
+  }
 
   let bestVoice: SpeechSynthesisVoice | null = null;
   let bestScore = -1;
@@ -272,6 +295,7 @@ function tryWebSpeech(
   accent: 'en-US' | 'en-GB',
   rate: number,
   seq: number,
+  preferredVoiceName?: string,
 ): boolean {
   if (!hasWebSpeech() || seq !== activeSpeechSeq) return false;
   try {
@@ -282,7 +306,7 @@ function tryWebSpeech(
     utterance.lang = accent;
     utterance.rate = rate;
 
-    const bestVoice = pickBestEnglishVoice(synth.getVoices(), accent);
+    const bestVoice = pickBestEnglishVoice(synth.getVoices(), accent, preferredVoiceName);
     if (bestVoice) {
       utterance.voice = bestVoice;
     }
@@ -299,6 +323,7 @@ async function playLayeredTts(
   accent: 'en-US' | 'en-GB',
   rate: number,
   seq: number,
+  preferredVoiceName?: string,
 ): Promise<void> {
   // Layer 1: Server cached natural MP3 (dictionary human audio / neural TTS)
   const serverOk = await tryServerAudio(text, accent, rate, seq);
@@ -308,8 +333,8 @@ async function playLayeredTts(
   const nativeOk = await tryNativeAndroidTts(text, accent, rate, seq);
   if (nativeOk || seq !== activeSpeechSeq) return;
 
-  // Layer 3: Upgraded Web Speech API (prefers Natural/Online/Google voices)
-  tryWebSpeech(text, accent, rate, seq);
+  // Layer 3: Upgraded Web Speech API (honors manual voice selection or best Natural/Google voice)
+  tryWebSpeech(text, accent, rate, seq, preferredVoiceName);
 }
 
 export function speakEnglish(text: string, opts: SpeakOptions = {}): boolean {
@@ -321,9 +346,11 @@ export function speakEnglish(text: string, opts: SpeakOptions = {}): boolean {
   const accent = opts.accent ?? 'en-US';
   const rawRate = opts.rate ?? 0.95;
   const rate = Math.min(1.8, Math.max(0.5, Number.isFinite(rawRate) ? rawRate : 0.95));
+  const preferredVoiceName =
+    opts.voiceName !== undefined ? opts.voiceName : loadSettings().ttsVoiceName;
 
   stopCurrentPlayback();
   const seq = ++activeSpeechSeq;
-  void playLayeredTts(trimmed, accent, rate, seq);
+  void playLayeredTts(trimmed, accent, rate, seq, preferredVoiceName);
   return true;
 }

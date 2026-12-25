@@ -34,6 +34,9 @@ create table if not exists public.words (
   notebook_added_at timestamptz,
   mastery_count integer not null default 0,
   last_mastery_at timestamptz,
+  srs_interval_days integer not null default 0,
+  srs_ease_factor double precision not null default 2.5,
+  srs_repetitions integer not null default 0,
   primary key (user_id, id)
 );
 
@@ -46,6 +49,9 @@ alter table public.words add column if not exists in_notebook boolean not null d
 alter table public.words add column if not exists notebook_added_at timestamptz;
 alter table public.words add column if not exists mastery_count integer not null default 0;
 alter table public.words add column if not exists last_mastery_at timestamptz;
+alter table public.words add column if not exists srs_interval_days integer not null default 0;
+alter table public.words add column if not exists srs_ease_factor double precision not null default 2.5;
+alter table public.words add column if not exists srs_repetitions integer not null default 0;
 
 create table if not exists public.review_logs (
   id text not null,
@@ -113,4 +119,72 @@ create policy "review_logs_update_own"
 drop policy if exists "review_logs_delete_own" on public.review_logs;
 create policy "review_logs_delete_own"
   on public.review_logs for delete
+  using (auth.uid() = user_id);
+
+-- Grammar Progress (idempotent)
+create table if not exists public.grammar_progress (
+  user_id uuid not null references auth.users(id) on delete cascade,
+  rule_id text not null,
+  status text not null default 'new' check (status in ('new', 'learning', 'mastered')),
+  strength integer not null default 100,
+  correct_count integer not null default 0,
+  wrong_count integer not null default 0,
+  streak integer not null default 0,
+  last_reviewed_at timestamptz,
+  lesson_read_at timestamptz,
+  updated_at timestamptz not null default now(),
+  primary key (user_id, rule_id)
+);
+
+alter table public.grammar_progress enable row level security;
+
+drop policy if exists "grammar_progress_select_own" on public.grammar_progress;
+create policy "grammar_progress_select_own"
+  on public.grammar_progress for select
+  using (auth.uid() = user_id);
+
+drop policy if exists "grammar_progress_insert_own" on public.grammar_progress;
+create policy "grammar_progress_insert_own"
+  on public.grammar_progress for insert
+  with check (auth.uid() = user_id);
+
+drop policy if exists "grammar_progress_update_own" on public.grammar_progress;
+create policy "grammar_progress_update_own"
+  on public.grammar_progress for update
+  using (auth.uid() = user_id)
+  with check (auth.uid() = user_id);
+
+drop policy if exists "grammar_progress_delete_own" on public.grammar_progress;
+create policy "grammar_progress_delete_own"
+  on public.grammar_progress for delete
+  using (auth.uid() = user_id);
+
+-- User Settings (idempotent)
+create table if not exists public.user_settings (
+  user_id uuid primary key references auth.users(id) on delete cascade,
+  settings jsonb not null default '{}'::jsonb,
+  updated_at timestamptz not null default now()
+);
+
+alter table public.user_settings enable row level security;
+
+drop policy if exists "user_settings_select_own" on public.user_settings;
+create policy "user_settings_select_own"
+  on public.user_settings for select
+  using (auth.uid() = user_id);
+
+drop policy if exists "user_settings_insert_own" on public.user_settings;
+create policy "user_settings_insert_own"
+  on public.user_settings for insert
+  with check (auth.uid() = user_id);
+
+drop policy if exists "user_settings_update_own" on public.user_settings;
+create policy "user_settings_update_own"
+  on public.user_settings for update
+  using (auth.uid() = user_id)
+  with check (auth.uid() = user_id);
+
+drop policy if exists "user_settings_delete_own" on public.user_settings;
+create policy "user_settings_delete_own"
+  on public.user_settings for delete
   using (auth.uid() = user_id);

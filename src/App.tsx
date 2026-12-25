@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import {
   AlertCircle,
+  BookCheck,
   BookmarkCheck,
   BookOpen,
   CheckCircle2,
@@ -26,8 +27,10 @@ import { isGrammarNeedsRefresh } from './lib/grammarEngine';
 import { isNativeCapacitor } from './lib/serverSync';
 import { APP_VERSION, checkForAppUpdate, type AppUpdateInfo } from './lib/appUpdater';
 import { useVocab } from './context/VocabContext';
+import type { StudyUnit } from './lib/units';
 import { DeckView } from './components/DeckView';
 import { NotebookView } from './components/NotebookView';
+import { LearnedView } from './components/LearnedView';
 import { GrammarView } from './components/GrammarView';
 import { ReviewView } from './components/ReviewView';
 import { InsightsView } from './components/InsightsView';
@@ -83,6 +86,8 @@ export function App() {
   const [reviewFilter, setReviewFilter] = useState<ReviewDeckFilter>('all');
   const [reviewLevel, setReviewLevel] = useState<WordLevel | 'all'>('all');
   const [reviewWordType, setReviewWordType] = useState<WordType | 'all'>('all');
+  const [reviewUnitWordIds, setReviewUnitWordIds] = useState<string[] | undefined>(undefined);
+  const [reviewUnitLabel, setReviewUnitLabel] = useState<string | undefined>(undefined);
   const [reviewLaunchKey, setReviewLaunchKey] = useState(0);
 
   const [sheetOpen, setSheetOpen] = useState(false);
@@ -140,7 +145,12 @@ export function App() {
   }, [settings.theme]);
 
   const notebookCount = useMemo(
-    () => words.filter((w) => Boolean(w.inNotebook)).length,
+    () => words.filter((w) => Boolean(w.inNotebook) && w.status !== 'known').length,
+    [words],
+  );
+
+  const knownCount = useMemo(
+    () => words.filter((w) => w.status === 'known').length,
     [words],
   );
 
@@ -193,16 +203,40 @@ export function App() {
       setReviewFilter(filter);
       setReviewLevel(level);
       setReviewWordType(wordType);
+      setReviewUnitWordIds(undefined);
+      setReviewUnitLabel(undefined);
       setReviewLaunchKey((k) => k + 1);
       setActiveTab('review');
     },
     []
   );
 
+  const handleStartUnitReview = useCallback((unit: StudyUnit) => {
+    setReviewFilter('all');
+    setReviewLevel(unit.level);
+    setReviewWordType('all');
+    setReviewUnitWordIds(unit.wordIds);
+    setReviewUnitLabel(unit.code);
+    setReviewLaunchKey((k) => k + 1);
+    setActiveTab('review');
+  }, []);
+
   const handleStartDecayRefresh = useCallback(() => {
     setReviewFilter('decay');
     setReviewLevel('all');
     setReviewWordType('all');
+    setReviewUnitWordIds(undefined);
+    setReviewUnitLabel(undefined);
+    setReviewLaunchKey((k) => k + 1);
+    setActiveTab('review');
+  }, []);
+
+  const handleStartLeechReview = useCallback(() => {
+    setReviewFilter('leech');
+    setReviewLevel('all');
+    setReviewWordType('all');
+    setReviewUnitWordIds(undefined);
+    setReviewUnitLabel(undefined);
     setReviewLaunchKey((k) => k + 1);
     setActiveTab('review');
   }, []);
@@ -297,6 +331,34 @@ export function App() {
                 }`}
               >
                 {notebookCount}
+              </span>
+            </button>
+
+            <button
+              type="button"
+              onClick={() => setActiveTab('learned')}
+              aria-current={activeTab === 'learned' ? 'page' : undefined}
+              className={`w-full flex items-center justify-between gap-2 rounded-xl px-3 py-2.5 text-sm font-medium transition-colors cursor-pointer ${
+                activeTab === 'learned'
+                  ? 'bg-surface-elevated text-ink shadow-sm border border-border/80'
+                  : 'text-ink-muted hover:text-ink hover:bg-surface-elevated/60 border border-transparent'
+              }`}
+            >
+              <span className="inline-flex items-center gap-2.5">
+                <BookCheck
+                  className={`w-4.5 h-4.5 ${activeTab === 'learned' ? 'stroke-[2.2] text-emerald' : 'stroke-[1.7]'}`}
+                  aria-hidden="true"
+                />
+                <span>Öğrendiklerim</span>
+              </span>
+              <span
+                className={`rounded-full px-2 py-0.5 font-mono text-[10px] font-semibold tabular-nums border ${
+                  knownCount > 0
+                    ? 'bg-[var(--emerald-soft)] border-emerald/30 text-emerald'
+                    : 'bg-bg border-border/60 text-ink-muted'
+                }`}
+              >
+                {knownCount}
               </span>
             </button>
 
@@ -561,6 +623,7 @@ export function App() {
               onEditWord={handleEditWord}
               onOpenNotebook={() => setActiveTab('notebook')}
               onStartReview={handleStartReview}
+              onStartUnitReview={handleStartUnitReview}
               onToast={showToast}
             />
           ) : activeTab === 'notebook' ? (
@@ -569,6 +632,14 @@ export function App() {
               onEditWord={handleEditWord}
               onStartReview={handleStartReview}
               onBrowseAll={() => setActiveTab('deck')}
+              onOpenLearned={() => setActiveTab('learned')}
+              onToast={showToast}
+            />
+          ) : activeTab === 'learned' ? (
+            <LearnedView
+              onEditWord={handleEditWord}
+              onStartReview={handleStartReview}
+              onOpenNotebook={() => setActiveTab('notebook')}
               onToast={showToast}
             />
           ) : activeTab === 'grammar' ? (
@@ -579,11 +650,17 @@ export function App() {
               initialFilter={reviewFilter}
               initialLevel={reviewLevel}
               initialWordType={reviewWordType}
+              initialUnitWordIds={reviewUnitWordIds}
+              initialUnitLabel={reviewUnitLabel}
               onAddClick={handleOpenAdd}
               onToast={showToast}
             />
           ) : activeTab === 'insights' ? (
-            <InsightsView onStartDecayRefresh={handleStartDecayRefresh} />
+            <InsightsView
+              onStartDecayRefresh={handleStartDecayRefresh}
+              onStartLeechReview={handleStartLeechReview}
+              onToast={showToast}
+            />
           ) : (
             <SettingsView onToast={showToast} />
           )}

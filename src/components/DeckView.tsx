@@ -24,11 +24,13 @@ import {
 } from '../lib/levels';
 import { SEED_WORDS, getSeedWordsByLevel } from '../lib/seedData';
 import { computeLearningRoadmap } from '../lib/roadmap';
+import type { StudyUnit } from '../lib/units';
 import { parseTimestamp } from '../lib/sync';
 import { useVocab } from '../context/VocabContext';
 import { isNeedsRefresh } from '../lib/decay';
 import { FlashCard3D } from './FlashCard3D';
 import { LevelBadge, TagBadge, WordTypeBadge } from './TagBadge';
+import { StudyUnitsPath } from './StudyUnitsPath';
 
 type DeckChipFilter = 'all' | 'learning' | 'known' | 'decay';
 type LevelFilter = 'all' | WordLevel | 'other';
@@ -48,6 +50,7 @@ export interface DeckViewProps {
     level?: WordLevel | 'all',
     wordType?: WordType | 'all',
   ) => void;
+  onStartUnitReview?: (unit: StudyUnit) => void;
   onToast: (msg: string) => void;
 }
 
@@ -60,6 +63,7 @@ export function DeckView({
   onEditWord,
   onOpenNotebook,
   onStartReview,
+  onStartUnitReview,
   onToast,
 }: DeckViewProps) {
   const {
@@ -77,6 +81,7 @@ export function DeckView({
     () => computeLearningRoadmap(words, reviewLogs, settings.dailyGoalWords),
     [words, reviewLogs, settings.dailyGoalWords],
   );
+  const [viewMode, setViewMode] = useState<'units' | 'all'>('units');
   const [searchQuery, setSearchQuery] = useState('');
   const [activeFilter, setActiveFilter] = useState<DeckChipFilter>('all');
   const [levelFilter, setLevelFilter] = useState<LevelFilter>('all');
@@ -592,6 +597,53 @@ export function DeckView({
 
   return (
     <div className="space-y-4 pb-4">
+      {/* Top Switch: Ünite Yolu (A1-1, A1-2...) vs Tüm Kelimeler (Liste) */}
+      {words.length > 0 && (
+        <div className="grid grid-cols-2 gap-1 rounded-2xl border border-border bg-surface-elevated p-1">
+          <button
+            type="button"
+            onClick={() => setViewMode('units')}
+            className={`flex min-w-0 items-center justify-center gap-1.5 rounded-xl px-3 py-2 text-xs font-semibold transition-all ${
+              viewMode === 'units'
+                ? 'bg-surface text-ink shadow-sm'
+                : 'text-ink-muted hover:text-ink'
+            }`}
+          >
+            <Layers className="h-3.5 w-3.5 shrink-0 text-terracotta" />
+            <span className="truncate">Ünite Yolu (A1-1)</span>
+          </button>
+          <button
+            type="button"
+            onClick={() => setViewMode('all')}
+            className={`flex min-w-0 items-center justify-center gap-1.5 rounded-xl px-3 py-2 text-xs font-semibold transition-all ${
+              viewMode === 'all'
+                ? 'bg-surface text-ink shadow-sm'
+                : 'text-ink-muted hover:text-ink'
+            }`}
+          >
+            <LayoutGrid className="h-3.5 w-3.5 shrink-0 text-emerald" />
+            <span className="truncate">Tüm Kelimeler ({counts.total})</span>
+          </button>
+        </div>
+      )}
+
+      {words.length > 0 && viewMode === 'units' ? (
+        <StudyUnitsPath
+          words={words}
+          onEditWord={onEditWord}
+          onDeleteWord={(id) => void handleDelete(id)}
+          onToggleNotebook={(w) => void handleToggleNotebook(w)}
+          onToggleKnown={(w) => void handleToggleKnown(w)}
+          onStartUnitReview={(unit) => {
+            if (onStartUnitReview) {
+              onStartUnitReview(unit);
+            } else {
+              onStartReview('learning', unit.level);
+            }
+          }}
+        />
+      ) : (
+      <>
       {/* Editorial Stats Strip */}
       <section className="paper-card rounded-2xl px-4 py-3.5 md:flex md:items-center md:justify-between md:gap-6 md:px-6 md:py-4">
         <div className="mb-2.5 flex items-baseline justify-between gap-2 md:mb-0">
@@ -1250,6 +1302,8 @@ export function DeckView({
             </div>
           )}
         </>
+      )}
+      </>
       )}
     </div>
   );

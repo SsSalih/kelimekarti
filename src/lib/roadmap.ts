@@ -2,6 +2,7 @@ import type { ReviewLog, VocabWord, WordLevel, WordType } from '../types/vocab';
 import { isNeedsRefresh } from './decay';
 import { WORD_LEVELS, getLevelOrder } from './levels';
 import { isReviewableWord, type ReviewDeckFilter } from './sessionEngine';
+import { isSrsDue } from './srs';
 import { parseTimestamp } from './sync';
 
 export const DEFAULT_DAILY_GOAL = 10;
@@ -94,6 +95,7 @@ export function computeLearningRoadmap(
   reviewLogs: readonly ReviewLog[],
   dailyGoal = DEFAULT_DAILY_GOAL,
   now: Date = new Date(),
+  freezeDates: readonly string[] = [],
 ): LearningRoadmap {
   const safeGoal = normalizeDailyGoal(dailyGoal);
   const reviewable = words.filter((w) => isReviewableWord(w));
@@ -141,6 +143,12 @@ export function computeLearningRoadmap(
     activeDayKeys.add(key);
     if (key === todayKey) {
       todayStudiedWordIds.add(log.wordId);
+    }
+  }
+
+  for (const dateKey of freezeDates) {
+    if (typeof dateKey === 'string' && /^\d{4}-\d{2}-\d{2}$/.test(dateKey.trim())) {
+      activeDayKeys.add(dateKey.trim());
     }
   }
 
@@ -254,6 +262,12 @@ export function buildStructuredLearningQueue(
 
   let filtered: VocabWord[];
   switch (filter) {
+    case 'due':
+      filtered = active.filter((w) => isSrsDue(w, now));
+      break;
+    case 'leech':
+      filtered = active.filter((w) => w.wrongCount >= 1);
+      break;
     case 'notebook':
       filtered = active.filter((w) => Boolean(w.inNotebook));
       break;
@@ -281,6 +295,15 @@ export function buildStructuredLearningQueue(
     filter === 'learning' || filter === 'all' || filter === 'notebook';
 
   const sorted = [...filtered].sort((a, b) => {
+    if (filter === 'due') {
+      const dueDiff = parseTimestamp(a.nextReviewAt) - parseTimestamp(b.nextReviewAt);
+      if (dueDiff !== 0) return dueDiff;
+    }
+
+    if (filter === 'leech') {
+      if (b.wrongCount !== a.wrongCount) return b.wrongCount - a.wrongCount;
+    }
+
     const levelDiff = getLevelOrder(a.level) - getLevelOrder(b.level);
     if (levelDiff !== 0) return levelDiff;
 

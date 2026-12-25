@@ -1137,6 +1137,25 @@ export function AddWordSheet({
 
                 {/* Tags */}
                 <div>
+                  {(settings.customFolders ?? []).length > 0 && (
+                    <div className="mb-3">
+                      <span className="mb-1.5 block text-xs font-medium text-ink-muted">
+                        Özel Klasörler
+                      </span>
+                      <div className="flex flex-wrap gap-1.5">
+                        {(settings.customFolders ?? []).map((folder) => (
+                          <TagBadge
+                            key={`folder-${folder}`}
+                            label={folder}
+                            size="sm"
+                            active={tags.includes(folder)}
+                            onClick={() => togglePresetTag(folder)}
+                          />
+                        ))}
+                      </div>
+                    </div>
+                  )}
+
                   <span className="mb-1.5 block text-xs font-medium text-ink-muted">
                     Etiketler
                   </span>

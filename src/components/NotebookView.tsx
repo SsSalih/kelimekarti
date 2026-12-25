@@ -1,7 +1,10 @@
 import { useMemo, useState } from 'react';
 import {
+  BookCheck,
   BookmarkCheck,
   BookOpen,
+  Folder,
+  FolderPlus,
   Play,
   Plus,
   Search,
@@ -29,6 +32,7 @@ export interface NotebookViewProps {
     wordType?: WordType | 'all',
   ) => void;
   onBrowseAll: () => void;
+  onOpenLearned?: () => void;
   onToast: (msg: string) => void;
 }
 
@@ -37,17 +41,28 @@ export function NotebookView({
   onEditWord,
   onStartReview,
   onBrowseAll,
+  onOpenLearned,
   onToast,
 }: NotebookViewProps) {
-  const { words, settings, deleteWord, toggleNotebook, toggleWordKnown } = useVocab();
+  const { words, settings, deleteWord, toggleNotebook, toggleWordKnown, updateSettings } = useVocab();
   const [searchQuery, setSearchQuery] = useState('');
   const [activeFilter, setActiveFilter] = useState<NotebookChipFilter>('all');
   const [levelFilter, setLevelFilter] = useState<LevelFilter>('all');
+  const [folderFilter, setFolderFilter] = useState<string>('all');
+  const [newFolderOpen, setNewFolderOpen] = useState(false);
+  const [newFolderName, setNewFolderName] = useState('');
   const [orderMap, setOrderMap] = useState<Map<string, number> | null>(null);
+
+  const customFolders = settings.customFolders ?? [];
+
+  const knownCount = useMemo(
+    () => words.filter((w) => w.status === 'known').length,
+    [words],
+  );
 
   const notebookWords = useMemo(() => {
     return words
-      .filter((w) => Boolean(w.inNotebook))
+      .filter((w) => Boolean(w.inNotebook) && w.status !== 'known')
       .sort(
         (a, b) =>
           parseTimestamp(b.notebookAddedAt ?? b.createdAt) -
@@ -105,6 +120,9 @@ export function NotebookView({
       if (levelFilter !== 'all' && word.level !== levelFilter) {
         return false;
       }
+      if (folderFilter !== 'all' && !word.tags.includes(folderFilter)) {
+        return false;
+      }
       if (!q) return true;
 
       const levelTitle = word.level ? LEVEL_META[word.level].title : '';
@@ -136,6 +154,7 @@ export function NotebookView({
     notebookWords,
     activeFilter,
     levelFilter,
+    folderFilter,
     searchQuery,
     settings.decayHalfLifeDays,
     orderMap,
@@ -165,7 +184,7 @@ export function NotebookView({
     const updated = await toggleWordKnown(word.id);
     if (!updated) return;
     if (updated.status === 'known') {
-      onToast(`“${word.english}” Öğrenilenlere aktarıldı`);
+      onToast(`“${word.english}” Kelime Defterimden kaldırıldı ve Öğrendiklerime aktarıldı`);
     } else {
       onToast(`“${word.english}” Öğrenileceklere alındı`);
     }
@@ -180,6 +199,31 @@ export function NotebookView({
     setSearchQuery('');
     setActiveFilter('all');
     setLevelFilter('all');
+    setFolderFilter('all');
+  };
+
+  const handleCreateFolder = async () => {
+    const trimmed = newFolderName.trim();
+    if (!trimmed) return;
+    if (customFolders.some((f) => f.toLocaleLowerCase('tr-TR') === trimmed.toLocaleLowerCase('tr-TR'))) {
+      onToast(`“${trimmed}” klasörü zaten mevcut`);
+      setNewFolderName('');
+      setNewFolderOpen(false);
+      return;
+    }
+    await updateSettings({ customFolders: [...customFolders, trimmed].slice(0, 30) });
+    setNewFolderName('');
+    setNewFolderOpen(false);
+    setFolderFilter(trimmed);
+    onToast(`“${trimmed}” klasörü oluşturuldu`);
+  };
+
+  const handleDeleteFolder = async (folderName: string) => {
+    await updateSettings({
+      customFolders: customFolders.filter((f) => f !== folderName),
+    });
+    if (folderFilter === folderName) setFolderFilter('all');
+    onToast(`“${folderName}” klasörü kaldırıldı`);
   };
 
   const filterChips: Array<{
@@ -195,8 +239,6 @@ export function NotebookView({
       count: counts.learning,
       tone: 'terracotta',
     },
-    { key: 'known', label: 'Öğrenilenler', count: counts.known, tone: 'emerald' },
-    { key: 'decay', label: 'Solanlar', count: counts.decay, tone: 'amber' },
   ];
 
   const getChipClasses = (chipKey: NotebookChipFilter, tone: string) => {
@@ -220,6 +262,33 @@ export function NotebookView({
 
   return (
     <div className="space-y-4 pb-4">
+      {/* Shared Notebook <-> Learned Switcher */}
+      {onOpenLearned && (
+        <div className="grid grid-cols-2 gap-1 rounded-2xl border border-border bg-surface-elevated p-1">
+          <button
+            type="button"
+            className="flex min-w-0 items-center justify-center gap-1.5 rounded-xl bg-surface px-2.5 py-2 text-xs font-semibold text-ink shadow-sm"
+          >
+            <BookmarkCheck className="h-3.5 w-3.5 shrink-0 text-terracotta" />
+            <span className="truncate">Kelime Defterim</span>
+            <span className="rounded-full bg-[var(--terracotta-soft)] px-1.5 py-0.5 font-mono text-[10px] leading-none text-terracotta">
+              {counts.total}
+            </span>
+          </button>
+          <button
+            type="button"
+            onClick={onOpenLearned}
+            className="flex min-w-0 items-center justify-center gap-1.5 rounded-xl px-2.5 py-2 text-xs font-semibold text-ink-muted transition-all hover:text-ink"
+          >
+            <BookCheck className="h-3.5 w-3.5 shrink-0 text-emerald" />
+            <span className="truncate">Öğrendiklerim</span>
+            <span className="rounded-full bg-surface px-1.5 py-0.5 font-mono text-[10px] leading-none text-ink-muted">
+              {knownCount}
+            </span>
+          </button>
+        </div>
+      )}
+
       {/* Editorial Header Card */}
       <section className="paper-card rounded-2xl px-4 py-4 md:px-6 md:py-5 space-y-4">
         <div className="flex flex-col gap-3 md:flex-row md:items-center md:justify-between md:gap-6">
@@ -338,6 +407,103 @@ export function NotebookView({
         </section>
       ) : (
         <>
+          {/* Custom Folders Bar */}
+          <div className="space-y-2">
+            <div className="-mx-4 flex items-center gap-1.5 overflow-x-auto px-4 pb-1 md:mx-0 md:flex-wrap md:px-0 md:pb-0 [scrollbar-width:none] [&::-webkit-scrollbar]:hidden">
+              <span className="inline-flex shrink-0 items-center gap-1 pr-1 font-mono text-[10px] font-semibold uppercase tracking-[0.12em] text-ink-muted">
+                <Folder className="h-3 w-3" />
+                Klasörler
+              </span>
+              <button
+                type="button"
+                onClick={() => setFolderFilter('all')}
+                className={`inline-flex shrink-0 items-center gap-1 rounded-full border px-2.5 py-1 text-[11px] font-semibold transition-all ${
+                  folderFilter === 'all'
+                    ? 'border-ink bg-ink text-surface'
+                    : 'border-border bg-surface text-ink-muted hover:text-ink'
+                }`}
+              >
+                Tümü
+              </button>
+              {customFolders.map((folder) => {
+                const count = notebookWords.filter((w) => w.tags.includes(folder)).length;
+                const active = folderFilter === folder;
+                return (
+                  <div
+                    key={folder}
+                    className={`inline-flex shrink-0 items-center rounded-full border text-[11px] font-semibold transition-all ${
+                      active
+                        ? 'border-terracotta bg-terracotta text-[#FFFDF8]'
+                        : 'border-border bg-surface text-ink-muted hover:border-ink/30 hover:text-ink'
+                    }`}
+                  >
+                    <button
+                      type="button"
+                      onClick={() => setFolderFilter(active ? 'all' : folder)}
+                      className="inline-flex items-center gap-1 px-2.5 py-1"
+                    >
+                      <span>{folder}</span>
+                      <span className="font-mono text-[10px] opacity-80">{count}</span>
+                    </button>
+                    {active && (
+                      <button
+                        type="button"
+                        onClick={() => void handleDeleteFolder(folder)}
+                        aria-label={`${folder} klasörünü kaldır`}
+                        className="pr-2 pl-0.5 opacity-80 hover:opacity-100"
+                      >
+                        <X className="h-3 w-3" />
+                      </button>
+                    )}
+                  </div>
+                );
+              })}
+              {!newFolderOpen ? (
+                <button
+                  type="button"
+                  onClick={() => setNewFolderOpen(true)}
+                  className="inline-flex shrink-0 items-center gap-1 rounded-full border border-dashed border-border bg-surface-elevated/60 px-2.5 py-1 text-[11px] font-medium text-ink-muted hover:border-ink/35 hover:text-ink"
+                >
+                  <FolderPlus className="h-3 w-3" />
+                  Yeni Klasör
+                </button>
+              ) : (
+                <form
+                  onSubmit={(e) => {
+                    e.preventDefault();
+                    void handleCreateFolder();
+                  }}
+                  className="inline-flex shrink-0 items-center gap-1"
+                >
+                  <input
+                    type="text"
+                    value={newFolderName}
+                    onChange={(e) => setNewFolderName(e.target.value)}
+                    placeholder="Klasör adı"
+                    autoFocus
+                    className="w-28 rounded-full border border-border bg-surface px-2.5 py-1 text-[11px] text-ink focus:border-ink/40 focus:outline-none"
+                  />
+                  <button
+                    type="submit"
+                    className="rounded-full bg-ink px-2.5 py-1 text-[11px] font-semibold text-surface"
+                  >
+                    Ekle
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => {
+                      setNewFolderOpen(false);
+                      setNewFolderName('');
+                    }}
+                    className="rounded-full p-1 text-ink-muted hover:text-ink"
+                  >
+                    <X className="h-3 w-3" />
+                  </button>
+                </form>
+              )}
+            </div>
+          </div>
+
           {/* Search & Status Filters */}
           <div className="space-y-3 md:flex md:items-center md:justify-between md:gap-4 md:space-y-0">
             <div className="relative md:flex-1 md:max-w-sm">

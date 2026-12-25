@@ -1,8 +1,11 @@
 import type { VocabWord, WordLevel, WordType } from '../types/vocab';
 import { isNeedsRefresh } from './decay';
+import { isSrsDue } from './srs';
 
 export type ReviewDeckFilter =
   | 'all'
+  | 'due'
+  | 'leech'
   | 'notebook'
   | 'learning'
   | 'known'
@@ -69,6 +72,12 @@ export function buildReviewQueue(
 
   let filtered: VocabWord[];
   switch (filter) {
+    case 'due':
+      filtered = active.filter((w) => isSrsDue(w, now));
+      break;
+    case 'leech':
+      filtered = active.filter((w) => w.wrongCount >= 1);
+      break;
     case 'notebook':
       filtered = active.filter((w) => Boolean(w.inNotebook));
       break;

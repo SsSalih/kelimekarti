@@ -45,7 +45,10 @@ db.exec(`
     in_notebook INTEGER NOT NULL DEFAULT 0,
     notebook_added_at TEXT,
     mastery_count INTEGER NOT NULL DEFAULT 0,
-    last_mastery_at TEXT
+    last_mastery_at TEXT,
+    srs_interval_days INTEGER NOT NULL DEFAULT 0,
+    srs_ease_factor REAL NOT NULL DEFAULT 2.5,
+    srs_repetitions INTEGER NOT NULL DEFAULT 0
   );
 
   CREATE TABLE IF NOT EXISTS review_logs (
@@ -61,6 +64,24 @@ db.exec(`
 
   CREATE INDEX IF NOT EXISTS idx_words_updated_at ON words (updated_at DESC);
   CREATE INDEX IF NOT EXISTS idx_review_logs_reviewed_at ON review_logs (reviewed_at DESC);
+
+  CREATE TABLE IF NOT EXISTS grammar_progress (
+    rule_id TEXT PRIMARY KEY,
+    status TEXT NOT NULL DEFAULT 'new',
+    strength INTEGER NOT NULL DEFAULT 100,
+    correct_count INTEGER NOT NULL DEFAULT 0,
+    wrong_count INTEGER NOT NULL DEFAULT 0,
+    streak INTEGER NOT NULL DEFAULT 0,
+    last_reviewed_at TEXT,
+    lesson_read_at TEXT,
+    updated_at TEXT NOT NULL
+  );
+
+  CREATE TABLE IF NOT EXISTS app_meta (
+    key TEXT PRIMARY KEY,
+    value TEXT NOT NULL,
+    updated_at TEXT NOT NULL
+  );
 `);
 
 // Idempotent schema migrations for existing SQLite databases
@@ -104,22 +125,66 @@ try {
 } catch {
   // Column already exists
 }
+try {
+  db.exec('ALTER TABLE words ADD COLUMN srs_interval_days INTEGER NOT NULL DEFAULT 0;');
+} catch {
+  // Column already exists
+}
+try {
+  db.exec('ALTER TABLE words ADD COLUMN srs_ease_factor REAL NOT NULL DEFAULT 2.5;');
+} catch {
+  // Column already exists
+}
+try {
+  db.exec('ALTER TABLE words ADD COLUMN srs_repetitions INTEGER NOT NULL DEFAULT 0;');
+} catch {
+  // Column already exists
+}
 
 const selectAllWordsStmt = db.prepare('SELECT * FROM words ORDER BY created_at DESC');
 const selectAllLogsStmt = db.prepare('SELECT * FROM review_logs ORDER BY reviewed_at DESC');
 const selectWordUpdatedStmt = db.prepare('SELECT updated_at FROM words WHERE id = ?');
 const countWordsStmt = db.prepare('SELECT COUNT(*) AS count FROM words WHERE deleted_at IS NULL');
 const countLogsStmt = db.prepare('SELECT COUNT(*) AS count FROM review_logs');
+const selectAllGrammarStmt = db.prepare('SELECT * FROM grammar_progress ORDER BY rule_id ASC');
+const selectGrammarUpdatedStmt = db.prepare('SELECT updated_at FROM grammar_progress WHERE rule_id = ?');
+const countGrammarStmt = db.prepare('SELECT COUNT(*) AS count FROM grammar_progress');
+const upsertGrammarStmt = db.prepare(`
+  INSERT INTO grammar_progress (
+    rule_id, status, strength, correct_count, wrong_count, streak,
+    last_reviewed_at, lesson_read_at, updated_at
+  ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)
+  ON CONFLICT(rule_id) DO UPDATE SET
+    status = excluded.status,
+    strength = excluded.strength,
+    correct_count = excluded.correct_count,
+    wrong_count = excluded.wrong_count,
+    streak = excluded.streak,
+    last_reviewed_at = excluded.last_reviewed_at,
+    lesson_read_at = excluded.lesson_read_at,
+    updated_at = excluded.updated_at
+`);
+const selectAppMetaStmt = db.prepare('SELECT value, updated_at FROM app_meta WHERE key = ?');
+const upsertAppMetaStmt = db.prepare(`
+  INSERT INTO app_meta (key, value, updated_at)
+  VALUES (?, ?, ?)
+  ON CONFLICT(key) DO UPDATE SET
+    value = excluded.value,
+    updated_at = excluded.updated_at
+`);
+const VALID_GRAMMAR_STATUSES = new Set(['new', 'learning', 'mastered']);
 
 const upsertWordStmt = db.prepare(`
   INSERT INTO words (
     id, english, turkish, phonetic, example_sentence, example_translation,
     mnemonic, level, word_type, image_url, visual_motif, tags, status, strength, correct_count, wrong_count, streak,
-    last_reviewed_at, next_review_at, created_at, updated_at, deleted_at, in_notebook, notebook_added_at, mastery_count, last_mastery_at
+    last_reviewed_at, next_review_at, created_at, updated_at, deleted_at, in_notebook, notebook_added_at, mastery_count, last_mastery_at,
+    srs_interval_days, srs_ease_factor, srs_repetitions
   ) VALUES (
     ?, ?, ?, ?, ?, ?,
     ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?,
-    ?, ?, ?, ?, ?, ?, ?, ?, ?
+    ?, ?, ?, ?, ?, ?, ?, ?, ?,
+    ?, ?, ?
   )
   ON CONFLICT(id) DO UPDATE SET
     english = excluded.english,
@@ -146,7 +211,10 @@ const upsertWordStmt = db.prepare(`
     in_notebook = excluded.in_notebook,
     notebook_added_at = excluded.notebook_added_at,
     mastery_count = excluded.mastery_count,
-    last_mastery_at = excluded.last_mastery_at
+    last_mastery_at = excluded.last_mastery_at,
+    srs_interval_days = excluded.srs_interval_days,
+    srs_ease_factor = excluded.srs_ease_factor,
+    srs_repetitions = excluded.srs_repetitions
 `);
 
 const insertLogStmt = db.prepare(`
@@ -213,6 +281,15 @@ function rowToWord(row) {
     notebookAddedAt: row.notebook_added_at ?? null,
     masteryCount: Number.isFinite(Number(row.mastery_count)) ? Math.max(0, Number(row.mastery_count)) : 0,
     lastMasteryAt: row.last_mastery_at ?? null,
+    srsIntervalDays: Number.isFinite(Number(row.srs_interval_days))
+      ? Math.max(0, Number(row.srs_interval_days))
+      : 0,
+    srsEaseFactor: Number.isFinite(Number(row.srs_ease_factor))
+      ? Number(row.srs_ease_factor)
+      : 2.5,
+    srsRepetitions: Number.isFinite(Number(row.srs_repetitions))
+      ? Math.max(0, Number(row.srs_repetitions))
+      : 0,
   };
 }
 
@@ -291,12 +368,50 @@ function readJsonBody(req) {
   });
 }
 
+function rowToGrammar(row) {
+  return {
+    ruleId: row.rule_id,
+    status: VALID_GRAMMAR_STATUSES.has(row.status) ? row.status : 'new',
+    strength: Number.isFinite(Number(row.strength)) ? Number(row.strength) : 100,
+    correctCount: Number.isFinite(Number(row.correct_count)) ? Number(row.correct_count) : 0,
+    wrongCount: Number.isFinite(Number(row.wrong_count)) ? Number(row.wrong_count) : 0,
+    streak: Number.isFinite(Number(row.streak)) ? Number(row.streak) : 0,
+    lastReviewedAt: row.last_reviewed_at ?? null,
+    lessonReadAt: row.lesson_read_at ?? null,
+    updatedAt: row.updated_at,
+  };
+}
+
 function getAllCanonical() {
   const words = selectAllWordsStmt.all().map(rowToWord);
   const reviewLogs = selectAllLogsStmt.all().map(rowToLog);
+  const grammarRows = selectAllGrammarStmt.all();
+  const grammarProgress = {};
+  for (const row of grammarRows) {
+    grammarProgress[row.rule_id] = rowToGrammar(row);
+  }
+
+  let settings = null;
+  let settingsUpdatedAt = null;
+  const metaRow = selectAppMetaStmt.get('settings');
+  if (metaRow && typeof metaRow.value === 'string') {
+    try {
+      const parsed = JSON.parse(metaRow.value);
+      if (parsed && typeof parsed === 'object' && !Array.isArray(parsed)) {
+        settings = parsed;
+        settingsUpdatedAt = metaRow.updated_at ?? null;
+      }
+    } catch {
+      settings = null;
+    }
+  }
+
   return {
     words,
     reviewLogs,
+    grammarProgress,
+    settings,
+    settingsUpdatedAt,
     serverTime: new Date().toISOString(),
   };
 }
@@ -507,12 +622,14 @@ const server = http.createServer(async (req, res) => {
     if (pathname === '/api/health' && req.method === 'GET') {
       const wordsCount = Number(countWordsStmt.get()?.count ?? 0);
       const logsCount = Number(countLogsStmt.get()?.count ?? 0);
+      const grammarCount = Number(countGrammarStmt.get()?.count ?? 0);
       sendJson(res, 200, {
         ok: true,
         app: 'murekkep',
         db: 'sqlite',
         wordsCount,
         logsCount,
+        grammarCount,
         authRequired: Boolean(API_KEY),
         serverTime: new Date().toISOString(),
       });
@@ -615,10 +732,54 @@ const server = http.createServer(async (req, res) => {
 
       const incomingWords = Array.isArray(body?.words) ? body.words : [];
       const incomingLogs = Array.isArray(body?.reviewLogs) ? body.reviewLogs : [];
+      const incomingGrammar =
+        body?.grammarProgress &&
+        typeof body.grammarProgress === 'object' &&
+        !Array.isArray(body.grammarProgress)
+          ? body.grammarProgress
+          : null;
+      const incomingSettings =
+        body?.settings && typeof body.settings === 'object' && !Array.isArray(body.settings)
+          ? body.settings
+          : null;
+      const incomingSettingsUpdatedAt =
+        typeof body?.settingsUpdatedAt === 'string' && parseTs(body.settingsUpdatedAt) > 0
+          ? body.settingsUpdatedAt
+          : null;
       const nowIso = new Date().toISOString();
 
       try {
         db.exec('BEGIN IMMEDIATE;');
+
+        // Guard against fresh clients auto-seeding duplicate UUIDs for already-existing active words
+        const existingActiveByKey = new Map();
+        for (const row of selectAllWordsStmt.all()) {
+          if (row.deleted_at) continue;
+          const k = String(row.english || '')
+            .trim()
+            .toLowerCase()
+            .replace(/\s+/g, ' ');
+          if (k && !existingActiveByKey.has(k)) {
+            existingActiveByKey.set(k, row);
+          }
+        }
+
+        const mergeDupStmt = db.prepare(`
+          UPDATE words SET
+            tags = ?,
+            status = ?,
+            strength = ?,
+            correct_count = ?,
+            wrong_count = ?,
+            streak = ?,
+            mastery_count = ?,
+            last_mastery_at = ?,
+            last_reviewed_at = ?,
+            in_notebook = ?,
+            notebook_added_at = ?,
+            updated_at = ?
+          WHERE id = ?
+        `);
 
         for (const w of incomingWords) {
           if (!w || typeof w.id !== 'string' || !w.id.trim()) continue;
@@ -630,6 +791,68 @@ const server = http.createServer(async (req, res) => {
               : nowIso;
           const existing = selectWordUpdatedStmt.get(w.id);
 
+          if (!existing && !w.deletedAt) {
+            const enKey = w.english.trim().toLowerCase().replace(/\s+/g, ' ');
+            const sameWord = enKey ? existingActiveByKey.get(enKey) : null;
+            if (sameWord) {
+              const incomingHasProgress =
+                w.status === 'known' ||
+                Number(w.correctCount || 0) > 0 ||
+                Number(w.wrongCount || 0) > 0 ||
+                Boolean(w.inNotebook) ||
+                Number(w.masteryCount || 0) > 0;
+              if (!incomingHasProgress) {
+                continue;
+              }
+              let existingTags = [];
+              try {
+                const p = JSON.parse(sameWord.tags || '[]');
+                if (Array.isArray(p)) existingTags = p.filter((t) => typeof t === 'string');
+              } catch {
+                existingTags = [];
+              }
+              const mergedTags = Array.from(
+                new Set([
+                  ...existingTags,
+                  ...(Array.isArray(w.tags) ? w.tags.filter((t) => typeof t === 'string') : []),
+                ]),
+              );
+              const nextStatus =
+                sameWord.status === 'known' || w.status === 'known'
+                  ? 'known'
+                  : VALID_STATUSES.has(w.status)
+                    ? w.status
+                    : sameWord.status;
+              const nextInNotebook =
+                nextStatus === 'known'
+                  ? 0
+                  : sameWord.in_notebook || w.inNotebook
+                    ? 1
+                    : 0;
+              const nextNotebookAt =
+                nextInNotebook === 1
+                  ? sameWord.notebook_added_at ||
+                    (typeof w.notebookAddedAt === 'string' ? w.notebookAddedAt : nowIso)
+                  : null;
+              mergeDupStmt.run(
+                JSON.stringify(mergedTags),
+                nextStatus,
+                Math.max(Number(sameWord.strength || 0), Number(w.strength || 0)),
+                Math.max(Number(sameWord.correct_count || 0), Number(w.correctCount || 0)),
+                Math.max(Number(sameWord.wrong_count || 0), Number(w.wrongCount || 0)),
+                Math.max(Number(sameWord.streak || 0), Number(w.streak || 0)),
+                Math.max(Number(sameWord.mastery_count || 0), Number(w.masteryCount || 0)),
+                sameWord.last_mastery_at || (typeof w.lastMasteryAt === 'string' ? w.lastMasteryAt : null),
+                sameWord.last_reviewed_at || (typeof w.lastReviewedAt === 'string' ? w.lastReviewedAt : null),
+                nextInNotebook,
+                nextNotebookAt,
+                incomingUpdatedAt,
+                sameWord.id,
+              );
+              continue;
+            }
+          }
+
           if (!existing || parseTs(incomingUpdatedAt) > parseTs(existing.updated_at)) {
             const tagsJson = JSON.stringify(
               Array.isArray(w.tags) ? w.tags.filter((t) => typeof t === 'string') : [],
@@ -639,6 +862,12 @@ const server = http.createServer(async (req, res) => {
               typeof w.createdAt === 'string' && parseTs(w.createdAt) > 0
                 ? w.createdAt
                 : incomingUpdatedAt;
+            const enKey = w.english.trim().toLowerCase().replace(/\s+/g, ' ');
+            const finalInNotebook = status === 'known' ? 0 : w.inNotebook ? 1 : 0;
+            const finalNotebookAt =
+              finalInNotebook === 1 && typeof w.notebookAddedAt === 'string'
+                ? w.notebookAddedAt
+                : null;
 
             upsertWordStmt.run(
               w.id,
@@ -667,11 +896,30 @@ const server = http.createServer(async (req, res) => {
               createdAt,
               incomingUpdatedAt,
               typeof w.deletedAt === 'string' ? w.deletedAt : null,
-              w.inNotebook ? 1 : 0,
-              typeof w.notebookAddedAt === 'string' ? w.notebookAddedAt : null,
+              finalInNotebook,
+              finalNotebookAt,
               Number.isFinite(Number(w.masteryCount)) ? Math.max(0, Math.round(Number(w.masteryCount))) : 0,
               typeof w.lastMasteryAt === 'string' ? w.lastMasteryAt : null,
+              Number.isFinite(Number(w.srsIntervalDays)) ? Math.max(0, Math.round(Number(w.srsIntervalDays))) : 0,
+              Number.isFinite(Number(w.srsEaseFactor)) ? Number(w.srsEaseFactor) : 2.5,
+              Number.isFinite(Number(w.srsRepetitions)) ? Math.max(0, Math.round(Number(w.srsRepetitions))) : 0,
             );
+            if (!w.deletedAt && enKey) {
+              existingActiveByKey.set(enKey, {
+                id: w.id,
+                tags: tagsJson,
+                status,
+                strength: Number(w.strength ?? 100),
+                correct_count: Number(w.correctCount ?? 0),
+                wrong_count: Number(w.wrongCount ?? 0),
+                streak: Number(w.streak ?? 0),
+                mastery_count: Number(w.masteryCount ?? 0),
+                last_mastery_at: typeof w.lastMasteryAt === 'string' ? w.lastMasteryAt : null,
+                last_reviewed_at: typeof w.lastReviewedAt === 'string' ? w.lastReviewedAt : null,
+                in_notebook: finalInNotebook,
+                notebook_added_at: finalNotebookAt,
+              });
+            }
           }
         }
 
@@ -698,6 +946,46 @@ const server = http.createServer(async (req, res) => {
           );
         }
 
+        if (incomingGrammar) {
+          for (const [key, g] of Object.entries(incomingGrammar)) {
+            if (!g || typeof g !== 'object') continue;
+            const ruleId =
+              typeof g.ruleId === 'string' && g.ruleId.trim() ? g.ruleId.trim() : key.trim();
+            if (!ruleId) continue;
+
+            const updatedAt =
+              typeof g.updatedAt === 'string' && parseTs(g.updatedAt) > 0
+                ? g.updatedAt
+                : nowIso;
+            const existingGrammar = selectGrammarUpdatedStmt.get(ruleId);
+            if (!existingGrammar || parseTs(updatedAt) > parseTs(existingGrammar.updated_at)) {
+              const status = VALID_GRAMMAR_STATUSES.has(g.status) ? g.status : 'new';
+              upsertGrammarStmt.run(
+                ruleId,
+                status,
+                Number.isFinite(Number(g.strength)) ? Math.min(100, Math.max(0, Number(g.strength))) : 100,
+                Number.isFinite(Number(g.correctCount)) ? Math.max(0, Math.round(Number(g.correctCount))) : 0,
+                Number.isFinite(Number(g.wrongCount)) ? Math.max(0, Math.round(Number(g.wrongCount))) : 0,
+                Number.isFinite(Number(g.streak)) ? Math.max(0, Math.round(Number(g.streak))) : 0,
+                typeof g.lastReviewedAt === 'string' ? g.lastReviewedAt : null,
+                typeof g.lessonReadAt === 'string' ? g.lessonReadAt : null,
+                updatedAt,
+              );
+            }
+          }
+        }
+
+        if (incomingSettings && incomingSettingsUpdatedAt) {
+          const existingMeta = selectAppMetaStmt.get('settings');
+          if (!existingMeta || parseTs(incomingSettingsUpdatedAt) > parseTs(existingMeta.updated_at)) {
+            upsertAppMetaStmt.run(
+              'settings',
+              JSON.stringify(incomingSettings),
+              incomingSettingsUpdatedAt,
+            );
+          }
+        }
+
         db.exec('COMMIT;');
         sendJson(res, 200, getAllCanonical());
       } catch (err) {
@@ -712,11 +1000,207 @@ const server = http.createServer(async (req, res) => {
       return;
     }
 
+    if (pathname === '/api/deduplicate' && req.method === 'POST') {
+      try {
+        const nowIso = new Date().toISOString();
+        const activeRows = selectAllWordsStmt.all().filter((r) => !r.deleted_at);
+        const groups = new Map();
+        for (const row of activeRows) {
+          const key = String(row.english || '')
+            .trim()
+            .toLowerCase()
+            .replace(/\s+/g, ' ');
+          if (!key) continue;
+          const list = groups.get(key) || [];
+          list.push(row);
+          groups.set(key, list);
+        }
+
+        const scoreRow = (r) => {
+          let score = 0;
+          if (r.status === 'known') score += 1000;
+          else if (r.status === 'learning') score += 500;
+          score +=
+            (Math.max(0, Number(r.correct_count || 0)) +
+              Math.max(0, Number(r.mastery_count || 0)) * 3 +
+              Math.max(0, Number(r.srs_repetitions || 0)) * 2) *
+            10;
+          if (r.in_notebook) score += 120;
+          if (r.image_url && String(r.image_url).trim()) score += 40;
+          if (r.example_sentence && String(r.example_sentence).trim()) score += 20;
+          if (r.mnemonic && String(r.mnemonic).trim()) score += 15;
+          if (r.phonetic && String(r.phonetic).trim()) score += 10;
+          if (r.level) score += 10;
+          if (r.word_type) score += 5;
+          return score;
+        };
+
+        const softDeleteStmt = db.prepare(
+          'UPDATE words SET deleted_at = ?, updated_at = ? WHERE id = ?',
+        );
+        const updateWinnerStmt = db.prepare(`
+          UPDATE words SET
+            tags = ?,
+            in_notebook = ?,
+            notebook_added_at = ?,
+            image_url = ?,
+            visual_motif = ?,
+            example_sentence = ?,
+            example_translation = ?,
+            mnemonic = ?,
+            phonetic = ?,
+            level = ?,
+            word_type = ?,
+            updated_at = ?
+          WHERE id = ?
+        `);
+
+        let removedCount = 0;
+        db.exec('BEGIN IMMEDIATE;');
+
+        for (const group of groups.values()) {
+          if (group.length <= 1) continue;
+          group.sort((a, b) => {
+            const diff = scoreRow(b) - scoreRow(a);
+            if (diff !== 0) return diff;
+            const cDiff = parseTs(a.created_at) - parseTs(b.created_at);
+            if (cDiff !== 0) return cDiff;
+            return String(a.id).localeCompare(String(b.id));
+          });
+
+          const winner = group[0];
+          const losers = group.slice(1);
+
+          let tagsArr = [];
+          try {
+            const parsed = JSON.parse(winner.tags || '[]');
+            if (Array.isArray(parsed)) tagsArr = parsed.filter((t) => typeof t === 'string');
+          } catch {
+            tagsArr = [];
+          }
+          const tagSet = new Set(tagsArr);
+          let inNotebook = Boolean(winner.in_notebook);
+          let notebookAddedAt = winner.notebook_added_at || null;
+          let imageUrl = winner.image_url || null;
+          let visualMotif = winner.visual_motif || null;
+          let exampleSentence = winner.example_sentence || null;
+          let exampleTranslation = winner.example_translation || null;
+          let mnemonic = winner.mnemonic || null;
+          let phonetic = winner.phonetic || null;
+          let level = winner.level || null;
+          let wordType = winner.word_type || null;
+          let changedWinner = false;
+
+          for (const loser of losers) {
+            let lTags = [];
+            try {
+              const parsed = JSON.parse(loser.tags || '[]');
+              if (Array.isArray(parsed)) lTags = parsed.filter((t) => typeof t === 'string');
+            } catch {
+              lTags = [];
+            }
+            for (const tag of lTags) {
+              if (!tagSet.has(tag)) {
+                tagSet.add(tag);
+                changedWinner = true;
+              }
+            }
+            if (loser.in_notebook) {
+              if (!inNotebook) {
+                inNotebook = true;
+                changedWinner = true;
+              }
+              if (
+                loser.notebook_added_at &&
+                (!notebookAddedAt || parseTs(loser.notebook_added_at) < parseTs(notebookAddedAt))
+              ) {
+                notebookAddedAt = loser.notebook_added_at;
+                changedWinner = true;
+              }
+            }
+            if (!imageUrl && loser.image_url) {
+              imageUrl = loser.image_url;
+              changedWinner = true;
+            }
+            if (!visualMotif && loser.visual_motif) {
+              visualMotif = loser.visual_motif;
+              changedWinner = true;
+            }
+            if (!exampleSentence && loser.example_sentence) {
+              exampleSentence = loser.example_sentence;
+              changedWinner = true;
+            }
+            if (!exampleTranslation && loser.example_translation) {
+              exampleTranslation = loser.example_translation;
+              changedWinner = true;
+            }
+            if (!mnemonic && loser.mnemonic) {
+              mnemonic = loser.mnemonic;
+              changedWinner = true;
+            }
+            if (!phonetic && loser.phonetic) {
+              phonetic = loser.phonetic;
+              changedWinner = true;
+            }
+            if (!level && loser.level) {
+              level = loser.level;
+              changedWinner = true;
+            }
+            if (!wordType && loser.word_type) {
+              wordType = loser.word_type;
+              changedWinner = true;
+            }
+
+            softDeleteStmt.run(nowIso, nowIso, loser.id);
+            removedCount += 1;
+          }
+
+          if (changedWinner) {
+            updateWinnerStmt.run(
+              JSON.stringify(Array.from(tagSet)),
+              inNotebook ? 1 : 0,
+              notebookAddedAt,
+              imageUrl,
+              visualMotif,
+              exampleSentence,
+              exampleTranslation,
+              mnemonic,
+              phonetic,
+              level,
+              wordType,
+              nowIso,
+              winner.id,
+            );
+          }
+        }
+
+        db.exec('COMMIT;');
+        const remainingCount = Number(countWordsStmt.get()?.count ?? 0);
+        sendJson(res, 200, {
+          ok: true,
+          removedCount,
+          remainingCount,
+          ...getAllCanonical(),
+        });
+      } catch (err) {
+        try {
+          db.exec('ROLLBACK;');
+        } catch {
+          // ignore
+        }
+        console.error('POST /api/deduplicate failed:', err);
+        sendJson(res, 500, { error: 'Tekilleştirme hatası.' });
+      }
+      return;
+    }
+
     if (pathname === '/api/reset' && req.method === 'POST') {
       try {
         db.exec('BEGIN IMMEDIATE;');
         db.exec('DELETE FROM words;');
         db.exec('DELETE FROM review_logs;');
+        db.exec('DELETE FROM grammar_progress;');
+        db.exec('DELETE FROM app_meta;');
         db.exec('COMMIT;');
         sendJson(res, 200, { ok: true, serverTime: new Date().toISOString() });
       } catch (err) {

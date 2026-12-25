@@ -8,6 +8,7 @@ const STORE_LOGS = 'review_logs';
 const STORE_META = 'meta';
 
 const SETTINGS_KEY = 'murekkep_settings_v1';
+const SETTINGS_UPDATED_AT_KEY = 'murekkep_settings_updated_at_v1';
 const SYNC_CONFIG_KEY = 'murekkep_sync_config_v1';
 const LAST_SYNCED_AT_KEY = 'murekkep_last_synced_at_v1';
 
@@ -412,6 +413,41 @@ export function sanitizeSettings(raw: unknown): AppSettings {
       ? Math.min(100, Math.max(3, Math.round(input.dailyGoalWords)))
       : (DEFAULT_SETTINGS.dailyGoalWords ?? 10);
 
+  const reminderTimeRaw = typeof input.reminderTime === 'string' ? input.reminderTime.trim() : '';
+  const reminderTime = /^([01]\d|2[0-3]):[0-5]\d$/.test(reminderTimeRaw)
+    ? reminderTimeRaw
+    : (DEFAULT_SETTINGS.reminderTime ?? '20:00');
+
+  const streakFreezeCredits =
+    typeof input.streakFreezeCredits === 'number' && Number.isFinite(input.streakFreezeCredits)
+      ? Math.min(10, Math.max(0, Math.round(input.streakFreezeCredits)))
+      : (DEFAULT_SETTINGS.streakFreezeCredits ?? 2);
+
+  const streakFreezeDates = Array.isArray(input.streakFreezeDates)
+    ? Array.from(
+        new Set(
+          input.streakFreezeDates
+            .filter((d): d is string => typeof d === 'string' && /^\d{4}-\d{2}-\d{2}$/.test(d.trim()))
+            .map((d) => d.trim()),
+        ),
+      )
+        .sort()
+        .slice(-60)
+    : [];
+
+  const customFolders = Array.isArray(input.customFolders)
+    ? Array.from(
+        new Set(
+          input.customFolders
+            .filter((f): f is string => typeof f === 'string')
+            .map((f) => f.trim())
+            .filter(Boolean),
+        ),
+      ).slice(0, 30)
+    : [];
+
+  const ttsVoiceName = typeof input.ttsVoiceName === 'string' ? input.ttsVoiceName.trim() : '';
+
   return {
     theme,
     fuzzyTolerance:
@@ -434,6 +470,15 @@ export function sanitizeSettings(raw: unknown): AppSettings {
         ? input.soundEffects
         : DEFAULT_SETTINGS.soundEffects,
     dailyGoalWords,
+    reminderEnabled:
+      typeof input.reminderEnabled === 'boolean'
+        ? input.reminderEnabled
+        : Boolean(DEFAULT_SETTINGS.reminderEnabled),
+    reminderTime,
+    streakFreezeCredits,
+    streakFreezeDates,
+    customFolders,
+    ttsVoiceName,
   };
 }
 
@@ -450,6 +495,17 @@ export function loadSettings(): AppSettings {
 
 export function saveSettings(settings: AppSettings): void {
   writeLocalStorage(SETTINGS_KEY, JSON.stringify(sanitizeSettings(settings)));
+}
+
+export function loadSettingsUpdatedAt(): string | null {
+  const raw = readLocalStorage(SETTINGS_UPDATED_AT_KEY);
+  if (!raw) return null;
+  const trimmed = raw.trim();
+  return trimmed && !Number.isNaN(Date.parse(trimmed)) ? trimmed : null;
+}
+
+export function saveSettingsUpdatedAt(iso: string | null): void {
+  writeLocalStorage(SETTINGS_UPDATED_AT_KEY, iso ? iso.trim() : null);
 }
 
 export function loadSyncConfig(): SyncConfig | null {

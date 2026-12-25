@@ -41,6 +41,9 @@ export interface RemoteWordRow {
   notebook_added_at?: string | null;
   mastery_count?: number;
   last_mastery_at?: string | null;
+  srs_interval_days?: number;
+  srs_ease_factor?: number;
+  srs_repetitions?: number;
 }
 
 export interface RemoteReviewLogRow {
@@ -84,6 +87,12 @@ export function wordToRemoteRow(word: VocabWord, userId: string): RemoteWordRow 
     notebook_added_at: word.notebookAddedAt ?? null,
     mastery_count: Math.max(0, Math.round(word.masteryCount ?? 0)),
     last_mastery_at: word.lastMasteryAt ?? null,
+    srs_interval_days: Math.max(0, Math.round(word.srsIntervalDays ?? 0)),
+    srs_ease_factor:
+      typeof word.srsEaseFactor === 'number' && Number.isFinite(word.srsEaseFactor)
+        ? word.srsEaseFactor
+        : 2.5,
+    srs_repetitions: Math.max(0, Math.round(word.srsRepetitions ?? 0)),
   };
 }
 
@@ -129,6 +138,18 @@ export function remoteRowToWord(row: RemoteWordRow): VocabWord {
         ? Math.max(0, Math.round(row.mastery_count))
         : 0,
     lastMasteryAt: row.last_mastery_at ?? null,
+    srsIntervalDays:
+      typeof row.srs_interval_days === 'number' && Number.isFinite(row.srs_interval_days)
+        ? Math.max(0, Math.round(row.srs_interval_days))
+        : 0,
+    srsEaseFactor:
+      typeof row.srs_ease_factor === 'number' && Number.isFinite(row.srs_ease_factor)
+        ? row.srs_ease_factor
+        : 2.5,
+    srsRepetitions:
+      typeof row.srs_repetitions === 'number' && Number.isFinite(row.srs_repetitions)
+        ? Math.max(0, Math.round(row.srs_repetitions))
+        : 0,
   };
 }
 
@@ -244,14 +265,105 @@ export interface SyncWithSupabaseParams {
   localWords: VocabWord[];
   localLogs: ReviewLog[];
   lastSyncedAt: string | null;
+  localGrammarProgress?: Record<string, GrammarProgress>;
+  localSettings?: AppSettings;
+  localSettingsUpdatedAt?: string | null;
 }
 
 export interface SyncWithSupabaseResult {
   mergedWords: VocabWord[];
   mergedLogs: ReviewLog[];
+  mergedGrammarProgress?: Record<string, GrammarProgress>;
+  mergedSettings?: AppSettings;
+  mergedSettingsUpdatedAt?: string | null;
   pushedCount: number;
   pulledCount: number;
   syncedAt: string;
+}
+
+export function mergeGrammarProgressMaps(
+  local: Record<string, GrammarProgress>,
+  remote: Record<string, GrammarProgress>,
+): {
+  merged: Record<string, GrammarProgress>;
+  toPush: GrammarProgress[];
+  pulledCount: number;
+} {
+  const merged: Record<string, GrammarProgress> = {};
+  const toPush: GrammarProgress[] = [];
+  let pulledCount = 0;
+
+  const allKeys = new Set<string>([...Object.keys(local), ...Object.keys(remote)]);
+  for (const ruleId of allKeys) {
+    const l = local[ruleId];
+    const r = remote[ruleId];
+
+    if (l && !r) {
+      merged[ruleId] = l;
+      toPush.push(l);
+      continue;
+    }
+    if (!l && r) {
+      merged[ruleId] = r;
+      pulledCount += 1;
+      continue;
+    }
+    if (l && r) {
+      const localTs = parseTimestamp(l.updatedAt);
+      const remoteTs = parseTimestamp(r.updatedAt);
+      if (remoteTs > localTs) {
+        merged[ruleId] = r;
+        pulledCount += 1;
+      } else if (localTs > remoteTs) {
+        merged[ruleId] = l;
+        toPush.push(l);
+      } else {
+        merged[ruleId] = l;
+      }
+    }
+  }
+
+  return { merged, toPush, pulledCount };
+}
+
+export function mergeSyncedSettings(
+  localSettings: AppSettings,
+  localUpdatedAt: string | null,
+  remoteSettings: Partial<AppSettings> | null | undefined,
+  remoteUpdatedAt: string | null | undefined,
+): {
+  settings: AppSettings;
+  updatedAt: string | null;
+  shouldPush: boolean;
+  pulled: boolean;
+} {
+  const localTs = parseTimestamp(localUpdatedAt);
+  const remoteTs = parseTimestamp(remoteUpdatedAt);
+
+  if (remoteSettings && typeof remoteSettings === 'object' && remoteTs > localTs) {
+    return {
+      settings: sanitizeSettings({ ...localSettings, ...remoteSettings }),
+      updatedAt: remoteUpdatedAt ?? null,
+      shouldPush: false,
+      pulled: true,
+    };
+  }
+
+  if (localTs > remoteTs) {
+    return {
+      settings: localSettings,
+      updatedAt: localUpdatedAt,
+      shouldPush: true,
+      pulled: false,
+    };
+  }
+
+  return {
+    settings: localSettings,
+    updatedAt: localUpdatedAt ?? remoteUpdatedAt ?? null,
+    shouldPush: false,
+    pulled: false,
+  };
 }
 
 export async function syncWithSupabase(
@@ -375,10 +487,123 @@ export async function syncWithSupabase(
     (a, b) => parseTimestamp(b.reviewedAt) - parseTimestamp(a.reviewedAt),
   );
 
+  let mergedGrammarProgress: Record<string, GrammarProgress> | undefined;
+  let mergedSettings: AppSettings | undefined;
+  let mergedSettingsUpdatedAt: string | null | undefined;
+  let extraPushed = 0;
+
+  // Best-effort sync for grammar_progress (safe on older schemas without the table)
+  if (params.localGrammarProgress) {
+    try {
+      const { data: remoteGrammarRows, error: grammarErr } = await client
+        .from('grammar_progress')
+        .select('*')
+        .eq('user_id', userId);
+      if (!grammarErr && Array.isArray(remoteGrammarRows)) {
+        const remoteMap: Record<string, GrammarProgress> = {};
+        for (const row of remoteGrammarRows as Array<Record<string, unknown>>) {
+          const ruleId = typeof row.rule_id === 'string' ? row.rule_id : '';
+          if (!ruleId) continue;
+          const status: GrammarStatus =
+            row.status === 'new' || row.status === 'learning' || row.status === 'mastered'
+              ? row.status
+              : 'new';
+          remoteMap[ruleId] = {
+            ruleId,
+            status,
+            strength: typeof row.strength === 'number' ? row.strength : 100,
+            correctCount: typeof row.correct_count === 'number' ? row.correct_count : 0,
+            wrongCount: typeof row.wrong_count === 'number' ? row.wrong_count : 0,
+            streak: typeof row.streak === 'number' ? row.streak : 0,
+            lastReviewedAt:
+              typeof row.last_reviewed_at === 'string' ? row.last_reviewed_at : null,
+            lessonReadAt:
+              typeof row.lesson_read_at === 'string' ? row.lesson_read_at : null,
+            updatedAt:
+              typeof row.updated_at === 'string'
+                ? row.updated_at
+                : new Date().toISOString(),
+          };
+        }
+        const merged = mergeGrammarProgressMaps(params.localGrammarProgress, remoteMap);
+        mergedGrammarProgress = merged.merged;
+        pulledCount += merged.pulledCount;
+
+        if (merged.toPush.length > 0) {
+          const rows = merged.toPush.map((g) => ({
+            user_id: userId,
+            rule_id: g.ruleId,
+            status: g.status,
+            strength: g.strength,
+            correct_count: g.correctCount,
+            wrong_count: g.wrongCount,
+            streak: g.streak,
+            last_reviewed_at: g.lastReviewedAt,
+            lesson_read_at: g.lessonReadAt,
+            updated_at: g.updatedAt,
+          }));
+          const { error: pushErr } = await client
+            .from('grammar_progress')
+            .upsert(rows, { onConflict: 'user_id,rule_id' });
+          if (!pushErr) {
+            extraPushed += rows.length;
+          }
+        }
+      }
+    } catch {
+      // Ignore if grammar_progress table is not provisioned yet
+    }
+  }
+
+  // Best-effort sync for user_settings (safe on older schemas without the table)
+  if (params.localSettings) {
+    try {
+      const { data: remoteSettingRow, error: settingsErr } = await client
+        .from('user_settings')
+        .select('settings, updated_at')
+        .eq('user_id', userId)
+        .maybeSingle();
+
+      if (!settingsErr) {
+        const remoteObj = remoteSettingRow as
+          | { settings?: Partial<AppSettings>; updated_at?: string }
+          | null;
+        const result = mergeSyncedSettings(
+          params.localSettings,
+          params.localSettingsUpdatedAt ?? null,
+          remoteObj?.settings ?? null,
+          remoteObj?.updated_at ?? null,
+        );
+        mergedSettings = result.settings;
+        mergedSettingsUpdatedAt = result.updatedAt;
+        if (result.pulled) pulledCount += 1;
+
+        if (result.shouldPush && result.updatedAt) {
+          const { error: pushErr } = await client.from('user_settings').upsert(
+            {
+              user_id: userId,
+              settings: result.settings,
+              updated_at: result.updatedAt,
+            },
+            { onConflict: 'user_id' },
+          );
+          if (!pushErr) {
+            extraPushed += 1;
+          }
+        }
+      }
+    } catch {
+      // Ignore if user_settings table is not provisioned yet
+    }
+  }
+
   return {
     mergedWords,
     mergedLogs,
-    pushedCount: wordsToPush.length + logsToPush.length,
+    ...(mergedGrammarProgress ? { mergedGrammarProgress } : {}),
+    ...(mergedSettings ? { mergedSettings } : {}),
+    ...(mergedSettingsUpdatedAt !== undefined ? { mergedSettingsUpdatedAt } : {}),
+    pushedCount: wordsToPush.length + logsToPush.length + extraPushed,
     pulledCount,
     syncedAt: new Date().toISOString(),
   };
@@ -418,7 +643,7 @@ export function buildBackupJson(
   return JSON.stringify(payload, null, 2);
 }
 
-function normalizeImportedGrammarProgress(
+export function normalizeImportedGrammarProgress(
   raw: unknown,
 ): Record<string, GrammarProgress> {
   if (!raw || typeof raw !== 'object' || Array.isArray(raw)) {
@@ -575,6 +800,24 @@ function normalizeImportedWord(raw: unknown): VocabWord | null {
         : typeof obj.last_mastery_at === 'string'
           ? obj.last_mastery_at
           : null,
+    srsIntervalDays:
+      typeof obj.srsIntervalDays === 'number' && Number.isFinite(obj.srsIntervalDays)
+        ? Math.max(0, Math.round(obj.srsIntervalDays))
+        : typeof obj.srs_interval_days === 'number' && Number.isFinite(obj.srs_interval_days)
+          ? Math.max(0, Math.round(obj.srs_interval_days))
+          : 0,
+    srsEaseFactor:
+      typeof obj.srsEaseFactor === 'number' && Number.isFinite(obj.srsEaseFactor)
+        ? obj.srsEaseFactor
+        : typeof obj.srs_ease_factor === 'number' && Number.isFinite(obj.srs_ease_factor)
+          ? obj.srs_ease_factor
+          : 2.5,
+    srsRepetitions:
+      typeof obj.srsRepetitions === 'number' && Number.isFinite(obj.srsRepetitions)
+        ? Math.max(0, Math.round(obj.srsRepetitions))
+        : typeof obj.srs_repetitions === 'number' && Number.isFinite(obj.srs_repetitions)
+          ? Math.max(0, Math.round(obj.srs_repetitions))
+          : 0,
   };
 }
 

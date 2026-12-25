@@ -18,6 +18,8 @@ import {
   Flame,
   Image as ImageIcon,
   ImageOff,
+  Mic,
+  MicOff,
 } from 'lucide-react';
 import { useVocab } from '../context/VocabContext';
 import {
@@ -41,7 +43,27 @@ import {
   buildStructuredLearningQueue,
   computeLearningRoadmap,
 } from '../lib/roadmap';
-import type { RecordReviewOutcome } from '../types/contracts';
+import {
+  formatNextReviewLabel,
+  isSrsDue,
+  previewSrsIntervals,
+} from '../lib/srs';
+import {
+  PRACTICE_EXERCISE_TYPES,
+  PRACTICE_TYPE_META,
+  buildMcqChoices,
+  evaluateEnglishAnswer,
+  type McqChoice,
+  type PracticeExerciseType,
+} from '../lib/practiceModes';
+import { MatchGameBoard } from './MatchGameBoard';
+import { PlacementTestModal } from './PlacementTestModal';
+import {
+  evaluateSpokenAttempt,
+  isSpeechRecognitionSupported,
+  listenEnglishOnce,
+} from '../lib/speechRecognition';
+import type { RecordReviewOutcome, SrsBaseSnapshot } from '../types/contracts';
 import { speakEnglish } from '../lib/tts';
 import {
   playCardFlip,
@@ -52,12 +74,20 @@ import {
 } from '../lib/audio';
 import { LevelBadge, WordTypeBadge } from './TagBadge';
 import { WordIllustration } from './WordIllustration';
-import type { EvaluationOutcome, VocabWord, WordLevel, WordType } from '../types/vocab';
+import type {
+  EvaluationOutcome,
+  SrsRating,
+  VocabWord,
+  WordLevel,
+  WordType,
+} from '../types/vocab';
 
 interface ReviewViewProps {
   initialFilter?: ReviewDeckFilter;
   initialLevel?: WordLevel | 'all';
   initialWordType?: WordType | 'all';
+  initialUnitWordIds?: string[];
+  initialUnitLabel?: string;
   onAddClick: () => void;
   onToast: (msg: string) => void;
 }
@@ -84,6 +114,8 @@ const SPRINT_DURATION_SEC = 60;
 
 const DECK_FILTERS: Array<{ id: ReviewDeckFilter; label: string }> = [
   { id: 'all', label: 'Tümü' },
+  { id: 'due', label: 'Zamanı Gelenler (SRS)' },
+  { id: 'leech', label: 'Zorlanılanlar' },
   { id: 'notebook', label: 'Kelime Defterim' },
   { id: 'learning', label: 'Öğrenilecekler' },
   { id: 'known', label: 'Öğrenilenler' },
@@ -113,11 +145,20 @@ export function ReviewView({
   initialFilter = 'all',
   initialLevel = 'all',
   initialWordType = 'all',
+  initialUnitWordIds,
+  initialUnitLabel,
   onAddClick,
   onToast,
 }: ReviewViewProps) {
-  const { words, reviewLogs, settings, recordReview, promoteWordToKnown, updateSettings } =
-    useVocab();
+  const {
+    words,
+    reviewLogs,
+    settings,
+    recordReview,
+    promoteWordToKnown,
+    rateWordSrs,
+    updateSettings,
+  } = useVocab();
 
   const dailyGoal = settings.dailyGoalWords ?? DEFAULT_DAILY_GOAL;
   const [uiMode, setUiMode] = useState<UiMode>(
@@ -126,8 +167,21 @@ export function ReviewView({
   const [selectedFilter, setSelectedFilter] = useState<ReviewDeckFilter>(initialFilter);
   const [selectedLevel, setSelectedLevel] = useState<WordLevel | 'all'>(initialLevel);
   const [selectedWordType, setSelectedWordType] = useState<WordType | 'all'>(initialWordType);
+  const [practiceType, setPracticeType] = useState<PracticeExerciseType>('en_to_tr');
+  const [selectedMcqId, setSelectedMcqId] = useState<string | null>(null);
+  const [matchSessionKey, setMatchSessionKey] = useState(0);
   const [sessionLimit, setSessionLimit] = useState<number>(dailyGoal);
+  const [unitWordIds, setUnitWordIds] = useState<string[] | null>(
+    initialUnitWordIds && initialUnitWordIds.length > 0 ? initialUnitWordIds : null,
+  );
+  const [unitLabel, setUnitLabel] = useState<string | null>(initialUnitLabel ?? null);
   const [showImageCue, setShowImageCue] = useState(true);
+  const [placementOpen, setPlacementOpen] = useState(false);
+  const [isListening, setIsListening] = useState(false);
+  const [spokenTranscript, setSpokenTranscript] = useState('');
+  const [speechError, setSpeechError] = useState<string | null>(null);
+  const speechStopRef = useRef<(() => void) | null>(null);
+  const speechSupported = useMemo(() => isSpeechRecognitionSupported(), []);
 
   // Sync mode/filter/level/wordType when parent navigates with specific initial props
   useEffect(() => {
@@ -157,6 +211,8 @@ export function ReviewView({
   const [hintStep, setHintStep] = useState(0);
   const [verdict, setVerdict] = useState<EvaluationOutcome | null>(null);
   const [lastReviewMeta, setLastReviewMeta] = useState<RecordReviewOutcome | null>(null);
+  const [preReviewSrs, setPreReviewSrs] = useState<SrsBaseSnapshot | null>(null);
+  const [selectedSrsRating, setSelectedSrsRating] = useState<SrsRating | null>(null);
   const [stickyScheduled, setStickyScheduled] = useState(false);
   const [promotedCurrent, setPromotedCurrent] = useState(false);
   const [summary, setSummary] = useState<SessionSummary>({
@@ -196,6 +252,8 @@ export function ReviewView({
 
   const matchesFilter = useCallback(
     (w: VocabWord, filter: ReviewDeckFilter) => {
+      if (filter === 'due') return isSrsDue(w);
+      if (filter === 'leech') return w.wrongCount >= 1;
       if (filter === 'notebook') return Boolean(w.inNotebook);
       if (filter === 'learning') return w.status === 'learning';
       if (filter === 'known') return w.status === 'known';
@@ -212,8 +270,15 @@ export function ReviewView({
   );
 
   const roadmap = useMemo(
-    () => computeLearningRoadmap(words, reviewLogs, dailyGoal),
-    [words, reviewLogs, dailyGoal]
+    () =>
+      computeLearningRoadmap(
+        words,
+        reviewLogs,
+        dailyGoal,
+        new Date(),
+        settings.streakFreezeDates ?? [],
+      ),
+    [words, reviewLogs, dailyGoal, settings.streakFreezeDates]
   );
 
   const filterCounts = useMemo(() => {
@@ -222,12 +287,16 @@ export function ReviewView({
       if (selectedWordType !== 'all' && w.wordType !== selectedWordType) return false;
       return true;
     });
+    let due = 0;
+    let leech = 0;
     let notebook = 0;
     let learning = 0;
     let known = 0;
     let decay = 0;
     let freshNew = 0;
     for (const w of scoped) {
+      if (isSrsDue(w)) due += 1;
+      if (w.wrongCount >= 1) leech += 1;
       if (w.inNotebook) notebook += 1;
       if (w.status === 'learning') learning += 1;
       else if (w.status === 'known') {
@@ -239,6 +308,8 @@ export function ReviewView({
     }
     return {
       all: scoped.length,
+      due,
+      leech,
       notebook,
       learning,
       known,
@@ -286,6 +357,16 @@ export function ReviewView({
 
   const currentWord = sessionPhase === 'active' ? wordMap.get(queue[currentIndex]) ?? null : null;
   const currentIsSticky = Boolean(stickyFlags[currentIndex]);
+  const mcqChoices = useMemo<McqChoice[]>(() => {
+    if (practiceType !== 'mcq' || !currentWord) return [];
+    return buildMcqChoices(currentWord, reviewableWords, 4);
+  }, [practiceType, currentWord, reviewableWords]);
+  const matchWords = useMemo<VocabWord[]>(() => {
+    if (practiceType !== 'match') return [];
+    return queue
+      .map((id) => wordMap.get(id))
+      .filter((w): w is VocabWord => Boolean(w));
+  }, [practiceType, queue, wordMap]);
   const currentDecay = useMemo(
     () => (currentWord ? calculateDecay(currentWord, settings.decayHalfLifeDays) : null),
     [currentWord, settings.decayHalfLifeDays]
@@ -307,13 +388,15 @@ export function ReviewView({
         overrideFilter ?? (uiMode === 'decay_refresh' ? 'decay' : selectedFilter);
       const rawIds =
         customIds ??
-        buildStructuredLearningQueue(reviewableWords, {
-          filter: targetFilter,
-          level: selectedLevel,
-          wordType: selectedWordType,
-          baseHalfLifeDays: settings.decayHalfLifeDays,
-          limit: sessionLimit > 0 ? sessionLimit : undefined,
-        });
+        (unitWordIds && unitWordIds.length > 0
+          ? unitWordIds.filter((id) => wordMap.has(id))
+          : buildStructuredLearningQueue(reviewableWords, {
+              filter: targetFilter,
+              level: selectedLevel,
+              wordType: selectedWordType,
+              baseHalfLifeDays: settings.decayHalfLifeDays,
+              limit: sessionLimit > 0 ? sessionLimit : undefined,
+            }));
       const ids = rawIds;
       if (ids.length === 0) {
         onToast('Bu filtrede çalışılacak kelime bulunamadı');
@@ -327,6 +410,10 @@ export function ReviewView({
       setHintStep(0);
       setVerdict(null);
       setLastReviewMeta(null);
+      setPreReviewSrs(null);
+      setSelectedSrsRating(null);
+      setSelectedMcqId(null);
+      setMatchSessionKey((k) => k + 1);
       setStickyScheduled(false);
       setPromotedCurrent(false);
       setSummary({
@@ -346,6 +433,8 @@ export function ReviewView({
       selectedLevel,
       selectedWordType,
       sessionLimit,
+      unitWordIds,
+      wordMap,
       reviewableWords,
       settings.decayHalfLifeDays,
       onToast,
@@ -375,22 +464,40 @@ export function ReviewView({
 
   // Auto-play TTS & focus input on new active card
   useEffect(() => {
-    if (sessionPhase !== 'active' || !currentWord || verdict !== null) return;
+    if (sessionPhase !== 'active' || !currentWord || verdict !== null || practiceType === 'match') {
+      return;
+    }
     cardStartTimeRef.current = Date.now();
-    if (settings.ttsAutoPlay) {
+    if (settings.ttsAutoPlay || practiceType === 'dictation') {
       speakEnglish(currentWord.english, {
         rate: settings.ttsRate,
         accent: settings.ttsAccent,
       });
     }
-    const timer = window.setTimeout(() => {
-      inputRef.current?.focus();
-    }, 60);
-    return () => window.clearTimeout(timer);
-  }, [sessionPhase, currentIndex, currentWord, verdict, settings.ttsAutoPlay, settings.ttsRate, settings.ttsAccent]);
+    if (practiceType !== 'mcq') {
+      const timer = window.setTimeout(() => {
+        inputRef.current?.focus();
+      }, 60);
+      return () => window.clearTimeout(timer);
+    }
+  }, [
+    sessionPhase,
+    currentIndex,
+    currentWord,
+    verdict,
+    practiceType,
+    settings.ttsAutoPlay,
+    settings.ttsRate,
+    settings.ttsAccent,
+  ]);
 
   const handleNextCard = useCallback(() => {
     playCardFlip(settings.soundEffects);
+    speechStopRef.current?.();
+    speechStopRef.current = null;
+    setIsListening(false);
+    setSpokenTranscript('');
+    setSpeechError(null);
     if (currentIndex + 1 >= queue.length) {
       setSessionPhase('summary');
       return;
@@ -400,6 +507,9 @@ export function ReviewView({
     setHintStep(0);
     setVerdict(null);
     setLastReviewMeta(null);
+    setPreReviewSrs(null);
+    setSelectedSrsRating(null);
+    setSelectedMcqId(null);
     setStickyScheduled(false);
     setPromotedCurrent(false);
   }, [currentIndex, queue.length, settings.soundEffects]);
@@ -420,22 +530,55 @@ export function ReviewView({
   }, [sessionPhase, verdict, handleNextCard]);
 
   const processAnswer = useCallback(
-    async (rawAnswer: string, forceSkip = false) => {
+    async (rawAnswer: string, forceSkip = false, mcqChoice?: McqChoice) => {
       if (!currentWord || verdict !== null) return;
       const responseMs = Math.max(0, Date.now() - cardStartTimeRef.current);
+      const isEnglishTarget =
+        practiceType === 'tr_to_en' ||
+        practiceType === 'dictation' ||
+        practiceType === 'speaking';
+
       const outcome: EvaluationOutcome = forceSkip
         ? {
             result: 'wrong',
-            acceptedMeanings: parseAcceptedMeanings(currentWord.turkish),
+            acceptedMeanings: isEnglishTarget
+              ? [currentWord.english]
+              : parseAcceptedMeanings(currentWord.turkish),
             distance: Infinity,
             note: 'Gösterildi',
           }
-        : evaluateTurkishAnswer(rawAnswer, currentWord.turkish, settings.fuzzyTolerance);
+        : mcqChoice
+          ? {
+              result: mcqChoice.isCorrect ? 'exact' : 'wrong',
+              matchedMeaning: mcqChoice.label,
+              acceptedMeanings: parseAcceptedMeanings(currentWord.turkish),
+              distance: mcqChoice.isCorrect ? 0 : 1,
+            }
+          : practiceType === 'speaking'
+            ? evaluateSpokenAttempt(
+                rawAnswer,
+                currentWord.english,
+                settings.fuzzyTolerance,
+              )
+            : isEnglishTarget
+              ? evaluateEnglishAnswer(
+                  rawAnswer,
+                  currentWord.english,
+                  settings.fuzzyTolerance,
+                )
+              : evaluateTurkishAnswer(
+                  rawAnswer,
+                  currentWord.turkish,
+                  settings.fuzzyTolerance,
+                );
 
       // Treat empty non-skip submit gently by focusing input
-      if (!forceSkip && outcome.result === 'skipped') {
+      if (!forceSkip && !mcqChoice && outcome.result === 'skipped') {
         inputRef.current?.focus();
         return;
+      }
+      if (mcqChoice) {
+        setSelectedMcqId(mcqChoice.id);
       }
 
       const isCorrect = outcome.result === 'exact' || outcome.result === 'close';
@@ -451,16 +594,34 @@ export function ReviewView({
       const modeForLog =
         uiMode === 'decay_refresh' ? 'decay_refresh' : currentIsSticky ? 'sticky' : 'classic';
 
+      const srsSnapshot: SrsBaseSnapshot = {
+        srsIntervalDays: currentWord.srsIntervalDays,
+        srsEaseFactor: currentWord.srsEaseFactor,
+        srsRepetitions: currentWord.srsRepetitions,
+      };
+      setPreReviewSrs(srsSnapshot);
+
       const outcomeMeta = await recordReview({
         wordId: currentWord.id,
         mode: modeForLog,
-        userAnswer: forceSkip ? '' : rawAnswer.trim(),
+        userAnswer: forceSkip
+          ? ''
+          : mcqChoice
+            ? mcqChoice.label
+            : rawAnswer.trim(),
         result: outcome.result,
         hintCount: hintStep,
         responseMs,
         isStickyRetry: currentIsSticky,
       });
       setLastReviewMeta(outcomeMeta);
+      setSelectedSrsRating(
+        outcome.result === 'exact'
+          ? 'good'
+          : outcome.result === 'close'
+            ? 'hard'
+            : 'again',
+      );
 
       let scheduled = false;
       if (!isCorrect && settings.stickyRetryEnabled) {
@@ -503,6 +664,7 @@ export function ReviewView({
       settings.fuzzyTolerance,
       settings.soundEffects,
       settings.stickyRetryEnabled,
+      practiceType,
       uiMode,
       currentIsSticky,
       recordReview,
@@ -513,6 +675,89 @@ export function ReviewView({
       stickyFlags,
     ]
   );
+
+  // Keyboard shortcuts: R (replay audio), H (hint), 1-4 (MCQ)
+  useEffect(() => {
+    if (
+      sessionPhase !== 'active' ||
+      verdict !== null ||
+      practiceType === 'match' ||
+      !currentWord
+    ) {
+      return;
+    }
+    const onKeyDown = (e: KeyboardEvent) => {
+      if (e.metaKey || e.ctrlKey || e.altKey) return;
+      const tag = (e.target as HTMLElement | null)?.tagName;
+      if (tag === 'INPUT' || tag === 'TEXTAREA' || tag === 'SELECT') return;
+
+      const lower = e.key.toLowerCase();
+      if (lower === 'r') {
+        e.preventDefault();
+        speakEnglish(currentWord.english, {
+          rate: settings.ttsRate,
+          accent: settings.ttsAccent,
+        });
+        return;
+      }
+      if (lower === 'h' && practiceType !== 'mcq') {
+        e.preventDefault();
+        playHintClick(settings.soundEffects);
+        setHintStep((prev) => Math.min(currentWord.mnemonic ? 4 : 3, prev + 1));
+        return;
+      }
+      if (practiceType === 'mcq' && mcqChoices.length > 0) {
+        const idx = Number.parseInt(e.key, 10) - 1;
+        if (idx >= 0 && idx < mcqChoices.length) {
+          e.preventDefault();
+          void processAnswer('', false, mcqChoices[idx]);
+        }
+      }
+    };
+    window.addEventListener('keydown', onKeyDown);
+    return () => window.removeEventListener('keydown', onKeyDown);
+  }, [
+    sessionPhase,
+    verdict,
+    practiceType,
+    mcqChoices,
+    currentWord,
+    settings.ttsRate,
+    settings.ttsAccent,
+    settings.soundEffects,
+    processAnswer,
+  ]);
+
+  const handleStartSpeaking = async () => {
+    if (!currentWord || verdict !== null) return;
+    if (isListening) {
+      speechStopRef.current?.();
+      speechStopRef.current = null;
+      setIsListening(false);
+      return;
+    }
+    setSpeechError(null);
+    setSpokenTranscript('');
+    setIsListening(true);
+    const { promise, stop } = listenEnglishOnce({
+      accent: settings.ttsAccent,
+      timeoutMs: 8000,
+    });
+    speechStopRef.current = stop;
+    try {
+      const { transcript } = await promise;
+      setSpokenTranscript(transcript);
+      setInputValue(transcript);
+      await processAnswer(transcript, false);
+    } catch (err) {
+      setSpeechError(
+        err instanceof Error ? err.message : 'Ses algılanamadı, tekrar dene.',
+      );
+    } finally {
+      speechStopRef.current = null;
+      setIsListening(false);
+    }
+  };
 
   const handleRevealHint = () => {
     if (!currentWord) return;
@@ -527,6 +772,13 @@ export function ReviewView({
     setSummary((prev) => ({ ...prev, movedToKnown: prev.movedToKnown + 1 }));
     playStampCorrect(settings.soundEffects);
     onToast(`“${currentWord.english}” Öğrenilenlere aktarıldı`);
+  };
+
+  const handleSelectSrsRating = async (rating: SrsRating) => {
+    if (!currentWord || !preReviewSrs) return;
+    playHintClick(settings.soundEffects);
+    setSelectedSrsRating(rating);
+    await rateWordSrs(currentWord.id, rating, preReviewSrs);
   };
 
   // --- Sprint Logic ---
@@ -778,6 +1030,38 @@ export function ReviewView({
       {/* ================== CLASSIC & DECAY REFRESH ================== */}
       {uiMode !== 'sprint' && sessionPhase === 'idle' && (
         <div className="space-y-4">
+        {unitWordIds && unitWordIds.length > 0 && unitLabel && (
+          <section className="rounded-2xl border-2 border-emerald/55 bg-[var(--emerald-soft)] p-4 space-y-3">
+            <div className="flex flex-wrap items-center justify-between gap-2">
+              <div>
+                <p className="font-mono text-[10px] font-semibold uppercase tracking-[0.14em] text-emerald">
+                  Seçili Ünite Modu
+                </p>
+                <h2 className="font-serif text-xl font-semibold text-ink">
+                  {unitLabel} · {unitWordIds.length} kelime
+                </h2>
+              </div>
+              <button
+                type="button"
+                onClick={() => {
+                  setUnitWordIds(null);
+                  setUnitLabel(null);
+                }}
+                className="rounded-full border border-border bg-surface px-3 py-1 text-xs font-semibold text-ink-muted hover:text-ink"
+              >
+                Filtreyi Kaldır
+              </button>
+            </div>
+            <button
+              type="button"
+              onClick={() => startSession(unitWordIds.filter((id) => wordMap.has(id)), 'all')}
+              className="inline-flex w-full items-center justify-center gap-2 rounded-xl bg-emerald px-4 py-3 text-sm font-semibold text-surface shadow-sm transition-opacity hover:opacity-95"
+            >
+              <Compass className="h-4 w-4" />
+              <span>{unitLabel} Ünitesini Başlat ({unitWordIds.length} kelime)</span>
+            </button>
+          </section>
+        )}
         {uiMode === 'classic' && (
           <section className="paper-card rounded-2xl p-4 sm:p-5 space-y-4">
             {/* Daily Goal Header & Progress */}
@@ -791,12 +1075,22 @@ export function ReviewView({
                     Bugünkü Hedef: {roadmap.daily.todayCompleted} / {roadmap.daily.dailyGoal} kelime
                   </h2>
                 </div>
-                {roadmap.daily.streakDays > 0 && (
-                  <span className="inline-flex items-center gap-1 rounded-full border border-amber/40 bg-[var(--amber-soft)] px-2.5 py-1 font-mono text-xs font-semibold text-amber">
-                    <Flame className="h-3.5 w-3.5" />
-                    {roadmap.daily.streakDays} gün
-                  </span>
-                )}
+                <div className="flex flex-wrap items-center gap-1.5">
+                  <button
+                    type="button"
+                    onClick={() => setPlacementOpen(true)}
+                    className="inline-flex items-center gap-1 rounded-full border border-terracotta/40 bg-[var(--terracotta-soft)] px-2.5 py-1 text-[11px] font-semibold text-terracotta transition-opacity hover:opacity-90 cursor-pointer"
+                  >
+                    <Compass className="h-3 w-3" />
+                    Seviye Testi
+                  </button>
+                  {roadmap.daily.streakDays > 0 && (
+                    <span className="inline-flex items-center gap-1 rounded-full border border-amber/40 bg-[var(--amber-soft)] px-2.5 py-1 font-mono text-xs font-semibold text-amber">
+                      <Flame className="h-3.5 w-3.5" />
+                      {roadmap.daily.streakDays} gün
+                    </span>
+                  )}
+                </div>
               </div>
 
               <div className="h-2 w-full overflow-hidden rounded-full bg-surface-elevated">
@@ -914,7 +1208,53 @@ export function ReviewView({
               </div>
             </div>
 
+            {/* Practice Mode Selector */}
+            <div className="border-t border-border/70 pt-3.5 space-y-2">
+              <p className="font-mono text-[10px] font-medium uppercase tracking-[0.14em] text-ink-muted">
+                Alıştırma Türü
+              </p>
+              <div className="flex flex-wrap gap-1.5" role="group" aria-label="Alıştırma türü seç">
+                {PRACTICE_EXERCISE_TYPES.map((typeId) => {
+                  const active = practiceType === typeId;
+                  return (
+                    <button
+                      key={typeId}
+                      type="button"
+                      aria-pressed={active}
+                      onClick={() => setPracticeType(typeId)}
+                      className={[
+                        'rounded-full border px-3 py-1.5 text-xs font-semibold transition-all active:scale-95 cursor-pointer',
+                        active
+                          ? 'border-ink bg-ink text-surface shadow-sm'
+                          : 'border-border bg-surface-elevated text-ink-muted hover:border-ink/35 hover:text-ink',
+                      ].join(' ')}
+                    >
+                      {PRACTICE_TYPE_META[typeId].shortLabel}
+                    </button>
+                  );
+                })}
+              </div>
+              <p className="text-[11px] text-ink-muted">
+                {PRACTICE_TYPE_META[practiceType].description}
+              </p>
+            </div>
+
             {/* Primary Daily Study CTA */}
+            {filterCounts.due > 0 && (
+              <div className="flex flex-wrap items-center justify-between gap-2 rounded-xl border border-amber/35 bg-[var(--amber-soft)] px-3.5 py-2.5">
+                <span className="text-xs font-medium text-ink">
+                  <strong className="font-mono text-amber">{filterCounts.due}</strong> kelimenin aralıklı tekrar (SRS) zamanı geldi
+                </span>
+                <button
+                  type="button"
+                  onClick={() => startSession(undefined, 'due')}
+                  className="inline-flex shrink-0 items-center gap-1 rounded-full bg-amber px-3 py-1 text-[11px] font-semibold text-surface transition-opacity hover:opacity-90 cursor-pointer"
+                >
+                  Zamanı Gelenleri Çalış ({filterCounts.due})
+                </button>
+              </div>
+            )}
+
             {(() => {
               const currentNode = roadmap.levels.find((n) => n.level === roadmap.currentLevel);
               const remainingInLevel = currentNode?.remainingWords ?? 0;
@@ -1185,7 +1525,31 @@ export function ReviewView({
         </div>
       )}
 
-      {uiMode !== 'sprint' && sessionPhase === 'active' && currentWord && currentDecay && currentVitalityStyle && (
+      {uiMode !== 'sprint' && sessionPhase === 'active' && practiceType === 'match' && (
+        <MatchGameBoard
+          key={matchSessionKey}
+          words={matchWords}
+          onExit={() => setSessionPhase('idle')}
+          onReplay={() => startSession()}
+          onRecordMatch={async (wordId, correct, responseMs) => {
+            await recordReview({
+              wordId,
+              mode: 'classic',
+              userAnswer: correct ? 'match' : '',
+              result: correct ? 'exact' : 'wrong',
+              hintCount: 0,
+              responseMs,
+            });
+          }}
+        />
+      )}
+
+      {uiMode !== 'sprint' &&
+        sessionPhase === 'active' &&
+        practiceType !== 'match' &&
+        currentWord &&
+        currentDecay &&
+        currentVitalityStyle && (
         <section className="space-y-3">
           {/* Top progress bar */}
           <div className="flex items-center justify-between gap-2 text-xs">
@@ -1285,8 +1649,8 @@ export function ReviewView({
                     </div>
                   </div>
 
-                  {/* Visual association cue image */}
-                  {showImageCue && (
+                  {/* Visual association cue image (hidden in dictation so audio is tested) */}
+                  {showImageCue && practiceType !== 'dictation' && (
                     <WordIllustration
                       word={currentWord}
                       variant="banner"
@@ -1294,54 +1658,109 @@ export function ReviewView({
                     />
                   )}
 
-                  {/* English word */}
-                  <div className={`${showImageCue ? 'py-5' : 'py-7'} text-center`}>
-                    <p
-                      className={`font-serif text-4xl font-semibold leading-tight tracking-tight text-ink sm:text-5xl ${currentWord.status === 'known' ? currentVitalityStyle.className : ''}`}
-                    >
-                      {currentWord.english}
-                    </p>
-                    {currentWord.phonetic && (
-                      <p className="mt-2 font-mono text-sm text-ink-muted">
-                        {currentWord.phonetic}
+                  {/* Prompt Area based on practiceType */}
+                  {practiceType === 'tr_to_en' ? (
+                    <div className={`${showImageCue ? 'py-5' : 'py-7'} text-center`}>
+                      <span className="inline-block rounded-full border border-border bg-surface-elevated px-2.5 py-0.5 font-mono text-[10px] font-semibold uppercase tracking-[0.12em] text-ink-muted">
+                        İngilizce karşılığını yaz
+                      </span>
+                      <p className="mt-3 font-serif text-3xl font-semibold leading-snug tracking-tight text-ink sm:text-4xl">
+                        {currentWord.turkish}
                       </p>
-                    )}
-
-                    {/* TTS buttons */}
-                    <div className="mt-4 inline-flex items-center gap-2">
-                      <button
-                        type="button"
-                        onClick={() =>
-                          speakEnglish(currentWord.english, {
-                            rate: settings.ttsRate,
-                            accent: settings.ttsAccent,
-                          })
-                        }
-                        className="inline-flex items-center gap-1.5 rounded-full border border-border bg-surface-elevated px-3.5 py-1.5 text-xs font-semibold text-ink transition-colors hover:border-ink/40"
-                      >
-                        <Volume2 className="h-3.5 w-3.5" />
-                        Dinle
-                      </button>
-                      <button
-                        type="button"
-                        onClick={() =>
-                          speakEnglish(currentWord.english, {
-                            rate: 0.7,
-                            accent: settings.ttsAccent,
-                          })
-                        }
-                        className="inline-flex items-center gap-1 rounded-full border border-border bg-surface-elevated px-3 py-1.5 font-mono text-xs font-semibold text-ink-muted transition-colors hover:border-ink/40 hover:text-ink"
-                      >
-                        0.7x
-                      </button>
                     </div>
-                  </div>
+                  ) : practiceType === 'dictation' ? (
+                    <div className="py-7 text-center">
+                      <div className="mx-auto mb-3 flex h-16 w-16 items-center justify-center rounded-2xl border border-amber/35 bg-[var(--amber-soft)] text-amber">
+                        <Volume2 className="h-8 w-8" />
+                      </div>
+                      <p className="font-serif text-xl font-semibold text-ink">
+                        Duyduğun İngilizce kelimeyi yaz
+                      </p>
+                      <p className="mt-1 text-xs text-ink-muted">
+                        Ses otomatik oynatılır — tekrar dinlemek için aşağıdaki düğmeleri kullan.
+                      </p>
+                      <div className="mt-4 inline-flex items-center gap-2">
+                        <button
+                          type="button"
+                          onClick={() =>
+                            speakEnglish(currentWord.english, {
+                              rate: settings.ttsRate,
+                              accent: settings.ttsAccent,
+                            })
+                          }
+                          className="inline-flex items-center gap-1.5 rounded-full bg-ink px-4 py-2 text-xs font-semibold text-surface transition-opacity hover:opacity-90 cursor-pointer"
+                        >
+                          <Volume2 className="h-3.5 w-3.5" />
+                          Sesi Dinle
+                        </button>
+                        <button
+                          type="button"
+                          onClick={() =>
+                            speakEnglish(currentWord.english, {
+                              rate: 0.7,
+                              accent: settings.ttsAccent,
+                            })
+                          }
+                          className="inline-flex items-center gap-1 rounded-full border border-border bg-surface-elevated px-3.5 py-2 font-mono text-xs font-semibold text-ink transition-colors hover:border-ink/40 cursor-pointer"
+                        >
+                          0.7x Yavaş
+                        </button>
+                      </div>
+                    </div>
+                  ) : (
+                    <div className={`${showImageCue ? 'py-5' : 'py-7'} text-center`}>
+                      <p
+                        className={`font-serif text-4xl font-semibold leading-tight tracking-tight text-ink sm:text-5xl ${currentWord.status === 'known' ? currentVitalityStyle.className : ''}`}
+                      >
+                        {currentWord.english}
+                      </p>
+                      {currentWord.phonetic && (
+                        <p className="mt-2 font-mono text-sm text-ink-muted">
+                          {currentWord.phonetic}
+                        </p>
+                      )}
+
+                      {/* TTS buttons */}
+                      <div className="mt-4 inline-flex items-center gap-2">
+                        <button
+                          type="button"
+                          onClick={() =>
+                            speakEnglish(currentWord.english, {
+                              rate: settings.ttsRate,
+                              accent: settings.ttsAccent,
+                            })
+                          }
+                          className="inline-flex items-center gap-1.5 rounded-full border border-border bg-surface-elevated px-3.5 py-1.5 text-xs font-semibold text-ink transition-colors hover:border-ink/40"
+                        >
+                          <Volume2 className="h-3.5 w-3.5" />
+                          Dinle
+                        </button>
+                        <button
+                          type="button"
+                          onClick={() =>
+                            speakEnglish(currentWord.english, {
+                              rate: 0.7,
+                              accent: settings.ttsAccent,
+                            })
+                          }
+                          className="inline-flex items-center gap-1 rounded-full border border-border bg-surface-elevated px-3 py-1.5 font-mono text-xs font-semibold text-ink-muted transition-colors hover:border-ink/40 hover:text-ink"
+                        >
+                          0.7x
+                        </button>
+                      </div>
+                    </div>
+                  )}
 
                   {/* Progressive Hint Display */}
-                  {hintStep > 0 && (
+                  {practiceType !== 'mcq' && hintStep > 0 && (
                     <div className="mb-4 space-y-2 rounded-2xl border border-amber/35 bg-[var(--amber-soft)] p-3 text-center">
                       <p className="font-mono text-sm font-semibold tracking-[0.14em] text-ink">
-                        {generateProgressiveHint(currentWord.turkish, Math.min(hintStep, 3))}
+                        {generateProgressiveHint(
+                          practiceType === 'tr_to_en' || practiceType === 'dictation'
+                            ? currentWord.english
+                            : currentWord.turkish,
+                          Math.min(hintStep, 3),
+                        )}
                       </p>
                       {hintStep >= 4 && currentWord.mnemonic && (
                         <p className="border-t border-amber/25 pt-2 text-xs italic leading-relaxed text-ink">
@@ -1357,53 +1776,170 @@ export function ReviewView({
                     </div>
                   )}
 
-                  {/* Typing Form */}
-                  <form
-                    onSubmit={(e) => {
-                      e.preventDefault();
-                      void processAnswer(inputValue, false);
-                    }}
-                    className="space-y-2.5"
-                  >
-                    <input
-                      ref={inputRef}
-                      type="text"
-                      value={inputValue}
-                      onChange={(e) => setInputValue(e.target.value)}
-                      placeholder="Türkçe anlamını yaz..."
-                      autoComplete="off"
-                      autoCorrect="off"
-                      autoCapitalize="none"
-                      spellCheck={false}
-                      enterKeyHint="done"
-                      className="w-full rounded-2xl border border-border bg-bg px-4 py-3.5 text-center font-sans text-base text-ink placeholder:text-ink-muted/70 focus:border-ink focus:outline-none"
-                    />
+                  {/* Answer Input: MCQ / Speaking / Typing Form */}
+                  {practiceType === 'speaking' ? (
+                    <div className="space-y-3">
+                      <p className="text-center text-xs text-ink-muted">
+                        Türkçe anlam:{' '}
+                        <strong className="font-semibold text-ink">
+                          {currentWord.turkish}
+                        </strong>
+                      </p>
 
-                    <button
-                      type="submit"
-                      className="w-full rounded-2xl bg-ink px-4 py-3.5 text-sm font-semibold text-surface transition-transform active:scale-[0.99]"
+                      {speechSupported ? (
+                        <div className="flex flex-col items-center gap-2">
+                          <button
+                            type="button"
+                            onClick={() => void handleStartSpeaking()}
+                            className={`inline-flex items-center justify-center gap-2 rounded-2xl px-6 py-3.5 text-sm font-semibold transition-all active:scale-[0.98] ${
+                              isListening
+                                ? 'bg-terracotta text-[#FFFDF8] shadow-md animate-pulse'
+                                : 'bg-ink text-surface hover:opacity-95'
+                            }`}
+                          >
+                            {isListening ? (
+                              <>
+                                <MicOff className="h-4.5 w-4.5" />
+                                Dinleniyor… (Durdurmak için tıkla)
+                              </>
+                            ) : (
+                              <>
+                                <Mic className="h-4.5 w-4.5" />
+                                Mikrofona Konuş
+                              </>
+                            )}
+                          </button>
+
+                          {spokenTranscript && (
+                            <p className="font-mono text-xs text-emerald">
+                              Duyulan: &ldquo;{spokenTranscript}&rdquo;
+                            </p>
+                          )}
+                          {speechError && (
+                            <p className="text-center text-xs text-terracotta">
+                              {speechError}
+                            </p>
+                          )}
+                        </div>
+                      ) : (
+                        <div className="rounded-xl border border-amber/35 bg-[var(--amber-soft)] px-3 py-2 text-center text-[11px] leading-relaxed text-ink">
+                          Bu tarayıcıda sesli tanıma desteklenmiyor — aşağıdan yazarak veya Dinle &amp; Yaz moduyla devam edebilirsin.
+                        </div>
+                      )}
+
+                      <form
+                        onSubmit={(e) => {
+                          e.preventDefault();
+                          void processAnswer(inputValue, false);
+                        }}
+                        className="flex gap-2"
+                      >
+                        <input
+                          ref={inputRef}
+                          type="text"
+                          value={inputValue}
+                          onChange={(e) => setInputValue(e.target.value)}
+                          placeholder="Yine de yaz: İngilizce kelime..."
+                          autoComplete="off"
+                          autoCorrect="off"
+                          autoCapitalize="none"
+                          spellCheck={false}
+                          className="min-w-0 flex-1 rounded-xl border border-border bg-bg px-3 py-2.5 text-center text-sm text-ink placeholder:text-ink-muted/70 focus:border-ink focus:outline-none"
+                        />
+                        <button
+                          type="submit"
+                          className="shrink-0 rounded-xl border border-border bg-surface-elevated px-3.5 py-2.5 text-xs font-semibold text-ink hover:border-ink/40"
+                        >
+                          Kontrol Et
+                        </button>
+                      </form>
+                    </div>
+                  ) : practiceType === 'mcq' ? (
+                    <div className="grid grid-cols-1 gap-2 sm:grid-cols-2">
+                      {mcqChoices.map((choice, idx) => {
+                        const selected = selectedMcqId === choice.id;
+                        return (
+                          <button
+                            key={choice.id}
+                            type="button"
+                            onClick={() => void processAnswer('', false, choice)}
+                            className={[
+                              'flex min-h-[52px] w-full items-center gap-2.5 rounded-2xl border px-3.5 py-3 text-left text-sm font-medium transition-all active:scale-[0.98] cursor-pointer',
+                              selected
+                                ? 'border-ink bg-ink text-surface shadow-sm'
+                                : 'border-border bg-bg text-ink hover:border-ink/40 hover:bg-surface-elevated',
+                            ].join(' ')}
+                          >
+                            <span className="inline-flex h-6 w-6 shrink-0 items-center justify-center rounded-full border border-border bg-surface-elevated font-mono text-[11px] font-semibold text-ink-muted">
+                              {idx + 1}
+                            </span>
+                            <span className="min-w-0 flex-1 leading-snug break-words">
+                              {choice.label}
+                            </span>
+                          </button>
+                        );
+                      })}
+                    </div>
+                  ) : (
+                    <form
+                      onSubmit={(e) => {
+                        e.preventDefault();
+                        void processAnswer(inputValue, false);
+                      }}
+                      className="space-y-2.5"
                     >
-                      Kontrol Et
-                    </button>
-                  </form>
+                      <input
+                        ref={inputRef}
+                        type="text"
+                        value={inputValue}
+                        onChange={(e) => setInputValue(e.target.value)}
+                        placeholder={
+                          practiceType === 'tr_to_en'
+                            ? 'İngilizce kelimeyi yaz...'
+                            : practiceType === 'dictation'
+                              ? 'Duyduğun İngilizce kelimeyi yaz...'
+                              : 'Türkçe anlamını yaz...'
+                        }
+                        autoComplete="off"
+                        autoCorrect="off"
+                        autoCapitalize="none"
+                        spellCheck={false}
+                        enterKeyHint="done"
+                        className="w-full rounded-2xl border border-border bg-bg px-4 py-3.5 text-center font-sans text-base text-ink placeholder:text-ink-muted/70 focus:border-ink focus:outline-none"
+                      />
+
+                      <button
+                        type="submit"
+                        className="w-full rounded-2xl bg-ink px-4 py-3.5 text-sm font-semibold text-surface transition-transform active:scale-[0.99]"
+                      >
+                        Kontrol Et
+                      </button>
+                    </form>
+                  )}
 
                   {/* Secondary helper actions */}
                   <div className="mt-3 flex items-center justify-between gap-2">
-                    <button
-                      type="button"
-                      onClick={handleRevealHint}
-                      disabled={hintStep >= (currentWord.mnemonic ? 4 : 3)}
-                      className="inline-flex items-center gap-1.5 rounded-full border border-border bg-surface-elevated px-3 py-1.5 text-xs font-medium text-ink transition-colors hover:border-amber/50 disabled:opacity-45"
-                    >
-                      <Lightbulb className="h-3.5 w-3.5 text-amber" />
-                      {hintStep === 0
-                        ? 'İpucu Aç'
-                        : hintStep === 3 && currentWord.mnemonic
-                          ? 'Çağrışım İpucu'
-                          : hintStep >= (currentWord.mnemonic ? 4 : 3)
-                            ? 'Tüm İpuçları Açık'
-                            : `Daha Fazla (${hintStep}/${currentWord.mnemonic ? 4 : 3})`}
-                    </button>
+                    {practiceType !== 'mcq' ? (
+                      <button
+                        type="button"
+                        onClick={handleRevealHint}
+                        disabled={hintStep >= (currentWord.mnemonic ? 4 : 3)}
+                        className="inline-flex items-center gap-1.5 rounded-full border border-border bg-surface-elevated px-3 py-1.5 text-xs font-medium text-ink transition-colors hover:border-amber/50 disabled:opacity-45"
+                      >
+                        <Lightbulb className="h-3.5 w-3.5 text-amber" />
+                        {hintStep === 0
+                          ? 'İpucu Aç'
+                          : hintStep === 3 && currentWord.mnemonic
+                            ? 'Çağrışım İpucu'
+                            : hintStep >= (currentWord.mnemonic ? 4 : 3)
+                              ? 'Tüm İpuçları Açık'
+                              : `Daha Fazla (${hintStep}/${currentWord.mnemonic ? 4 : 3})`}
+                      </button>
+                    ) : (
+                      <span className="font-mono text-[10px] text-ink-muted">
+                        İpucu: 1–4 tuşlarıyla da seçebilirsin
+                      </span>
+                    )}
 
                     <button
                       type="button"
@@ -1570,6 +2106,70 @@ export function ReviewView({
                         </div>
                       </div>
                     )}
+
+                    {/* SM-2 Spaced Repetition Rating Strip */}
+                    {verdict &&
+                      (verdict.result === 'exact' || verdict.result === 'close') &&
+                      !currentIsSticky &&
+                      preReviewSrs &&
+                      (() => {
+                        const previews = previewSrsIntervals(preReviewSrs);
+                        const nextLabel =
+                          formatNextReviewLabel(currentWord.nextReviewAt) ??
+                          (selectedSrsRating
+                            ? `${previews[selectedSrsRating].label} sonra`
+                            : null);
+                        return (
+                          <div className="mt-4 rounded-xl border border-border bg-surface-elevated/70 p-3">
+                            <div className="mb-2 flex flex-wrap items-center justify-between gap-1">
+                              <span className="font-mono text-[10px] font-semibold uppercase tracking-[0.12em] text-ink-muted">
+                                Hatırlama Zorluğu (SM-2)
+                              </span>
+                              {nextLabel && (
+                                <span className="font-mono text-[10.5px] font-medium text-emerald">
+                                  Sonraki tekrar: {nextLabel}
+                                </span>
+                              )}
+                            </div>
+                            <div className="grid grid-cols-3 gap-1.5">
+                              {(
+                                [
+                                  { id: 'hard', label: 'Zor', activeClass: 'border-amber bg-amber text-surface' },
+                                  { id: 'good', label: 'İyi', activeClass: 'border-emerald bg-emerald text-surface' },
+                                  { id: 'easy', label: 'Kolay', activeClass: 'border-ink bg-ink text-surface' },
+                                ] as const
+                              ).map((opt) => {
+                                const active = selectedSrsRating === opt.id;
+                                return (
+                                  <button
+                                    key={opt.id}
+                                    type="button"
+                                    aria-pressed={active}
+                                    onClick={() => void handleSelectSrsRating(opt.id)}
+                                    className={[
+                                      'flex flex-col items-center justify-center rounded-lg border px-2 py-2 transition-all active:scale-[0.98] cursor-pointer',
+                                      active
+                                        ? opt.activeClass
+                                        : 'border-border bg-surface text-ink hover:border-ink/35',
+                                    ].join(' ')}
+                                  >
+                                    <span className="text-xs font-semibold leading-tight">
+                                      {opt.label}
+                                    </span>
+                                    <span
+                                      className={`mt-0.5 font-mono text-[10px] leading-none ${
+                                        active ? 'opacity-90' : 'text-ink-muted'
+                                      }`}
+                                    >
+                                      {previews[opt.id].label}
+                                    </span>
+                                  </button>
+                                );
+                              })}
+                            </div>
+                          </div>
+                        );
+                      })()}
                   </div>
 
                   <button
@@ -1589,6 +2189,13 @@ export function ReviewView({
               </div>
             </div>
           </div>
+
+          <p className="hidden items-center justify-center gap-3 font-mono text-[10.5px] text-ink-muted md:flex">
+            <span><kbd className="rounded border border-border bg-surface-elevated px-1.5 py-0.5 text-ink">R</kbd> Dinle</span>
+            <span><kbd className="rounded border border-border bg-surface-elevated px-1.5 py-0.5 text-ink">H</kbd> İpucu</span>
+            <span><kbd className="rounded border border-border bg-surface-elevated px-1.5 py-0.5 text-ink">1-4</kbd> Şık Seç</span>
+            <span><kbd className="rounded border border-border bg-surface-elevated px-1.5 py-0.5 text-ink">Enter</kbd> Sonraki</span>
+          </p>
         </section>
       )}
 
@@ -1910,6 +2517,20 @@ export function ReviewView({
           </button>
         </section>
       )}
+
+      <PlacementTestModal
+        open={placementOpen}
+        onClose={() => setPlacementOpen(false)}
+        onApplied={(lvl, promoted) => {
+          setSelectedLevel(lvl);
+          setSelectedFilter('learning');
+          onToast(
+            promoted > 0
+              ? `${lvl} seviyesi uygulandı (${promoted} alt seviye kelime Öğrenildi olarak işaretlendi)`
+              : `Önerilen seviye: ${lvl}`,
+          );
+        }}
+      />
     </div>
   );
 }

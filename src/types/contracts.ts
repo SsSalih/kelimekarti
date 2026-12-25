@@ -4,6 +4,7 @@ import type {
   ReviewLog,
   ReviewMode,
   ServerConfig,
+  SrsRating,
   SyncConfig,
   SyncStatus,
   VocabWord,
@@ -16,6 +17,7 @@ import type { GrammarProgress, RecordGrammarPracticeParams } from './grammar';
 export type ActiveTab =
   | 'deck'
   | 'notebook'
+  | 'learned'
   | 'grammar'
   | 'review'
   | 'insights'
@@ -46,6 +48,12 @@ export const DEFAULT_SETTINGS: AppSettings = {
   stickyRetryEnabled: true,
   soundEffects: true,
   dailyGoalWords: 10,
+  reminderEnabled: false,
+  reminderTime: '20:00',
+  streakFreezeCredits: 2,
+  streakFreezeDates: [],
+  customFolders: [],
+  ttsVoiceName: '',
 };
 
 export interface RecordReviewParams {
@@ -57,6 +65,11 @@ export interface RecordReviewParams {
   responseMs: number;
   isStickyRetry?: boolean;
 }
+
+export type SrsBaseSnapshot = Pick<
+  VocabWord,
+  'srsIntervalDays' | 'srsEaseFactor' | 'srsRepetitions'
+>;
 
 export interface RecordReviewOutcome {
   nextStatus: WordStatus;
@@ -99,6 +112,11 @@ export interface VocabContextValue {
   promoteWordToKnown: (id: string) => Promise<void>;
   demoteWordToLearning: (id: string) => Promise<void>;
   toggleWordKnown: (id: string) => Promise<VocabWord | null>;
+  rateWordSrs: (
+    id: string,
+    rating: SrsRating,
+    baseSnapshot?: SrsBaseSnapshot,
+  ) => Promise<VocabWord | null>;
   markGrammarLessonRead: (ruleId: string) => Promise<void>;
   recordGrammarPractice: (params: RecordGrammarPracticeParams) => Promise<void>;
   resetGrammarRule: (ruleId: string) => Promise<void>;
@@ -114,4 +132,16 @@ export interface VocabContextValue {
   signUpSupabase: (email: string, password: string) => Promise<{ error?: string }>;
   signOutSupabase: () => Promise<void>;
   triggerSync: () => Promise<void>;
+  deduplicateDeck: () => Promise<{ removedCount: number; remainingCount: number }>;
+  applyPlacementLevel: (targetLevel: WordLevel) => Promise<number>;
+  activateStreakFreeze: (dateKey?: string) => Promise<boolean>;
+  importTabularWords: (
+    rows: Array<{
+      english: string;
+      turkish: string;
+      level?: WordLevel;
+      exampleSentence?: string;
+      tags?: string[];
+    }>,
+  ) => Promise<{ added: number; updated: number; skipped: number }>;
 }

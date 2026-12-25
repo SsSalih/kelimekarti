@@ -14,6 +14,7 @@ import {
 import type { VocabWord } from '../types/vocab';
 import { useVocab } from '../context/VocabContext';
 import { calculateDecay, getVitalityStyle } from '../lib/decay';
+import { formatNextReviewLabel, isSrsDue } from '../lib/srs';
 import { speakEnglish } from '../lib/tts';
 import { playCardFlip } from '../lib/audio';
 import { StatusStamp, TagBadge, VitalityBar, LevelBadge, WordTypeBadge } from './TagBadge';
@@ -116,6 +117,8 @@ export function FlashCard3D({
   };
 
   const masteryCount = Math.min(3, Math.max(0, word.masteryCount ?? 0));
+  const nextReviewLabel = formatNextReviewLabel(word.nextReviewAt);
+  const dueNow = isSrsDue(word);
 
   const cardPadding = compact ? 'p-4' : 'p-5';
   const minHeight = compact ? 'min-h-[156px]' : 'min-h-[188px]';
@@ -257,6 +260,19 @@ export function FlashCard3D({
                   state={decay.state}
                   className="w-full"
                 />
+              )}
+              {nextReviewLabel && (
+                <div className="flex items-center justify-between gap-2">
+                  <span
+                    className={`inline-flex items-center rounded-full border px-2 py-0.5 font-mono text-[9.5px] font-medium leading-none ${
+                      dueNow
+                        ? 'border-amber/45 bg-[var(--amber-soft)] text-amber'
+                        : 'border-border/70 bg-surface-elevated text-ink-muted'
+                    }`}
+                  >
+                    SRS: {nextReviewLabel}
+                  </span>
+                </div>
               )}
               <div className="flex flex-wrap items-center justify-between gap-2">
                 {onToggleKnown ? (

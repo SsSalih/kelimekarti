@@ -48,6 +48,8 @@ export function evaluateMasteryProgression(
           masteryCount,
           lastMasteryAt: nowIso,
           lastReviewedAt: nowIso,
+          inNotebook: false,
+          notebookAddedAt: null,
           updatedAt: nowIso,
         },
         outcome: {
@@ -95,6 +97,9 @@ export function evaluateMasteryProgression(
         masteryCount: nextCount,
         lastMasteryAt,
         lastReviewedAt: nowIso,
+        ...(nextStatus === 'known'
+          ? { inNotebook: false, notebookAddedAt: null }
+          : {}),
         updatedAt: nowIso,
       },
       outcome: {

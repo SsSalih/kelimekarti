@@ -1,7 +1,9 @@
-import { useRef, useState } from 'react';
+import { useEffect, useMemo, useRef, useState } from 'react';
 import {
+  Bell,
   Cloud,
   CloudOff,
+  Compass,
   RefreshCw,
   CheckCircle2,
   AlertCircle,
@@ -21,14 +23,19 @@ import {
   UserPlus,
   Server,
   Smartphone,
+  FileSpreadsheet,
 } from 'lucide-react';
 import { useVocab } from '../context/VocabContext';
-import { speakEnglish } from '../lib/tts';
+import { getAvailableEnglishVoices, speakEnglish } from '../lib/tts';
 import { playHintClick } from '../lib/audio';
 import { isNativeCapacitor } from '../lib/serverSync';
 import { APP_VERSION, GITHUB_REPO, checkForAppUpdate, type AppUpdateInfo } from '../lib/appUpdater';
 import { SEED_WORDS } from '../lib/seedData';
 import { DAILY_GOAL_OPTIONS, DEFAULT_DAILY_GOAL } from '../lib/roadmap';
+import { findDuplicateSummary } from '../lib/deduplicate';
+import { exportWordsToCsv, parseTabularWords } from '../lib/csvImport';
+import { sendTestReminderNotification } from '../lib/reminders';
+import { PlacementTestModal } from './PlacementTestModal';
 import type { AppSettings, SyncStatus } from '../types/vocab';
 
 interface SettingsViewProps {
@@ -152,7 +159,35 @@ export function SettingsView({ onToast }: SettingsViewProps) {
     importBackupJson,
     loadSeedDeck,
     resetAllData,
+    deduplicateDeck,
+    importTabularWords,
   } = useVocab();
+
+  const [placementOpen, setPlacementOpen] = useState(false);
+  const [dedupBusy, setDedupBusy] = useState(false);
+  const [reminderBusy, setReminderBusy] = useState(false);
+  const [voicesVersion, setVoicesVersion] = useState(0);
+  const csvInputRef = useRef<HTMLInputElement>(null);
+
+  const duplicateSummary = useMemo(() => findDuplicateSummary(words), [words]);
+
+  useEffect(() => {
+    if (typeof window === 'undefined' || !('speechSynthesis' in window)) return;
+    const onVoicesChanged = () => setVoicesVersion((v) => v + 1);
+    try {
+      window.speechSynthesis.addEventListener?.('voiceschanged', onVoicesChanged);
+      return () => {
+        window.speechSynthesis.removeEventListener?.('voiceschanged', onVoicesChanged);
+      };
+    } catch {
+      return undefined;
+    }
+  }, []);
+
+  const availableVoices = useMemo(
+    () => getAvailableEnglishVoices(settings.ttsAccent),
+    [settings.ttsAccent, voicesVersion],
+  );
 
   const [serverUrl, setServerUrl] = useState(serverConfig.serverUrl);
   const [serverApiKey, setServerApiKey] = useState(serverConfig.apiKey ?? '');
@@ -369,7 +404,71 @@ export function SettingsView({ onToast }: SettingsViewProps) {
     speakEnglish('Ephemeral memory fades gently without fresh ink.', {
       rate: settings.ttsRate,
       accent: settings.ttsAccent,
+      voiceName: settings.ttsVoiceName,
     });
+  };
+
+  const handleTestReminder = async () => {
+    setReminderBusy(true);
+    try {
+      const res = await sendTestReminderNotification(
+        settings.dailyGoalWords ?? DEFAULT_DAILY_GOAL,
+      );
+      onToast(res.message);
+    } finally {
+      setReminderBusy(false);
+    }
+  };
+
+  const handleDeduplicate = async () => {
+    setDedupBusy(true);
+    try {
+      const res = await deduplicateDeck();
+      if (res.removedCount > 0) {
+        onToast(`${res.removedCount} mükerrer kayıt temizlendi · ${res.remainingCount} benzersiz kelime`);
+      } else {
+        onToast(`Mükerrer kayıt bulunamadı (${res.remainingCount} benzersiz kelime)`);
+      }
+    } catch {
+      onToast('Tekilleştirme sırasında bir sorun oluştu.');
+    } finally {
+      setDedupBusy(false);
+    }
+  };
+
+  const handleExportCsv = () => {
+    const csv = exportWordsToCsv(words);
+    const blob = new Blob([csv], { type: 'text/csv;charset=utf-8' });
+    const url = URL.createObjectURL(blob);
+    const a = document.createElement('a');
+    a.href = url;
+    a.download = `murekkep-kelimeler-${getBackupDateSuffix()}.csv`;
+    document.body.appendChild(a);
+    a.click();
+    a.remove();
+    URL.revokeObjectURL(url);
+    onToast('CSV dosyası indirildi');
+  };
+
+  const handleImportCsvFile = async (e: React.ChangeEvent<HTMLInputElement>) => {
+    const file = e.target.files?.[0];
+    e.target.value = '';
+    if (!file) return;
+    try {
+      const text = await file.text();
+      const parsed = parseTabularWords(text);
+      if (parsed.rows.length === 0) {
+        onToast('Geçerli kelime satırı bulunamadı (en, tr biçimini kontrol et).');
+        return;
+      }
+      const res = await importTabularWords(parsed.rows);
+      onToast(
+        `${res.added} yeni eklendi, ${res.updated} deftere alındı` +
+          (res.skipped > 0 ? ` (${res.skipped} atlandı)` : ''),
+      );
+    } catch {
+      onToast('CSV/TSV dosyası okunamadı.');
+    }
   };
 
   return (
@@ -420,7 +519,7 @@ export function SettingsView({ onToast }: SettingsViewProps) {
         <div className="mt-1 divide-y divide-border">
           <ToggleRow
             label="Sunucu Senkronizasyonu Aktif"
-            description="Eklediğin kelimeler ve tekrarlar otomatik olarak Linux sunucuna kaydedilir ve telefonla eşitlenir."
+            description="Eklediğin kelimeler, tekrarlar, gramer ilerlemesi ve ayarların otomatik olarak sunucuna kaydedilir ve cihazlarınla eşitlenir."
             checked={serverEnabled}
             onChange={(next) => {
               void handleToggleServerEnabled(next);
@@ -833,6 +932,65 @@ export function SettingsView({ onToast }: SettingsViewProps) {
             </div>
           </div>
 
+          {/* Placement Test trigger */}
+          <div className="py-3.5">
+            <div className="flex flex-wrap items-center justify-between gap-2">
+              <div className="min-w-0">
+                <p className="text-sm font-medium text-ink">Seviye Tespit Sınavı</p>
+                <p className="text-xs text-ink-muted">
+                  A1–C2 arası 12 soruluk kısa sınavla başlangıç seviyeni belirle.
+                </p>
+              </div>
+              <button
+                type="button"
+                onClick={() => setPlacementOpen(true)}
+                className="inline-flex shrink-0 items-center gap-1.5 rounded-xl border border-terracotta/40 bg-[var(--terracotta-soft)] px-3 py-2 text-xs font-semibold text-terracotta transition-transform active:scale-[0.98]"
+              >
+                <Compass className="h-3.5 w-3.5" />
+                Sınavı Başlat
+              </button>
+            </div>
+          </div>
+
+          {/* Daily Reminder controls */}
+          <div className="py-2">
+            <ToggleRow
+              label="Günlük Çalışma Hatırlatıcısı"
+              description={
+                isAndroidApk
+                  ? 'Android yerel bildirimiyle her gün seçtiğin saatte çalışma hatırlatması gönderir.'
+                  : 'Tarayıcı açıkken veya bildirim izni verildiğinde seçtiğin saatte hatırlatma gönderir.'
+              }
+              checked={Boolean(settings.reminderEnabled)}
+              onChange={(reminderEnabled) => updateSettings({ reminderEnabled })}
+            />
+            <div className="mb-2 flex flex-wrap items-center gap-2">
+              <label
+                htmlFor="reminder-time"
+                className="inline-flex items-center gap-1.5 text-xs font-medium text-ink-muted"
+              >
+                <Bell className="h-3.5 w-3.5" />
+                <span>Saat:</span>
+              </label>
+              <input
+                id="reminder-time"
+                type="time"
+                value={settings.reminderTime ?? '20:00'}
+                onChange={(e) => updateSettings({ reminderTime: e.target.value || '20:00' })}
+                className="rounded-xl border border-border bg-surface px-2.5 py-1.5 font-mono text-xs text-ink focus:border-ink focus:outline-none"
+              />
+              <button
+                type="button"
+                disabled={reminderBusy}
+                onClick={() => void handleTestReminder()}
+                className="inline-flex items-center gap-1.5 rounded-xl border border-border bg-surface-elevated px-3 py-1.5 text-xs font-semibold text-ink hover:border-ink/40 disabled:opacity-50"
+              >
+                <Bell className="h-3.5 w-3.5" />
+                {reminderBusy ? 'Gönderiliyor…' : 'Test Bildirimi Gönder'}
+              </button>
+            </div>
+          </div>
+
           {/* Decay half-life slider */}
           <div className="py-3.5">
             <div className="flex items-center justify-between gap-2">
@@ -923,6 +1081,28 @@ export function SettingsView({ onToast }: SettingsViewProps) {
               </div>
             </div>
 
+            <div>
+              <label
+                htmlFor="tts-voice-select"
+                className="mb-1 block text-xs font-medium text-ink-muted"
+              >
+                Tarayıcı Sesi (Yedek)
+              </label>
+              <select
+                id="tts-voice-select"
+                value={settings.ttsVoiceName ?? ''}
+                onChange={(e) => updateSettings({ ttsVoiceName: e.target.value })}
+                className="w-full min-w-0 rounded-xl border border-border bg-surface px-3 py-2 text-xs text-ink focus:border-ink focus:outline-none"
+              >
+                <option value="">Otomatik (En İyi Doğal Ses)</option>
+                {availableVoices.map((voice) => (
+                  <option key={`${voice.name}-${voice.lang}`} value={voice.name}>
+                    {voice.name} ({voice.lang})
+                  </option>
+                ))}
+              </select>
+            </div>
+
             <button
               type="button"
               onClick={handleTestTts}
@@ -992,6 +1172,14 @@ export function SettingsView({ onToast }: SettingsViewProps) {
           className="hidden"
         />
 
+        <input
+          ref={csvInputRef}
+          type="file"
+          accept=".csv,.tsv,.txt,text/csv,text/tab-separated-values,text/plain"
+          onChange={(e) => void handleImportCsvFile(e)}
+          className="hidden"
+        />
+
         <div className="grid grid-cols-1 gap-2 sm:grid-cols-2">
           <button
             type="button"
@@ -1010,7 +1198,42 @@ export function SettingsView({ onToast }: SettingsViewProps) {
             <Upload className="h-4 w-4" />
             JSON İçe Aktar
           </button>
+
+          <button
+            type="button"
+            onClick={handleExportCsv}
+            className="inline-flex items-center justify-center gap-2 rounded-xl border border-border bg-surface-elevated px-3 py-2.5 text-xs font-semibold text-ink transition-colors hover:border-ink/40"
+          >
+            <FileSpreadsheet className="h-4 w-4" />
+            CSV Olarak Dışa Aktar
+          </button>
+
+          <button
+            type="button"
+            onClick={() => csvInputRef.current?.click()}
+            className="inline-flex items-center justify-center gap-2 rounded-xl border border-border bg-surface-elevated px-3 py-2.5 text-xs font-semibold text-ink transition-colors hover:border-ink/40"
+          >
+            <Upload className="h-4 w-4" />
+            CSV / Anki-TSV İçe Aktar
+          </button>
         </div>
+
+        <button
+          type="button"
+          disabled={dedupBusy}
+          onClick={() => void handleDeduplicate()}
+          className="mt-2 flex w-full items-center justify-between gap-2 rounded-xl border border-emerald/35 bg-[var(--emerald-soft)] px-3 py-2.5 text-xs font-semibold text-emerald transition-opacity hover:opacity-90 disabled:opacity-60"
+        >
+          <span className="inline-flex items-center gap-2">
+            <CheckCircle2 className="h-4 w-4 shrink-0" />
+            <span>{dedupBusy ? 'Temizleniyor…' : 'Mükerrer Kayıtları Temizle'}</span>
+          </span>
+          <span className="rounded-full bg-surface px-2 py-0.5 font-mono text-[10px] font-semibold text-ink">
+            {duplicateSummary.removableCount > 0
+              ? `${duplicateSummary.removableCount} mükerrer`
+              : 'Temiz'}
+          </span>
+        </button>
 
         <button
           type="button"
@@ -1058,6 +1281,18 @@ export function SettingsView({ onToast }: SettingsViewProps) {
       </section>
       </div>
       </div>
+
+      <PlacementTestModal
+        open={placementOpen}
+        onClose={() => setPlacementOpen(false)}
+        onApplied={(lvl, promoted) => {
+          onToast(
+            promoted > 0
+              ? `${lvl} seviyesi uygulandı (${promoted} alt seviye kelime Öğrenildi olarak işaretlendi)`
+              : `Önerilen seviye: ${lvl}`,
+          );
+        }}
+      />
     </div>
   );
 }

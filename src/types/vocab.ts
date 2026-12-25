@@ -10,6 +10,8 @@ export type ReviewMode = 'classic' | 'sticky' | 'sprint' | 'decay_refresh';
 
 export type EvalResult = 'exact' | 'close' | 'wrong' | 'skipped';
 
+export type SrsRating = 'again' | 'hard' | 'good' | 'easy';
+
 export interface VocabWord {
   id: string;
   english: string;
@@ -37,6 +39,9 @@ export interface VocabWord {
   notebookAddedAt?: string | null;
   masteryCount?: number;
   lastMasteryAt?: string | null;
+  srsIntervalDays?: number;
+  srsEaseFactor?: number;
+  srsRepetitions?: number;
 }
 
 export interface ReviewLog {
@@ -60,6 +65,12 @@ export interface AppSettings {
   stickyRetryEnabled: boolean;
   soundEffects: boolean;
   dailyGoalWords?: number;
+  reminderEnabled?: boolean;
+  reminderTime?: string;
+  streakFreezeCredits?: number;
+  streakFreezeDates?: string[];
+  customFolders?: string[];
+  ttsVoiceName?: string;
 }
 
 export interface ServerConfig {
