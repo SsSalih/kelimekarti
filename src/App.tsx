@@ -210,7 +210,7 @@ export function App() {
   const syncMeta = SYNC_PILL_META[syncStatus.state];
 
   return (
-    <div className="min-h-dvh bg-bg text-ink md:flex">
+    <div className="min-h-dvh w-full max-w-full overflow-x-clip bg-bg text-ink md:flex">
       {/* Desktop Editorial Left Sidebar */}
       <aside
         aria-label="Masaüstü gezinme"
@@ -426,34 +426,34 @@ export function App() {
       </aside>
 
       {/* Main Column */}
-      <div className="flex-1 min-w-0 flex flex-col relative min-h-dvh">
+      <div className="flex-1 min-w-0 max-w-full flex flex-col relative min-h-dvh">
         {/* Mobile Top Bar */}
-        <header className="md:hidden sticky top-0 z-30 pt-safe bg-bg/90 backdrop-blur-md border-b border-border/80">
-          <div className="h-14 px-4 flex items-center justify-between gap-2">
+        <header className="md:hidden sticky top-0 z-30 w-full max-w-full overflow-x-clip pt-safe bg-bg/90 backdrop-blur-md border-b border-border/80">
+          <div className="h-14 px-3 sm:px-4 flex items-center justify-between gap-2 min-w-0">
             <button
               type="button"
               onClick={() => setActiveTab('deck')}
-              className="inline-flex items-baseline gap-1.5 cursor-pointer group focus:outline-none focus-visible:ring-2 focus-visible:ring-terracotta/50 rounded-lg px-1 py-0.5 -ml-1"
+              className="min-w-0 shrink inline-flex items-baseline gap-1 cursor-pointer group focus:outline-none focus-visible:ring-2 focus-visible:ring-terracotta/50 rounded-lg px-1 py-0.5 -ml-1"
               aria-label="Mürekkep ana sayfa"
             >
-              <span className="font-serif text-[1.45rem] font-semibold tracking-tight leading-none text-ink group-hover:opacity-85 transition-opacity">
+              <span className="truncate font-serif text-[1.35rem] sm:text-[1.45rem] font-semibold tracking-tight leading-none text-ink group-hover:opacity-85 transition-opacity">
                 Mürekkep
               </span>
               <span
                 className="inline-block w-1.5 h-1.5 rounded-full bg-terracotta mb-0.5 shrink-0"
                 aria-hidden="true"
               />
-              <span className="font-mono text-[10px] text-ink-muted ml-0.5 leading-none">
+              <span className="hidden sm:inline font-mono text-[10px] text-ink-muted ml-0.5 leading-none shrink-0">
                 v{APP_VERSION}
               </span>
             </button>
 
-            <div className="flex items-center gap-1.5">
+            <div className="flex items-center gap-1.5 shrink-0">
               <button
                 type="button"
                 onClick={() => setActiveTab('notebook')}
                 aria-current={activeTab === 'notebook' ? 'page' : undefined}
-                className={`inline-flex items-center gap-1 px-2.5 py-1 rounded-full border text-[11px] font-semibold tracking-tight transition-colors cursor-pointer focus:outline-none focus-visible:ring-2 focus-visible:ring-terracotta/40 ${
+                className={`h-8 inline-flex items-center gap-1 px-2 min-[400px]:px-2.5 rounded-full border text-[11px] font-semibold tracking-tight transition-colors cursor-pointer shrink-0 focus:outline-none focus-visible:ring-2 focus-visible:ring-terracotta/40 ${
                   activeTab === 'notebook'
                     ? 'border-terracotta bg-terracotta text-[#FFFDF8]'
                     : 'border-terracotta/35 bg-[var(--terracotta-soft)] text-terracotta hover:border-terracotta/60'
@@ -462,7 +462,7 @@ export function App() {
                 title="Kelime Defterim"
               >
                 <BookmarkCheck className="w-3.5 h-3.5 shrink-0" aria-hidden="true" />
-                <span className="leading-none">Defterim</span>
+                <span className="hidden min-[400px]:inline leading-none">Defterim</span>
                 <span className="font-mono text-[10px] tabular-nums leading-none opacity-90">
                   {notebookCount}
                 </span>
@@ -471,18 +471,18 @@ export function App() {
               <button
                 type="button"
                 onClick={() => setActiveTab('settings')}
-                className={`inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full border text-[11px] font-medium tracking-tight transition-colors cursor-pointer hover:opacity-85 focus:outline-none focus-visible:ring-2 focus-visible:ring-terracotta/40 ${syncMeta.className}`}
+                className={`h-8 inline-flex items-center gap-1.5 px-2 min-[450px]:px-2.5 rounded-full border text-[11px] font-medium tracking-tight transition-colors cursor-pointer shrink-0 hover:opacity-85 focus:outline-none focus-visible:ring-2 focus-visible:ring-terracotta/40 ${syncMeta.className}`}
                 title={syncStatus.errorMessage || `Bulut durumu: ${syncMeta.label}`}
                 aria-label={`Senkronizasyon durumu: ${syncMeta.label}. Ayarlara git`}
               >
                 <SyncPillIcon state={syncStatus.state} />
-                <span className="leading-none">{syncMeta.label}</span>
+                <span className="hidden min-[450px]:inline leading-none">{syncMeta.label}</span>
               </button>
 
               <button
                 type="button"
                 onClick={handleToggleTheme}
-                className="w-8 h-8 rounded-full border border-border bg-surface text-ink-muted hover:text-ink hover:bg-surface-elevated inline-flex items-center justify-center transition-colors cursor-pointer focus:outline-none focus-visible:ring-2 focus-visible:ring-terracotta/40"
+                className="w-8 h-8 shrink-0 rounded-full border border-border bg-surface text-ink-muted hover:text-ink hover:bg-surface-elevated inline-flex items-center justify-center transition-colors cursor-pointer focus:outline-none focus-visible:ring-2 focus-visible:ring-terracotta/40"
                 aria-label={isDark ? 'Açık kağıt temasına geç' : 'Gece masası temasına geç'}
                 title={isDark ? 'Açık Kağıt' : 'Gece Masası'}
               >
@@ -497,7 +497,7 @@ export function App() {
                 type="button"
                 onClick={() => setActiveTab('settings')}
                 aria-current={activeTab === 'settings' ? 'page' : undefined}
-                className={`w-8 h-8 rounded-full border inline-flex items-center justify-center transition-colors cursor-pointer focus:outline-none focus-visible:ring-2 focus-visible:ring-terracotta/40 ${
+                className={`w-8 h-8 shrink-0 rounded-full border inline-flex items-center justify-center transition-colors cursor-pointer focus:outline-none focus-visible:ring-2 focus-visible:ring-terracotta/40 ${
                   activeTab === 'settings'
                     ? 'border-ink bg-ink text-surface'
                     : 'border-border bg-surface text-ink-muted hover:text-ink hover:bg-surface-elevated'
@@ -546,7 +546,7 @@ export function App() {
         )}
 
         {/* Main Content */}
-        <main className="w-full max-w-6xl mx-auto flex-1 px-4 pt-4 pb-safe-nav md:px-8 md:py-7 lg:px-10 lg:py-8">
+        <main className="w-full min-w-0 max-w-6xl mx-auto flex-1 overflow-x-clip px-3.5 sm:px-4 pt-4 pb-safe-nav md:px-8 md:py-7 lg:px-10 lg:py-8">
           {isLoading ? (
             <div className="paper-card rounded-2xl p-8 mt-6 flex flex-col items-center justify-center text-center gap-3">
               <div className="w-9 h-9 rounded-full bg-[var(--terracotta-soft)] text-terracotta flex items-center justify-center">
@@ -607,7 +607,7 @@ export function App() {
           aria-label="Ana gezinme"
           className="md:hidden fixed bottom-0 left-0 right-0 z-30 pointer-events-none"
         >
-          <div className="w-full pointer-events-auto bg-surface/95 backdrop-blur-md border-t border-border/90 pb-safe px-2 pt-1.5 shadow-[0_-4px_20px_-10px_rgba(28,25,23,0.12)]">
+          <div className="w-full overflow-x-clip pointer-events-auto bg-surface/95 backdrop-blur-md border-t border-border/90 pb-safe px-2 pt-1.5 shadow-[0_-4px_20px_-10px_rgba(28,25,23,0.12)]">
             <div className="grid grid-cols-5 items-end">
               <button
                 type="button"

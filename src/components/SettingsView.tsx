@@ -384,9 +384,9 @@ export function SettingsView({ onToast }: SettingsViewProps) {
 
       <div className="grid grid-cols-1 items-start gap-4 lg:grid-cols-2 lg:gap-5">
       {/* Left column: Sunucu Bağlantısı, Supabase, Uygulama & Güncellemeler */}
-      <div className="space-y-4">
+      <div className="min-w-0 space-y-4">
       {/* 1. Linux Sunucu Bağlantısı (Kendi Sunucun) */}
-      <section className="paper-card rounded-2xl p-4 sm:p-5">
+      <section className="paper-card min-w-0 rounded-2xl p-4 sm:p-5">
         <div className="flex flex-wrap items-start justify-between gap-2">
           <div className="flex items-center gap-2">
             <Server className="h-5 w-5 text-ink" />
@@ -489,7 +489,7 @@ export function SettingsView({ onToast }: SettingsViewProps) {
       </section>
 
       {/* Alternatif: Bulut Senkronizasyonu (Supabase) */}
-      <section className="paper-card rounded-2xl p-4 sm:p-5">
+      <section className="paper-card min-w-0 rounded-2xl p-4 sm:p-5">
         <button
           type="button"
           onClick={() => setSupabaseOpen((v) => !v)}
@@ -695,7 +695,7 @@ export function SettingsView({ onToast }: SettingsViewProps) {
       </section>
 
       {/* 4. Uygulama & Güncellemeler */}
-      <section className="paper-card rounded-2xl p-4 sm:p-5">
+      <section className="paper-card min-w-0 rounded-2xl p-4 sm:p-5">
         <div className="flex flex-wrap items-start justify-between gap-2">
           <div className="flex items-center gap-2">
             <Smartphone className="h-5 w-5 text-ink" />
@@ -769,9 +769,9 @@ export function SettingsView({ onToast }: SettingsViewProps) {
       </div>
 
       {/* Right column: Öğrenme & Deneysel Ayarlar, Veri & Yedekleme */}
-      <div className="space-y-4">
+      <div className="min-w-0 space-y-4">
       {/* 2. Öğrenme & Deneysel Ayarlar */}
-      <section className="paper-card rounded-2xl p-4 sm:p-5">
+      <section className="paper-card min-w-0 rounded-2xl p-4 sm:p-5">
         <div className="mb-2 flex items-center gap-2">
           <Sliders className="h-5 w-5 text-ink" />
           <div>
@@ -938,7 +938,7 @@ export function SettingsView({ onToast }: SettingsViewProps) {
       </section>
 
       {/* 3. Veri & Yedekleme */}
-      <section className="paper-card rounded-2xl p-4 sm:p-5">
+      <section className="paper-card min-w-0 rounded-2xl p-4 sm:p-5">
         <div className="mb-3">
           <h2 className="font-serif text-lg font-semibold leading-tight text-ink">
             Veri &amp; Yedekleme
