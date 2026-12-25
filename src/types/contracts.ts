@@ -7,6 +7,8 @@ import type {
   SyncConfig,
   SyncStatus,
   VocabWord,
+  WordLevel,
+  WordStatus,
 } from './vocab';
 
 export type ActiveTab = 'deck' | 'review' | 'insights' | 'settings';
@@ -55,6 +57,12 @@ export interface ServerHealthResult {
   error?: string;
 }
 
+export interface LoadSeedDeckOptions {
+  level?: WordLevel;
+  status?: WordStatus;
+  shuffle?: boolean;
+}
+
 export interface VocabContextValue {
   words: VocabWord[];
   reviewLogs: ReviewLog[];
@@ -69,7 +77,7 @@ export interface VocabContextValue {
   recordReview: (params: RecordReviewParams) => Promise<void>;
   promoteWordToKnown: (id: string) => Promise<void>;
   updateSettings: (patch: Partial<AppSettings>) => Promise<void>;
-  loadSeedDeck: (words?: SeedWordInput[]) => Promise<number>;
+  loadSeedDeck: (words?: SeedWordInput[], options?: LoadSeedDeckOptions) => Promise<number>;
   exportBackupJson: () => string;
   importBackupJson: (json: string) => Promise<{ wordsImported: number; logsImported: number }>;
   resetAllData: () => Promise<void>;

@@ -1,0 +1,321 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="512" height="320" viewBox="0 0 512 320">
+  <defs>
+    <radialGradient id="parchmentBg" cx="50%" cy="46%" r="72%">
+      <stop offset="0%" stop-color="#F8F3E8"/>
+      <stop offset="68%" stop-color="#F3ECE0"/>
+      <stop offset="100%" stop-color="#E7DDC8"/>
+    </radialGradient>
+    <radialGradient id="amberHalo" cx="50%" cy="50%" r="50%">
+      <stop offset="0%" stop-color="#D89A38" stop-opacity="0.30"/>
+      <stop offset="62%" stop-color="#C87E2A" stop-opacity="0.12"/>
+      <stop offset="100%" stop-color="#C87E2A" stop-opacity="0"/>
+    </radialGradient>
+    <radialGradient id="emeraldWash" cx="50%" cy="50%" r="50%">
+      <stop offset="0%" stop-color="#2D7552" stop-opacity="0.22"/>
+      <stop offset="65%" stop-color="#5B8866" stop-opacity="0.10"/>
+      <stop offset="100%" stop-color="#5B8866" stop-opacity="0"/>
+    </radialGradient>
+    <radialGradient id="terraWash" cx="50%" cy="50%" r="50%">
+      <stop offset="0%" stop-color="#B8422C" stop-opacity="0.22"/>
+      <stop offset="70%" stop-color="#C4613B" stop-opacity="0.08"/>
+      <stop offset="100%" stop-color="#B8422C" stop-opacity="0"/>
+    </radialGradient>
+    <radialGradient id="pumpkinGrad" cx="38%" cy="32%" r="68%">
+      <stop offset="0%" stop-color="#DF7E45"/>
+      <stop offset="52%" stop-color="#C35030"/>
+      <stop offset="100%" stop-color="#8E3220"/>
+    </radialGradient>
+    <radialGradient id="gourdGrad" cx="35%" cy="30%" r="70%">
+      <stop offset="0%" stop-color="#E6BA62"/>
+      <stop offset="58%" stop-color="#C48628"/>
+      <stop offset="100%" stop-color="#8B5816"/>
+    </radialGradient>
+    <radialGradient id="appleRed" cx="34%" cy="30%" r="68%">
+      <stop offset="0%" stop-color="#D9684E"/>
+      <stop offset="55%" stop-color="#AE3828"/>
+      <stop offset="100%" stop-color="#762318"/>
+    </radialGradient>
+    <radialGradient id="appleGold" cx="35%" cy="30%" r="68%">
+      <stop offset="0%" stop-color="#EED180"/>
+      <stop offset="58%" stop-color="#C69130"/>
+      <stop offset="100%" stop-color="#8B631B"/>
+    </radialGradient>
+    <linearGradient id="basketBody" x1="0%" y1="0%" x2="100%" y2="10%">
+      <stop offset="0%" stop-color="#D5B37D"/>
+      <stop offset="32%" stop-color="#C69B61"/>
+      <stop offset="72%" stop-color="#A67A44"/>
+      <stop offset="100%" stop-color="#7E592E"/>
+    </linearGradient>
+    <linearGradient id="basketRim" x1="0%" y1="0%" x2="0%" y2="100%">
+      <stop offset="0%" stop-color="#E2C490"/>
+      <stop offset="50%" stop-color="#B98E56"/>
+      <stop offset="100%" stop-color="#8A6335"/>
+    </linearGradient>
+    <linearGradient id="wheatGrad" x1="0%" y1="100%" x2="0%" y2="0%">
+      <stop offset="0%" stop-color="#B5802B"/>
+      <stop offset="55%" stop-color="#D7A748"/>
+      <stop offset="100%" stop-color="#ECCD7C"/>
+    </linearGradient>
+    <radialGradient id="groundShadow" cx="50%" cy="50%" r="50%">
+      <stop offset="0%" stop-color="#5C4936" stop-opacity="0.34"/>
+      <stop offset="68%" stop-color="#7A654E" stop-opacity="0.14"/>
+      <stop offset="100%" stop-color="#7A654E" stop-opacity="0"/>
+    </radialGradient>
+    <filter id="paperGrain" x="0%" y="0%" width="100%" height="100%">
+      <feTurbulence type="fractalNoise" baseFrequency="0.72" numOctaves="3" seed="11" result="noise"/>
+      <feColorMatrix type="matrix" values="0 0 0 0 0.25  0 0 0 0 0.19  0 0 0 0 0.12  0 0 0 0.45 0" in="noise" result="tinted"/>
+    </filter>
+    <filter id="softWash" x="-25%" y="-25%" width="150%" height="150%">
+      <feGaussianBlur stdDeviation="8"/>
+    </filter>
+    <filter id="tinyBlur" x="-15%" y="-15%" width="130%" height="130%">
+      <feGaussianBlur stdDeviation="2.2"/>
+    </filter>
+  </defs>
+
+  <!-- Soft cream parchment backdrop -->
+  <rect width="512" height="320" fill="url(#parchmentBg)"/>
+
+  <!-- Atmospheric watercolor blooms -->
+  <g filter="url(#softWash)">
+    <ellipse cx="256" cy="176" rx="142" ry="86" fill="url(#amberHalo)"/>
+    <ellipse cx="176" cy="152" rx="68" ry="52" fill="url(#emeraldWash)"/>
+    <ellipse cx="342" cy="148" rx="64" ry="48" fill="url(#emeraldWash)"/>
+    <ellipse cx="242" cy="212" rx="88" ry="38" fill="url(#terraWash)"/>
+    <ellipse cx="204" cy="128" rx="46" ry="30" fill="#E3B15B" opacity="0.18"/>
+    <ellipse cx="316" cy="120" rx="48" ry="32" fill="#B8422C" opacity="0.10"/>
+  </g>
+
+  <!-- Grounded sepia wash shadow -->
+  <ellipse cx="256" cy="256" rx="134" ry="20" fill="url(#groundShadow)"/>
+  <ellipse cx="256" cy="254" rx="92" ry="11" fill="#4A3A2C" opacity="0.14" filter="url(#tinyBlur)"/>
+
+  <!-- Subtle distant field ink dashes -->
+  <g stroke="#8C7A65" stroke-width="0.9" stroke-linecap="round" opacity="0.35">
+    <path d="M112 246 Q142 243 166 247"/>
+    <path d="M342 248 Q372 244 402 247"/>
+    <path d="M132 258 Q154 256 174 259"/>
+    <path d="M332 260 Q358 258 386 261"/>
+    <path d="M188 271 Q236 274 282 271"/>
+  </g>
+
+  <!-- Arched wicker basket handle (behind produce) -->
+  <g stroke="#26201B" stroke-linecap="round" stroke-linejoin="round">
+    <path d="M184 166 C180 76, 332 76, 328 166" fill="none" stroke="#8C6335" stroke-width="11"/>
+    <path d="M184 166 C180 76, 332 76, 328 166" fill="none" stroke="#D3B079" stroke-width="5.5" transform="translate(0,-1.5)"/>
+    <path d="M184 166 C180 76, 332 76, 328 166" fill="none" stroke="#26201B" stroke-width="1.5"/>
+    <path d="M189 165 C186 85, 326 85, 323 165" fill="none" stroke="#26201B" stroke-width="1.15"/>
+    <!-- Twist marks along handle -->
+    <g stroke="#5B3F22" stroke-width="1.0" fill="none" opacity="0.72">
+      <path d="M184 142 L192 135"/><path d="M187 126 L195 119"/><path d="M194 112 L203 107"/>
+      <path d="M206 100 L215 96"/><path d="M222 92 L231 90"/><path d="M240 87 L249 87"/>
+      <path d="M258 87 L267 88"/><path d="M276 90 L285 93"/><path d="M292 96 L300 101"/>
+      <path d="M306 106 L313 113"/><path d="M316 119 L323 127"/><path d="M321 134 L328 143"/>
+    </g>
+  </g>
+
+  <!-- Golden wheat sheaves fanning left -->
+  <g stroke="#26201B" stroke-width="0.95" stroke-linecap="round" stroke-linejoin="round">
+    <path d="M208 170 C186 132, 158 106, 126 94" fill="none" stroke="#9B7228" stroke-width="2.0"/>
+    <path d="M214 166 C192 122, 168 92, 140 72" fill="none" stroke="#A67A2E" stroke-width="2.0"/>
+    <path d="M218 164 C198 118, 182 88, 164 62" fill="none" stroke="#8C6522" stroke-width="1.8"/>
+    <path d="M202 174 C174 146, 144 128, 114 124" fill="none" stroke="#9B7228" stroke-width="1.8"/>
+    <!-- Left wheat ears -->
+    <g fill="url(#wheatGrad)">
+      <ellipse cx="144" cy="101" rx="7" ry="3.2" transform="rotate(-155 144 101)"/>
+      <ellipse cx="136" cy="98" rx="6.5" ry="3" transform="rotate(-165 136 98)"/>
+      <ellipse cx="148" cy="109" rx="6.8" ry="3" transform="rotate(-140 148 109)"/>
+      <ellipse cx="155" cy="116" rx="6.5" ry="2.9" transform="rotate(-132 155 116)"/>
+      <ellipse cx="141" cy="110" rx="6" ry="2.7" transform="rotate(-175 141 110)"/>
+      <ellipse cx="152" cy="83" rx="7" ry="3.1" transform="rotate(-140 152 83)"/>
+      <ellipse cx="144" cy="77" rx="6.5" ry="3" transform="rotate(-148 144 77)"/>
+      <ellipse cx="159" cy="89" rx="6.6" ry="2.9" transform="rotate(-130 159 89)"/>
+      <ellipse cx="150" cy="92" rx="6" ry="2.7" transform="rotate(-168 150 92)"/>
+      <ellipse cx="164" cy="96" rx="6.4" ry="2.8" transform="rotate(-122 164 96)"/>
+      <ellipse cx="168" cy="70" rx="6.8" ry="3" transform="rotate(-122 168 70)"/>
+      <ellipse cx="174" cy="79" rx="6.4" ry="2.9" transform="rotate(-114 174 79)"/>
+      <ellipse cx="163" cy="78" rx="6" ry="2.7" transform="rotate(-150 163 78)"/>
+      <ellipse cx="178" cy="88" rx="6.2" ry="2.8" transform="rotate(-108 178 88)"/>
+      <ellipse cx="129" cy="126" rx="6.5" ry="2.9" transform="rotate(-170 129 126)"/>
+      <ellipse cx="138" cy="129" rx="6.4" ry="2.9" transform="rotate(-158 138 129)"/>
+      <ellipse cx="122" cy="125" rx="6" ry="2.6" transform="rotate(-180 122 125)"/>
+      <ellipse cx="147" cy="133" rx="6" ry="2.7" transform="rotate(-148 147 133)"/>
+    </g>
+    <!-- Delicate beard whiskers -->
+    <g stroke="#7A5A20" stroke-width="0.65" opacity="0.6">
+      <path d="M126 94 L112 89"/><path d="M140 72 L128 62"/><path d="M164 62 L156 48"/><path d="M114 124 L99 122"/>
+      <path d="M135 95 L122 86"/><path d="M148 76 L139 63"/><path d="M167 66 L163 52"/>
+    </g>
+  </g>
+
+  <!-- Golden wheat sheaves fanning right -->
+  <g stroke="#26201B" stroke-width="0.95" stroke-linecap="round" stroke-linejoin="round">
+    <path d="M304 170 C328 130, 356 106, 386 92" fill="none" stroke="#9B7228" stroke-width="2.0"/>
+    <path d="M298 164 C322 118, 344 88, 370 68" fill="none" stroke="#A67A2E" stroke-width="2.0"/>
+    <path d="M312 174 C338 146, 366 130, 396 124" fill="none" stroke="#9B7228" stroke-width="1.8"/>
+    <path d="M294 162 C310 116, 324 88, 340 58" fill="none" stroke="#8C6522" stroke-width="1.7"/>
+    <g fill="url(#wheatGrad)">
+      <ellipse cx="368" cy="100" rx="7" ry="3.2" transform="rotate(-24 368 100)"/>
+      <ellipse cx="377" cy="96" rx="6.5" ry="3" transform="rotate(-18 377 96)"/>
+      <ellipse cx="362" cy="108" rx="6.6" ry="3" transform="rotate(-38 362 108)"/>
+      <ellipse cx="371" cy="109" rx="6" ry="2.7" transform="rotate(-6 371 109)"/>
+      <ellipse cx="355" cy="116" rx="6.3" ry="2.8" transform="rotate(-46 355 116)"/>
+      <ellipse cx="358" cy="79" rx="6.9" ry="3.1" transform="rotate(-38 358 79)"/>
+      <ellipse cx="365" cy="73" rx="6.3" ry="2.9" transform="rotate(-30 365 73)"/>
+      <ellipse cx="350" cy="87" rx="6.4" ry="2.9" transform="rotate(-48 350 87)"/>
+      <ellipse cx="359" cy="89" rx="6" ry="2.7" transform="rotate(-14 359 89)"/>
+      <ellipse cx="342" cy="95" rx="6.2" ry="2.8" transform="rotate(-55 342 95)"/>
+      <ellipse cx="337" cy="68" rx="6.5" ry="2.9" transform="rotate(-58 337 68)"/>
+      <ellipse cx="332" cy="78" rx="6.2" ry="2.8" transform="rotate(-66 332 78)"/>
+      <ellipse cx="342" cy="77" rx="5.8" ry="2.6" transform="rotate(-34 342 77)"/>
+      <ellipse cx="381" cy="127" rx="6.4" ry="2.9" transform="rotate(-12 381 127)"/>
+      <ellipse cx="372" cy="130" rx="6.2" ry="2.8" transform="rotate(-22 372 130)"/>
+      <ellipse cx="389" cy="126" rx="5.8" ry="2.6" transform="rotate(-4 389 126)"/>
+    </g>
+    <g stroke="#7A5A20" stroke-width="0.65" opacity="0.6">
+      <path d="M386 92 L402 85"/><path d="M370 68 L382 57"/><path d="M340 58 L346 44"/><path d="M396 124 L411 121"/>
+      <path d="M374 92 L387 82"/><path d="M362 72 L370 58"/>
+    </g>
+  </g>
+
+  <!-- Emerald leafy stems tucked behind produce -->
+  <g stroke="#26201B" stroke-width="1.2" stroke-linecap="round" stroke-linejoin="round">
+    <path d="M204 166 C190 150, 174 148, 166 156 C178 166, 192 169, 204 166 Z" fill="#4E835C"/>
+    <path d="M168 156 L198 164" stroke="#284A32" stroke-width="0.8"/>
+    <path d="M242 132 C238 112, 248 98, 256 102 C258 116, 252 126, 242 132 Z" fill="#3B724E"/>
+    <path d="M254 104 L244 128" stroke="#24472F" stroke-width="0.8"/>
+    <path d="M312 164 C326 146, 344 144, 352 152 C338 164, 326 168, 312 164 Z" fill="#5D8D60"/>
+    <path d="M349 152 L318 162" stroke="#2C4E31" stroke-width="0.8"/>
+  </g>
+
+  <!-- Secondary ochre gourd peeking behind right -->
+  <g stroke="#26201B" stroke-width="1.35" stroke-linejoin="round">
+    <ellipse cx="292" cy="144" rx="31" ry="25" fill="url(#gourdGrad)"/>
+    <path d="M281 122 C276 138, 276 152, 282 166" fill="none" stroke="#6F4410" stroke-width="1.05" opacity="0.65"/>
+    <path d="M296 121 C294 136, 294 152, 297 167" fill="none" stroke="#6F4410" stroke-width="1.05" opacity="0.65"/>
+    <path d="M308 124 C314 138, 314 152, 307 165" fill="none" stroke="#6F4410" stroke-width="1.05" opacity="0.6"/>
+    <ellipse cx="283" cy="133" rx="6.5" ry="3.5" fill="#F8E2A6" opacity="0.45" stroke="none" transform="rotate(-18 283 133)"/>
+    <!-- Gourd stem -->
+    <path d="M292 120 C292 110, 299 106, 303 108 C302 112, 297 115, 296 121 Z" fill="#6D5A36"/>
+  </g>
+
+  <!-- Plump terracotta ribbed pumpkin (focal hero) -->
+  <g stroke="#26201B" stroke-width="1.5" stroke-linejoin="round">
+    <ellipse cx="230" cy="148" rx="38" ry="29" fill="url(#pumpkinGrad)"/>
+    <!-- Ribbed lobes -->
+    <ellipse cx="230" cy="148" rx="26" ry="28.5" fill="none" stroke="#6F2618" stroke-width="1.15" opacity="0.65"/>
+    <ellipse cx="230" cy="148" rx="13.5" ry="28.5" fill="none" stroke="#6F2618" stroke-width="1.15" opacity="0.6"/>
+    <path d="M204 128 C196 142, 198 160, 207 170" fill="none" stroke="#5A1E13" stroke-width="0.9" opacity="0.45"/>
+    <!-- Warm watercolor highlights -->
+    <ellipse cx="218" cy="135" rx="9" ry="4.5" fill="#F4B47B" opacity="0.44" stroke="none" transform="rotate(-22 218 135)"/>
+    <ellipse cx="233" cy="133" rx="5.5" ry="3" fill="#F4C28E" opacity="0.34" stroke="none"/>
+    <!-- Curling woody stem -->
+    <path d="M226 121 C224 108, 229 99, 238 97 C242 97, 241 103, 235 105 C232 107, 233 114, 234 121 Z" fill="#695335"/>
+    <path d="M235 106 C244 104, 250 110, 248 116" fill="none" stroke="#4E6F47" stroke-width="1.1" stroke-linecap="round"/>
+  </g>
+
+  <!-- Crisp overflowing apples inside rim -->
+  <g stroke="#26201B" stroke-width="1.35" stroke-linejoin="round">
+    <!-- Left golden apple -->
+    <path d="M189 162 C183 148, 194 139, 204 144 C213 139, 223 149, 217 165 C212 174, 194 174, 189 162 Z" fill="url(#appleGold)"/>
+    <ellipse cx="198" cy="152" rx="4.5" ry="2.6" fill="#FAF0BE" opacity="0.52" stroke="none" transform="rotate(-25 198 152)"/>
+    <path d="M204 144 C205 137, 208 134, 210 133" fill="none" stroke="#4A3622" stroke-width="1.2"/>
+    <!-- Center terracotta-red apple -->
+    <path d="M250 163 C244 147, 256 138, 267 143 C278 138, 289 149, 282 166 C276 176, 256 176, 250 163 Z" fill="url(#appleRed)"/>
+    <ellipse cx="260" cy="152" rx="5.2" ry="2.9" fill="#F6BFA6" opacity="0.48" stroke="none" transform="rotate(-22 260 152)"/>
+    <path d="M267 143 C267 136, 270 132, 272 131" fill="none" stroke="#4A3622" stroke-width="1.2"/>
+    <path d="M269 136 C276 131, 283 133, 285 138 C279 140, 273 139, 269 136 Z" fill="#4B7E52" stroke-width="0.9"/>
+    <!-- Right small red apple -->
+    <path d="M302 166 C298 154, 307 147, 315 151 C323 147, 332 155, 326 168 C321 176, 306 176, 302 166 Z" fill="url(#appleRed)"/>
+    <ellipse cx="310" cy="157" rx="4" ry="2.3" fill="#F4BDA3" opacity="0.45" stroke="none" transform="rotate(-20 310 157)"/>
+  </g>
+
+  <!-- Woven wicker harvest basket body -->
+  <g stroke="#26201B" stroke-linecap="round" stroke-linejoin="round">
+    <path d="M167 166 L345 166 L326 244 C322 254, 304 257, 256 257 C208 257, 190 254, 186 244 Z" fill="url(#basketBody)" stroke-width="1.6"/>
+    <!-- Subtle shadow right side of basket -->
+    <path d="M268 166 L345 166 L326 244 C322 254, 304 257, 268 257 Z" fill="#5A3D1E" opacity="0.16" stroke="none"/>
+    <!-- Horizontal weave strips -->
+    <g fill="none" stroke="#5A3D1E" stroke-width="1.05" opacity="0.72">
+      <path d="M171 182 Q256 189 341 182"/>
+      <path d="M175 198 Q256 205 337 198"/>
+      <path d="M178 214 Q256 221 334 214"/>
+      <path d="M182 230 Q256 237 330 230"/>
+      <path d="M186 244 Q256 250 326 244"/>
+    </g>
+    <!-- Alternating wicker highlight flecks -->
+    <g fill="none" stroke="#EED6A4" stroke-width="1.0" opacity="0.42">
+      <path d="M182 178 Q194 179 204 179"/><path d="M218 180 Q232 181 244 181"/><path d="M258 181 Q270 181 282 180"/>
+      <path d="M196 194 Q210 195 222 195"/><path d="M236 196 Q250 197 264 196"/><path d="M278 195 Q290 194 302 194"/>
+      <path d="M186 210 Q198 211 210 211"/><path d="M224 212 Q238 213 250 213"/><path d="M264 213 Q276 212 288 211"/>
+      <path d="M202 226 Q216 227 228 227"/><path d="M242 228 Q256 229 268 228"/><path d="M282 227 Q294 226 306 225"/>
+    </g>
+    <!-- Vertical warp ribs -->
+    <g fill="none" stroke="#3D2B18" stroke-width="1.15" opacity="0.62">
+      <path d="M186 168 L200 250"/><path d="M205 168 L215 253"/><path d="M224 168 L230 255"/>
+      <path d="M244 168 L246 256"/><path d="M264 168 L262 256"/><path d="M284 168 L279 255"/>
+      <path d="M304 168 L295 253"/><path d="M324 168 L311 250"/>
+    </g>
+    <!-- Cross-hatch ink shadow along right edge -->
+    <g stroke="#26201B" stroke-width="0.7" opacity="0.40">
+      <path d="M308 176 L334 188"/><path d="M305 190 L331 202"/><path d="M301 206 L327 218"/><path d="M297 222 L323 234"/>
+      <path d="M294 236 L318 247"/>
+    </g>
+    <!-- Thick braided rim -->
+    <path d="M161 164 C161 157, 178 156, 256 156 C334 156, 351 157, 351 164 C351 171, 334 174, 256 174 C178 174, 161 171, 161 164 Z" fill="url(#basketRim)" stroke-width="1.55"/>
+    <g fill="none" stroke="#5A3D1E" stroke-width="1.05" opacity="0.7">
+      <path d="M174 158 L168 170"/><path d="M192 157 L186 171"/><path d="M210 157 L204 172"/>
+      <path d="M228 156 L222 172"/><path d="M246 156 L240 173"/><path d="M264 156 L258 173"/>
+      <path d="M282 156 L276 173"/><path d="M300 157 L294 172"/><path d="M318 157 L312 171"/>
+      <path d="M336 158 L330 170"/>
+    </g>
+  </g>
+
+  <!-- Foreground fallen crisp apples -->
+  <g stroke="#26201B" stroke-width="1.35" stroke-linejoin="round">
+    <!-- Left red apple on ground -->
+    <ellipse cx="164" cy="264" rx="19" ry="5" fill="#4A3A2C" opacity="0.22" stroke="none"/>
+    <path d="M148 250 C142 237, 154 229, 164 233 C174 229, 185 239, 179 253 C173 263, 154 263, 148 250 Z" fill="url(#appleRed)"/>
+    <ellipse cx="157" cy="240" rx="4.5" ry="2.5" fill="#F8C6AC" opacity="0.48" stroke="none" transform="rotate(-24 157 240)"/>
+    <path d="M164 233 C165 227, 168 224, 170 223" fill="none" stroke="#4A3622" stroke-width="1.15"/>
+    <!-- Right golden apple on ground -->
+    <ellipse cx="348" cy="261" rx="16" ry="4.5" fill="#4A3A2C" opacity="0.20" stroke="none"/>
+    <path d="M335 249 C330 237, 340 231, 348 234 C357 231, 366 239, 361 251 C356 260, 340 260, 335 249 Z" fill="url(#appleGold)"/>
+    <ellipse cx="343" cy="241" rx="4" ry="2.2" fill="#FBF2CA" opacity="0.52" stroke="none" transform="rotate(-22 343 241)"/>
+    <path d="M348 234 C349 229, 352 226, 353 225" fill="none" stroke="#4A3622" stroke-width="1.1"/>
+  </g>
+
+  <!-- Autumn leaves draping basket & resting on parchment -->
+  <g stroke="#26201B" stroke-width="1.05" stroke-linejoin="round" stroke-linecap="round">
+    <!-- Terracotta maple-like leaf left foreground -->
+    <path d="M196 263 C190 256, 184 257, 182 252 C188 250, 190 245, 195 249 C198 242, 203 241, 205 247 C210 246, 212 251, 208 254 C211 259, 204 261, 199 262 Z" fill="#C65132"/>
+    <path d="M195 249 L198 262 M186 253 L197 259 M206 252 L198 259" stroke="#5A2314" stroke-width="0.7" fill="none"/>
+    <!-- Amber drifting leaf upper left -->
+    <path d="M116 164 C112 156, 120 148, 129 149 C128 158, 122 164, 116 164 Z" fill="#D59A3A" transform="rotate(-14 122 156)"/>
+    <path d="M116 163 L128 150" stroke="#6E4A14" stroke-width="0.75" transform="rotate(-14 122 156)"/>
+    <!-- Emerald oak-like leaf right ground -->
+    <path d="M312 260 C318 251, 329 250, 333 255 C327 262, 319 264, 312 260 Z" fill="#3E7652"/>
+    <path d="M314 259 L331 255" stroke="#21442D" stroke-width="0.75"/>
+    <!-- Small drifting russet leaf upper right -->
+    <path d="M390 156 C388 148, 396 142, 405 144 C402 152, 396 156, 390 156 Z" fill="#BD4B2E" transform="rotate(18 397 150)"/>
+    <path d="M391 155 L403 145" stroke="#612214" stroke-width="0.7" transform="rotate(18 397 150)"/>
+    <!-- Tiny golden leaf tucked over left basket rim -->
+    <path d="M174 176 C168 182, 166 190, 173 196 C181 190, 183 181, 174 176 Z" fill="#D8A03F"/>
+    <path d="M174 178 L173 194" stroke="#6E4A14" stroke-width="0.7"/>
+  </g>
+
+  <!-- Delicate watercolor spatters -->
+  <g opacity="0.38">
+    <circle cx="110" cy="188" r="2.2" fill="#B8422C"/>
+    <circle cx="122" cy="196" r="1.4" fill="#C69130"/>
+    <circle cx="388" cy="184" r="2.1" fill="#1F6E4A"/>
+    <circle cx="404" cy="198" r="1.3" fill="#B47318"/>
+    <circle cx="378" cy="222" r="1.6" fill="#B8422C"/>
+    <circle cx="136" cy="226" r="1.8" fill="#8C7A65"/>
+    <circle cx="290" cy="64" r="1.5" fill="#C69130"/>
+    <circle cx="212" cy="58" r="1.8" fill="#B8422C" opacity="0.6"/>
+  </g>
+
+  <!-- Subtle paper grain overlay -->
+  <rect width="512" height="320" filter="url(#paperGrain)" opacity="0.035" pointer-events="none"/>
+</svg>

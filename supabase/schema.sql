@@ -15,6 +15,8 @@ create table if not exists public.words (
   example_sentence text,
   example_translation text,
   mnemonic text,
+  level text,
+  image_url text,
   tags text[] not null default '{}'::text[],
   status text not null default 'new' check (status in ('new', 'learning', 'known')),
   strength integer not null default 100,
@@ -28,6 +30,10 @@ create table if not exists public.words (
   deleted_at timestamptz,
   primary key (user_id, id)
 );
+
+-- Idempotent migrations for existing tables
+alter table public.words add column if not exists level text;
+alter table public.words add column if not exists image_url text;
 
 create table if not exists public.review_logs (
   id text not null,

@@ -1,0 +1,109 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="512" height="320" viewBox="0 0 512 320">
+  <defs>
+    <radialGradient id="parchment" cx="50%" cy="48%" r="72%">
+      <stop offset="0%" stop-color="#FAF6EE"/>
+      <stop offset="70%" stop-color="#F6F1E7"/>
+      <stop offset="100%" stop-color="#EAE1CE"/>
+    </radialGradient>
+    <filter id="paperGrain" x="0%" y="0%" width="100%" height="100%">
+      <feTurbulence type="fractalNoise" baseFrequency="0.74" numOctaves="3" seed="31" result="noise"/>
+      <feColorMatrix type="saturate" values="0" in="noise"/>
+    </filter>
+    <filter id="washSoft" x="-30%" y="-30%" width="160%" height="160%">
+      <feGaussianBlur stdDeviation="16"/>
+    </filter>
+    <filter id="washLight" x="-25%" y="-25%" width="150%" height="150%">
+      <feGaussianBlur stdDeviation="6"/>
+    </filter>
+    <radialGradient id="poolWash" cx="50%" cy="50%" r="50%">
+      <stop offset="0%" stop-color="#3F6D78" stop-opacity="0.34"/>
+      <stop offset="60%" stop-color="#5A7280" stop-opacity="0.22"/>
+      <stop offset="100%" stop-color="#5A7280" stop-opacity="0"/>
+    </radialGradient>
+    <radialGradient id="amberDrop" cx="38%" cy="32%" r="65%">
+      <stop offset="0%" stop-color="#F9E3B2"/>
+      <stop offset="42%" stop-color="#D4922A"/>
+      <stop offset="100%" stop-color="#8C5312"/>
+    </radialGradient>
+    <radialGradient id="amberGlow" cx="50%" cy="50%" r="50%">
+      <stop offset="0%" stop-color="#E5B05A" stop-opacity="0.45"/>
+      <stop offset="100%" stop-color="#B47318" stop-opacity="0"/>
+    </radialGradient>
+  </defs>
+
+  <rect width="512" height="320" fill="url(#parchment)"/>
+
+  <!-- Atmospheric washes -->
+  <ellipse cx="256" cy="216" rx="194" ry="66" fill="url(#poolWash)" filter="url(#washSoft)"/>
+  <ellipse cx="256" cy="122" rx="64" ry="52" fill="url(#amberGlow)" filter="url(#washSoft)"/>
+  <ellipse cx="256" cy="216" rx="92" ry="26" fill="#1F6E4A" opacity="0.14" filter="url(#washLight)"/>
+
+  <!-- Subtle falling motion trail above the suspended drop -->
+  <g fill="none" stroke-linecap="round">
+    <line x1="256" y1="38" x2="256" y2="86" stroke="#8C7A65" stroke-width="1.2" stroke-dasharray="2 7" opacity="0.58"/>
+    <line x1="256" y1="158" x2="256" y2="206" stroke="#B47318" stroke-width="1.1" stroke-dasharray="2 6" opacity="0.48"/>
+  </g>
+  <!-- Small trailing micro-droplets in suspension -->
+  <g fill="url(#amberDrop)" stroke="#26201B" stroke-width="0.9">
+    <circle cx="256" cy="60" r="2.2" opacity="0.72"/>
+    <circle cx="256" cy="76" r="3.4" opacity="0.86"/>
+  </g>
+
+  <!-- Calm elliptical pool surface & delayed echo ripples -->
+  <ellipse cx="256" cy="216" rx="166" ry="44" fill="#5A7280" opacity="0.16"/>
+  <!-- Outer echo rings (widening, fading with delay) -->
+  <ellipse cx="256" cy="216" rx="158" ry="41" fill="none" stroke="#5A7280" stroke-width="1.1" stroke-dasharray="10 6 4 6" opacity="0.34"/>
+  <ellipse cx="256" cy="216" rx="128" ry="33" fill="none" stroke="#26201B" stroke-width="1.2" stroke-dasharray="18 5 6 5" opacity="0.46"/>
+  <ellipse cx="256" cy="216" rx="98" ry="25" fill="none" stroke="#1F6E4A" stroke-width="1.5" opacity="0.58"/>
+  <ellipse cx="256" cy="216" rx="68" ry="17" fill="none" stroke="#26201B" stroke-width="1.6" opacity="0.76"/>
+  <ellipse cx="256" cy="216" rx="40" ry="10" fill="none" stroke="#B47318" stroke-width="1.8" opacity="0.88"/>
+  <ellipse cx="256" cy="216" rx="18" ry="4.5" fill="#1F6E4A" opacity="0.22" stroke="#26201B" stroke-width="1.2"/>
+
+  <!-- Subtle echo tick arcs indicating delayed pulse intervals -->
+  <g fill="none" stroke="#B8422C" stroke-linecap="round" opacity="0.55">
+    <path d="M126,216 C126,204 132,194 142,188" stroke-width="1.1"/>
+    <path d="M386,216 C386,204 380,194 370,188" stroke-width="1.1"/>
+    <path d="M162,216 C162,208 167,201 174,196" stroke-width="1.1"/>
+    <path d="M350,216 C350,208 345,201 338,196" stroke-width="1.1"/>
+  </g>
+
+  <!-- Faint submerged reflection of suspended drop -->
+  <path d="M256,258 C248,250 242,242 246,232 C249,226 263,226 266,232 C270,242 264,250 256,258 Z" fill="#B47318" opacity="0.18" filter="url(#washLight)"/>
+
+  <!-- Suspended crown splash hint / ghostly anticipation arc -->
+  <path d="M236,210 C244,202 268,202 276,210" fill="none" stroke="#5A7280" stroke-width="1.0" stroke-dasharray="3 4" opacity="0.55"/>
+
+  <!-- Soft outer pause rings floating around the suspended amber drop -->
+  <g fill="none" stroke="#B47318" stroke-linecap="round" opacity="0.34">
+    <circle cx="256" cy="128" r="32" stroke-width="0.9" stroke-dasharray="4 6"/>
+    <circle cx="256" cy="128" r="46" stroke-width="0.7" stroke-dasharray="2 8"/>
+  </g>
+
+  <!-- Main luminous amber droplet suspended mid-air -->
+  <g transform="translate(256,126)">
+    <path d="M0,-34 C6,-18 22,-4 22,12 C22,25 12,34 0,34 C-12,34 -22,25 -22,12 C-22,-4 -6,-18 0,-34 Z" fill="url(#amberDrop)" stroke="#26201B" stroke-width="1.9" stroke-linejoin="round"/>
+    <!-- Internal emerald-amber refraction -->
+    <path d="M-12,14 C-10,23 -3,27 6,25 C12,24 16,19 15,12 C11,18 2,21 -12,14 Z" fill="#1F6E4A" opacity="0.28"/>
+    <!-- Crisp cream specular highlight -->
+    <path d="M-8,2 C-12,10 -11,18 -6,23" fill="none" stroke="#FFF9EC" stroke-width="3.2" stroke-linecap="round" opacity="0.78"/>
+    <circle cx="-6" cy="-4" r="2.2" fill="#FFF9EC" opacity="0.9"/>
+  </g>
+
+  <!-- Side poetic sand-pause marks (delicate watercolor pebbles on water edge) -->
+  <g stroke="#26201B" stroke-width="0.9" fill="#8C7A65" opacity="0.45">
+    <ellipse cx="102" cy="238" rx="7" ry="2.6"/>
+    <ellipse cx="116" cy="242" rx="4" ry="1.6"/>
+    <ellipse cx="404" cy="236" rx="8" ry="2.8"/>
+    <ellipse cx="390" cy="244" rx="4.5" ry="1.8"/>
+  </g>
+
+  <!-- Delicate ink cross-hatch horizon whispers -->
+  <g stroke="#5A7280" stroke-width="0.8" stroke-linecap="round" opacity="0.4">
+    <line x1="88" y1="216" x2="112" y2="216"/>
+    <line x1="400" y1="216" x2="424" y2="216"/>
+    <line x1="158" y1="258" x2="196" y2="258"/>
+    <line x1="316" y1="258" x2="354" y2="258"/>
+  </g>
+
+  <rect width="512" height="320" filter="url(#paperGrain)" opacity="0.035" pointer-events="none"/>
+</svg>

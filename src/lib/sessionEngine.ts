@@ -1,4 +1,4 @@
-import type { VocabWord } from '../types/vocab';
+import type { VocabWord, WordLevel } from '../types/vocab';
 import { isNeedsRefresh } from './decay';
 
 export type ReviewDeckFilter = 'all' | 'learning' | 'known' | 'decay' | 'new';
@@ -26,8 +26,12 @@ export function buildReviewQueue(
   filter: ReviewDeckFilter,
   baseHalfLifeDays: number,
   now: number = Date.now(),
+  levelFilter: WordLevel | 'all' = 'all',
 ): string[] {
-  const active = words.filter((word) => !word.deletedAt);
+  let active = words.filter((word) => !word.deletedAt);
+  if (levelFilter !== 'all') {
+    active = active.filter((word) => word.level === levelFilter);
+  }
 
   let filtered: VocabWord[];
   switch (filter) {

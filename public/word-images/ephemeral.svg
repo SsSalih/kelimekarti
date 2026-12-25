@@ -1,0 +1,275 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="512" height="320" viewBox="0 0 512 320">
+  <defs>
+    <radialGradient id="parchment" cx="50%" cy="48%" r="65%">
+      <stop offset="0%" stop-color="#F6F1E7" />
+      <stop offset="68%" stop-color="#F1EADF" />
+      <stop offset="100%" stop-color="#EAE1CE" />
+    </radialGradient>
+
+    <filter id="paperGrain" x="0%" y="0%" width="100%" height="100%">
+      <feTurbulence type="fractalNoise" baseFrequency="0.82" numOctaves="4" stitchTiles="stitch" result="noise" />
+      <feColorMatrix type="matrix" values="0.33 0.33 0.33 0 0  0.33 0.33 0.33 0 0  0.33 0.33 0.33 0 0  0 0 0 1 0" in="noise" result="gray" />
+    </filter>
+
+    <filter id="softWash" x="-25%" y="-25%" width="150%" height="150%">
+      <feGaussianBlur stdDeviation="14" />
+    </filter>
+
+    <filter id="mistBlur" x="-30%" y="-30%" width="160%" height="160%">
+      <feGaussianBlur stdDeviation="7" />
+    </filter>
+
+    <filter id="tinyBlur" x="-25%" y="-25%" width="150%" height="150%">
+      <feGaussianBlur stdDeviation="2.4" />
+    </filter>
+
+    <radialGradient id="goldenMist" cx="50%" cy="48%" r="50%">
+      <stop offset="0%" stop-color="#E5BA63" stop-opacity="0.48" />
+      <stop offset="45%" stop-color="#D9A34D" stop-opacity="0.24" />
+      <stop offset="80%" stop-color="#C88E56" stop-opacity="0.08" />
+      <stop offset="100%" stop-color="#F6F1E7" stop-opacity="0" />
+    </radialGradient>
+
+    <radialGradient id="blushWash" cx="50%" cy="50%" r="50%">
+      <stop offset="0%" stop-color="#D97B6A" stop-opacity="0.30" />
+      <stop offset="60%" stop-color="#B8422C" stop-opacity="0.11" />
+      <stop offset="100%" stop-color="#F6F1E7" stop-opacity="0" />
+    </radialGradient>
+
+    <radialGradient id="slateWash" cx="50%" cy="50%" r="50%">
+      <stop offset="0%" stop-color="#5A7280" stop-opacity="0.20" />
+      <stop offset="70%" stop-color="#5A7280" stop-opacity="0.05" />
+      <stop offset="100%" stop-color="#F6F1E7" stop-opacity="0" />
+    </radialGradient>
+
+    <linearGradient id="petalMain" x1="15%" y1="15%" x2="88%" y2="85%">
+      <stop offset="0%" stop-color="#F8EBE6" />
+      <stop offset="32%" stop-color="#EFC6BA" />
+      <stop offset="70%" stop-color="#D78A7A" />
+      <stop offset="100%" stop-color="#B8422C" stop-opacity="0.88" />
+    </linearGradient>
+
+    <linearGradient id="petalUnderside" x1="0%" y1="0%" x2="100%" y2="100%">
+      <stop offset="0%" stop-color="#C96A58" stop-opacity="0.85" />
+      <stop offset="55%" stop-color="#A84C3B" stop-opacity="0.8" />
+      <stop offset="100%" stop-color="#8C7A65" stop-opacity="0.7" />
+    </linearGradient>
+
+    <linearGradient id="petalHighlight" x1="0%" y1="0%" x2="100%" y2="40%">
+      <stop offset="0%" stop-color="#FFF9F2" stop-opacity="0.85" />
+      <stop offset="60%" stop-color="#F8E2D8" stop-opacity="0.35" />
+      <stop offset="100%" stop-color="#EFC6BA" stop-opacity="0" />
+    </linearGradient>
+
+    <radialGradient id="dewBody" cx="38%" cy="32%" r="65%">
+      <stop offset="0%" stop-color="#FFFFFF" stop-opacity="0.96" />
+      <stop offset="22%" stop-color="#EBF3F4" stop-opacity="0.82" />
+      <stop offset="55%" stop-color="#9EB7BF" stop-opacity="0.46" />
+      <stop offset="82%" stop-color="#C98A54" stop-opacity="0.58" />
+      <stop offset="100%" stop-color="#4B5B61" stop-opacity="0.72" />
+    </radialGradient>
+
+    <radialGradient id="dewCaustic" cx="65%" cy="76%" r="36%">
+      <stop offset="0%" stop-color="#FFF2CE" stop-opacity="0.92" />
+      <stop offset="55%" stop-color="#E8B968" stop-opacity="0.52" />
+      <stop offset="100%" stop-color="#B47318" stop-opacity="0" />
+    </radialGradient>
+
+    <linearGradient id="branchGrad" x1="0%" y1="0%" x2="100%" y2="100%">
+      <stop offset="0%" stop-color="#6E5A47" />
+      <stop offset="60%" stop-color="#8C7A65" />
+      <stop offset="100%" stop-color="#5B4837" />
+    </linearGradient>
+
+    <linearGradient id="driftRibbon" x1="0%" y1="50%" x2="100%" y2="50%">
+      <stop offset="0%" stop-color="#F6F1E7" stop-opacity="0" />
+      <stop offset="30%" stop-color="#E8BC66" stop-opacity="0.36" />
+      <stop offset="68%" stop-color="#F4DEAE" stop-opacity="0.44" />
+      <stop offset="100%" stop-color="#F6F1E7" stop-opacity="0" />
+    </linearGradient>
+  </defs>
+
+  <!-- Parchment background -->
+  <rect width="512" height="320" fill="url(#parchment)" />
+
+  <!-- Soft translucent watercolor washes -->
+  <g filter="url(#softWash)">
+    <ellipse cx="268" cy="158" rx="165" ry="96" fill="url(#goldenMist)" />
+    <ellipse cx="202" cy="112" rx="95" ry="62" fill="url(#blushWash)" />
+    <ellipse cx="348" cy="206" rx="108" ry="52" fill="url(#slateWash)" />
+    <ellipse cx="252" cy="248" rx="115" ry="26" fill="#B47318" fill-opacity="0.10" />
+    <ellipse cx="145" cy="96" rx="58" ry="38" fill="#1F6E4A" fill-opacity="0.06" />
+  </g>
+
+  <!-- Soft golden mist ribbons floating across the sky -->
+  <g filter="url(#mistBlur)" opacity="0.8">
+    <path d="M98,196 C158,172 212,216 286,184 C340,160 392,188 432,162" fill="none" stroke="url(#driftRibbon)" stroke-width="18" stroke-linecap="round" />
+    <path d="M116,132 C178,108 242,146 312,118 C356,100 398,118 426,96" fill="none" stroke="url(#driftRibbon)" stroke-width="14" stroke-linecap="round" />
+    <path d="M148,242 C214,228 288,256 364,230" fill="none" stroke="#F4DFAF" stroke-opacity="0.45" stroke-width="12" stroke-linecap="round" />
+  </g>
+
+  <!-- Distant blurred falling petals (depth of field) -->
+  <g filter="url(#tinyBlur)" opacity="0.58">
+    <path d="M378,76 C392,66 408,74 405,86 C396,94 380,92 374,84 C373,80 375,78 378,76 Z" fill="#E6A99B" transform="rotate(-22 390 80)" />
+    <path d="M138,214 C150,206 164,214 162,226 C152,232 138,230 134,222 Z" fill="#DF9A8B" transform="rotate(28 148 220)" />
+    <path d="M398,202 C408,196 420,201 418,210 C410,217 400,214 395,208 Z" fill="#E9B8AC" transform="rotate(-38 406 205)" />
+    <path d="M294,64 C302,58 312,62 310,70 C303,76 294,74 291,68 Z" fill="#D98B7A" transform="rotate(14 300 66)" />
+  </g>
+
+  <!-- Delicate cherry blossom branch entering gently from upper-left -->
+  <g id="branch">
+    <path d="M84,54 C112,68 134,80 162,92 C178,98 192,102 204,104" fill="none" stroke="#26201B" stroke-width="5.2" stroke-linecap="round" stroke-opacity="0.14" transform="translate(1,3)" />
+    <path d="M84,54 C112,68 134,80 162,92 C178,98 192,102 204,104" fill="none" stroke="url(#branchGrad)" stroke-width="4.6" stroke-linecap="round" />
+    <path d="M84,54 C112,68 134,80 162,92 C178,98 192,102 204,104" fill="none" stroke="#26201B" stroke-width="1.35" stroke-linecap="round" stroke-linejoin="round" />
+    <!-- Secondary twig -->
+    <path d="M132,78 C140,66 150,58 164,53" fill="none" stroke="#8C7A65" stroke-width="2.4" stroke-linecap="round" />
+    <path d="M132,78 C140,66 150,58 164,53" fill="none" stroke="#26201B" stroke-width="1.05" stroke-linecap="round" />
+    <!-- Branch bark ticks -->
+    <path d="M102,61 L108,65 M118,70 L125,73 M146,85 L154,88 M174,97 L180,99" stroke="#26201B" stroke-width="0.8" stroke-linecap="round" opacity="0.65" />
+
+    <!-- Small emerging emerald-sepia leaf buds -->
+    <path d="M164,53 C170,46 179,45 182,50 C177,55 170,56 164,53 Z" fill="#1F6E4A" fill-opacity="0.62" stroke="#26201B" stroke-width="0.9" stroke-linejoin="round" />
+    <path d="M192,100 C197,94 205,92 209,97 C204,103 197,104 192,100 Z" fill="#1F6E4A" fill-opacity="0.58" stroke="#26201B" stroke-width="0.9" stroke-linejoin="round" />
+
+    <!-- Soft small background blossom cluster on branch -->
+    <g transform="translate(152,80) rotate(-14)" opacity="0.92">
+      <path d="M0,0 C-10,-8 -14,-20 -4,-23 C2,-20 5,-10 0,0 Z" fill="#F4DAD1" stroke="#26201B" stroke-width="0.85" stroke-linejoin="round" />
+      <path d="M0,0 C8,-11 19,-13 21,-3 C17,3 7,5 0,0 Z" fill="#EFC3B6" stroke="#26201B" stroke-width="0.85" stroke-linejoin="round" />
+      <path d="M0,0 C11,6 13,17 4,19 C-2,15 -4,6 0,0 Z" fill="#F7E4DD" stroke="#26201B" stroke-width="0.85" stroke-linejoin="round" />
+      <path d="M0,0 C-8,11 -18,12 -20,2 C-15,-3 -6,-4 0,0 Z" fill="#EBBAB0" stroke="#26201B" stroke-width="0.85" stroke-linejoin="round" />
+      <circle cx="0" cy="0" r="2.8" fill="#B47318" fill-opacity="0.85" stroke="#26201B" stroke-width="0.7" />
+      <path d="M0,0 L-5,-8 M0,0 L6,-7 M0,0 L7,3 M0,0 L-6,5 M0,0 L1,-10" stroke="#26201B" stroke-width="0.55" stroke-linecap="round" />
+      <circle cx="-5" cy="-8" r="1" fill="#E3B24E" />
+      <circle cx="6" cy="-7" r="1" fill="#E3B24E" />
+      <circle cx="7" cy="3" r="1" fill="#E3B24E" />
+      <circle cx="-6" cy="5" r="1" fill="#E3B24E" />
+      <circle cx="1" cy="-10" r="1" fill="#E3B24E" />
+    </g>
+
+    <!-- Delicate closed pink bud -->
+    <g transform="translate(120,73) rotate(-32)">
+      <path d="M0,0 C-4,3 -6,8 -4,12 C-1,10 2,6 0,0 Z" fill="#8C7A65" stroke="#26201B" stroke-width="0.8" />
+      <path d="M-3,10 C-6,17 -2,24 2,24 C6,21 6,14 2,9 Z" fill="#D97F6E" stroke="#26201B" stroke-width="0.9" stroke-linejoin="round" />
+    </g>
+  </g>
+
+  <!-- Subtle drifting motion arcs (showing the petal's slow descent) -->
+  <g fill="none" stroke="#8C7A65" stroke-linecap="round" opacity="0.48">
+    <path d="M214,96 C230,114 236,132 232,148" stroke-width="1" stroke-dasharray="2.5 5" />
+    <path d="M224,90 C248,108 258,128 256,148" stroke-width="0.8" stroke-dasharray="2 6" />
+    <path d="M328,124 C344,142 350,162 342,178" stroke-width="0.9" stroke-dasharray="2 5.5" />
+  </g>
+
+  <!-- Soft ambient shadow below drifting petal -->
+  <ellipse cx="268" cy="248" rx="76" ry="12" fill="#8C7A65" fill-opacity="0.13" filter="url(#mistBlur)" />
+
+  <!-- HERO: Cupped falling cherry blossom petal -->
+  <g id="hero-petal" transform="translate(262,188) rotate(-8)">
+    <!-- Curved underside lip visible along right/back -->
+    <path d="M-98,-10 C-68,26 -14,38 42,26 C78,18 102,-2 110,-22 C102,-8 82,12 46,20 C-8,32 -64,20 -98,-10 Z" fill="url(#petalUnderside)" stroke="#26201B" stroke-width="1.2" stroke-linejoin="round" />
+
+    <!-- Main petal body with subtle sakura notch on left edge -->
+    <path d="M-104,-14 C-96,-34 -68,-44 -34,-38 C-4,-33 24,-22 52,-26 C78,-30 98,-26 110,-22 C104,-2 84,18 46,24 C-6,33 -60,25 -88,6 C-96,1 -100,-2 -96,-8 C-102,-9 -106,-11 -104,-14 Z" fill="url(#petalMain)" stroke="#26201B" stroke-width="1.65" stroke-linecap="round" stroke-linejoin="round" />
+
+    <!-- Creamy top rim highlight -->
+    <path d="M-94,-16 C-80,-31 -54,-38 -22,-32 C8,-26 36,-18 68,-21 C82,-22 94,-22 102,-20 C84,-16 58,-12 24,-15 C-14,-19 -54,-24 -82,-10 Z" fill="url(#petalHighlight)" />
+
+    <!-- Delicate curved inner veins radiating from base (right) -->
+    <g fill="none" stroke="#8C3E31" stroke-linecap="round" opacity="0.46">
+      <path d="M100,-18 C64,-12 20,-10 -34,-20 C-60,-25 -80,-24 -94,-19" stroke-width="0.9" />
+      <path d="M100,-18 C62,-6 14,4 -42,2 C-66,1 -82,-2 -93,-6" stroke-width="1.05" />
+      <path d="M100,-18 C68,-2 26,14 -24,18 C-48,20 -68,16 -82,10" stroke-width="0.85" />
+      <path d="M96,-19 C64,-18 28,-22 -8,-28" stroke-width="0.7" />
+      <path d="M92,-14 C56,4 22,18 -4,24" stroke-width="0.7" />
+    </g>
+
+    <!-- Soft cross-hatching along shaded lower curve -->
+    <g stroke="#26201B" stroke-width="0.65" stroke-linecap="round" opacity="0.32">
+      <path d="M-56,16 L-48,22 M-46,18 L-37,24 M-36,20 L-26,26 M-24,21 L-15,27 M-12,21 L-4,26 M2,20 L10,25 M16,18 L24,23 M30,16 L38,21 M44,12 L52,17 M58,7 L66,12 M72,1 L79,6" />
+    </g>
+
+    <!-- Delicate base tip accent -->
+    <path d="M94,-22 C102,-21 108,-22 112,-23 C109,-18 104,-14 96,-13" fill="#B8422C" fill-opacity="0.45" stroke="#26201B" stroke-width="1.1" stroke-linecap="round" stroke-linejoin="round" />
+
+    <!-- Translucent drop shadow pooled gently under the dewdrop -->
+    <ellipse cx="4" cy="4" rx="26" ry="9.5" fill="#6F2E22" fill-opacity="0.28" />
+    <ellipse cx="9" cy="5.5" rx="18" ry="6" fill="#FFF3D6" fill-opacity="0.42" />
+
+    <!-- Crisp contact shadow rim right beneath dewdrop -->
+    <path d="M-21,2 C-11,10 13,11 26,1" fill="none" stroke="#4D1F17" stroke-width="1.8" stroke-linecap="round" opacity="0.48" />
+
+    <!-- HERO: Glistening morning dewdrop -->
+    <g id="dewdrop" transform="translate(2,-18)">
+      <!-- Subtle soft halo around the glistening drop -->
+      <circle cx="0" cy="0" r="30" fill="#FFF5DA" fill-opacity="0.22" filter="url(#tinyBlur)" />
+
+      <!-- Slightly flattened spherical drop resting organically on the petal -->
+      <path d="M-25,4 C-25,-12 -14,-25 0,-25 C14,-25 25,-12 25,4 C25,16 14,22 0,22 C-14,22 -25,16 -25,4 Z" fill="url(#dewBody)" />
+
+      <!-- Warm golden internal refraction caustic -->
+      <path d="M-19,5 C-17,15 -6,20 7,19 C17,17 22,10 21,3 C14,10 2,14 -10,11 Z" fill="url(#dewCaustic)" />
+
+      <!-- Soft petal blush reflected inside the bottom of the drop -->
+      <path d="M-18,12 C-8,19 8,19 18,11 C12,15 -6,17 -18,12 Z" fill="#D27260" fill-opacity="0.42" />
+
+      <!-- Thin sky-slate upper meniscus reflection -->
+      <path d="M-19,-4 C-16,-16 -6,-22 5,-21 C-2,-17 -12,-10 -16,0 Z" fill="#5A7280" fill-opacity="0.24" />
+
+      <!-- Crisp bright window specular highlight -->
+      <path d="M-14,-11 C-10,-16 -3,-18 2,-16 C0,-12 -6,-9 -10,-7 C-13,-7 -15,-9 -14,-11 Z" fill="#FFFFFF" fill-opacity="0.96" />
+      <circle cx="9" cy="-12" r="2.6" fill="#FFFFFF" fill-opacity="0.92" />
+      <circle cx="-13" cy="0" r="1.6" fill="#FFFFFF" fill-opacity="0.72" />
+
+      <!-- Tiny crisp lower-right rim reflection -->
+      <path d="M12,14 C16,11 19,6 20,1" fill="none" stroke="#FFF9E6" stroke-width="2" stroke-linecap="round" opacity="0.88" />
+
+      <!-- Expressive hand-inked outer contour of dewdrop -->
+      <path d="M-25,4 C-25,-12 -14,-25 0,-25 C14,-25 25,-12 25,4 C25,16 14,22 0,22 C-14,22 -25,16 -25,4 Z" fill="none" stroke="#26201B" stroke-width="1.55" stroke-linecap="round" />
+      <!-- Delicate secondary inner ink rim near bottom -->
+      <path d="M-19,12 C-11,20 11,20 19,12" fill="none" stroke="#26201B" stroke-width="0.7" stroke-linecap="round" opacity="0.45" />
+    </g>
+
+    <!-- One tiny secondary satellite droplet near the petal tip -->
+    <g transform="translate(-52,-10)">
+      <ellipse cx="0.5" cy="3.5" rx="4.2" ry="1.8" fill="#6F2E22" fill-opacity="0.25" />
+      <circle cx="0" cy="0" r="4.2" fill="url(#dewBody)" stroke="#26201B" stroke-width="0.95" />
+      <circle cx="-1.3" cy="-1.4" r="1.2" fill="#FFFFFF" fill-opacity="0.95" />
+    </g>
+  </g>
+
+  <!-- One tiny micro-droplet detached above, suspended in mid-air -->
+  <g transform="translate(230,114)">
+    <circle cx="0" cy="0" r="3.4" fill="url(#dewBody)" stroke="#26201B" stroke-width="0.85" />
+    <circle cx="-1" cy="-1.1" r="1" fill="#FFFFFF" fill-opacity="0.95" />
+  </g>
+
+  <!-- Golden dust/dawn motes floating around the moment -->
+  <g>
+    <circle cx="322" cy="112" r="2.2" fill="#F2CE74" opacity="0.82" />
+    <circle cx="348" cy="144" r="1.6" fill="#E8B654" opacity="0.75" />
+    <circle cx="196" cy="146" r="1.8" fill="#F4D890" opacity="0.78" />
+    <circle cx="182" cy="212" r="2.0" fill="#EBC268" opacity="0.68" />
+    <circle cx="358" cy="184" r="1.4" fill="#FFF3D1" opacity="0.86" />
+    <circle cx="290" cy="96" r="1.5" fill="#F5D992" opacity="0.72" />
+    <circle cx="218" cy="230" r="1.3" fill="#E6B24E" opacity="0.62" />
+    <!-- Delicate ink-and-gold sparkle star near the dewdrop -->
+    <g transform="translate(290,142)" stroke="#B47318" stroke-linecap="round">
+      <line x1="0" y1="-6" x2="0" y2="6" stroke-width="1.05" opacity="0.75" />
+      <line x1="-6" y1="0" x2="6" y2="0" stroke-width="1.05" opacity="0.75" />
+      <circle cx="0" cy="0" r="1.4" fill="#FFF6DC" stroke="none" />
+    </g>
+    <g transform="translate(216,162)" stroke="#B47318" stroke-linecap="round" opacity="0.65">
+      <line x1="0" y1="-4" x2="0" y2="4" stroke-width="0.85" />
+      <line x1="-4" y1="0" x2="4" y2="0" stroke-width="0.85" />
+    </g>
+  </g>
+
+  <!-- Subtle falling petal fragment drifting lower right -->
+  <g transform="translate(362,232) rotate(24)" opacity="0.82">
+    <path d="M-18,-2 C-12,-10 4,-12 16,-6 C20,-2 16,6 6,9 C-6,12 -16,6 -18,-2 Z" fill="#EAB4A5" stroke="#26201B" stroke-width="1" stroke-linejoin="round" />
+    <path d="M-12,-1 C-4,0 6,0 13,-3" fill="none" stroke="#8C3E31" stroke-width="0.65" opacity="0.45" />
+  </g>
+
+  <!-- Paper grain overlay -->
+  <rect width="512" height="320" filter="url(#paperGrain)" opacity="0.035" pointer-events="none" />
+</svg>

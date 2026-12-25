@@ -1,0 +1,118 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="512" height="320" viewBox="0 0 512 320">
+  <defs>
+    <radialGradient id="parchment" cx="50%" cy="48%" r="72%">
+      <stop offset="0%" stop-color="#FAF6EE"/>
+      <stop offset="68%" stop-color="#F6F1E7"/>
+      <stop offset="100%" stop-color="#EAE1CE"/>
+    </radialGradient>
+    <filter id="paperGrain" x="0%" y="0%" width="100%" height="100%">
+      <feTurbulence type="fractalNoise" baseFrequency="0.72" numOctaves="3" seed="83" result="noise"/>
+      <feColorMatrix type="saturate" values="0" in="noise"/>
+    </filter>
+    <filter id="washSoft" x="-30%" y="-30%" width="160%" height="160%">
+      <feGaussianBlur stdDeviation="15"/>
+    </filter>
+    <linearGradient id="ribbonGold" x1="0%" y1="100%" x2="100%" y2="0%">
+      <stop offset="0%" stop-color="#B47318"/>
+      <stop offset="48%" stop-color="#D99B38"/>
+      <stop offset="100%" stop-color="#B8422C"/>
+    </linearGradient>
+    <linearGradient id="ribbonEmerald" x1="0%" y1="100%" x2="100%" y2="0%">
+      <stop offset="0%" stop-color="#26201B"/>
+      <stop offset="45%" stop-color="#1F6E4A"/>
+      <stop offset="100%" stop-color="#B47318"/>
+    </linearGradient>
+    <linearGradient id="goldNib" x1="0%" y1="0%" x2="100%" y2="100%">
+      <stop offset="0%" stop-color="#F6D48A"/>
+      <stop offset="55%" stop-color="#C48628"/>
+      <stop offset="100%" stop-color="#875210"/>
+    </linearGradient>
+    <linearGradient id="penBody" x1="0%" y1="0%" x2="100%" y2="0%">
+      <stop offset="0%" stop-color="#3C3128"/>
+      <stop offset="45%" stop-color="#6B5340"/>
+      <stop offset="100%" stop-color="#26201B"/>
+    </linearGradient>
+  </defs>
+
+  <rect width="512" height="320" fill="url(#parchment)"/>
+
+  <!-- Warm poetic watercolor washes sweeping diagonally -->
+  <ellipse cx="320" cy="128" rx="126" ry="74" fill="#E6B668" opacity="0.18" filter="url(#washSoft)"/>
+  <ellipse cx="198" cy="216" rx="118" ry="44" fill="#8C7A65" opacity="0.15" filter="url(#washSoft)"/>
+  <ellipse cx="352" cy="108" rx="74" ry="46" fill="#B8422C" opacity="0.1" filter="url(#washSoft)"/>
+
+  <!-- Gently curled blank cream sheet beneath the nib -->
+  <path d="M98,228 C144,218 228,222 318,214 C350,210 380,214 404,226 C356,246 274,256 178,256 C138,256 112,244 98,228 Z" fill="#FCF8F0" stroke="#26201B" stroke-width="1.4" stroke-linejoin="round"/>
+  <path d="M104,234 C156,248 274,248 398,226" fill="none" stroke="#8C7A65" stroke-width="0.8" opacity="0.45"/>
+
+  <!-- Flowing golden-terracotta calligraphic ink ribbons sweeping upward from nib -->
+  <g fill="none" stroke-linecap="round" stroke-linejoin="round">
+    <path d="M212,226 C246,214 252,188 286,174 C318,160 330,136 306,120 C286,108 268,128 290,138 C318,150 364,126 392,94" stroke="url(#ribbonGold)" stroke-width="5.2" opacity="0.82"/>
+    <path d="M212,226 C246,214 252,188 286,174 C318,160 330,136 306,120 C286,108 268,128 290,138 C318,150 364,126 392,94" stroke="#26201B" stroke-width="1.0" opacity="0.5"/>
+    <path d="M212,226 C236,232 276,222 312,196 C348,170 362,150 398,136" stroke="url(#ribbonEmerald)" stroke-width="3.0" opacity="0.72"/>
+    <path d="M212,226 C252,202 270,152 316,106 C332,90 348,80 364,74" stroke="#B47318" stroke-width="2.0" opacity="0.62"/>
+    <path d="M242,206 C262,192 276,184 294,186" stroke="#B8422C" stroke-width="1.4" opacity="0.56"/>
+  </g>
+
+  <!-- Graceful tiny soaring songbirds blossoming directly out of the ink ribbons -->
+  <g stroke="#26201B" stroke-width="1.15" stroke-linejoin="round" stroke-linecap="round">
+    <!-- Bird 1 (emerging mid-ribbon, amber) -->
+    <g transform="translate(316,154) rotate(-14)">
+      <path d="M-10,2 C-2,-6 8,-6 14,-2 C8,4 -2,6 -10,2 Z" fill="#D4922A"/>
+      <path d="M-2,-2 C-6,-14 -16,-16 -20,-10 C-14,-8 -8,-4 -2,-2 Z" fill="#E6B45A"/>
+      <path d="M2,-3 C6,-14 14,-18 20,-14 C14,-8 8,-4 2,-3 Z" fill="#B8422C"/>
+      <path d="M-10,2 L-18,6 L-14,0 Z" fill="#B47318"/>
+      <path d="M14,-2 L18,-3" fill="none" stroke-width="1.1"/>
+    </g>
+    <!-- Bird 2 (soaring higher, terracotta) -->
+    <g transform="translate(358,108) rotate(-22)">
+      <path d="M-9,2 C-2,-5 7,-5 12,-1 C7,4 -2,6 -9,2 Z" fill="#B8422C"/>
+      <path d="M-1,-2 C-6,-15 -16,-18 -22,-11 C-14,-8 -8,-4 -1,-2 Z" fill="#D86950"/>
+      <path d="M2,-3 C7,-14 15,-17 21,-12 C14,-7 8,-3 2,-3 Z" fill="#B47318"/>
+      <path d="M-9,2 L-17,6 L-12,0 Z" fill="#8E3220"/>
+    </g>
+    <!-- Bird 3 (delicate high emerald swallow) -->
+    <g transform="translate(396,74) rotate(-18) scale(0.86)">
+      <path d="M-9,2 C-2,-5 7,-5 12,-1 C7,4 -2,6 -9,2 Z" fill="#1F6E4A"/>
+      <path d="M-1,-2 C-6,-15 -16,-18 -21,-11 C-14,-8 -8,-4 -1,-2 Z" fill="#469970"/>
+      <path d="M2,-3 C8,-14 16,-17 21,-11 C14,-6 8,-3 2,-3 Z" fill="#1F6E4A"/>
+      <path d="M-9,2 L-17,7 L-12,0 Z" fill="#164E35"/>
+    </g>
+    <!-- Bird 4 (small gliding silhouette at far right) -->
+    <path d="M402,130 C408,122 414,122 418,128 C422,121 430,121 434,128 C428,126 422,127 418,131 C414,128 408,128 402,130 Z" fill="#B47318"/>
+    <!-- Bird 5 (tiny ascending ink note-bird near top) -->
+    <path d="M322,78 C328,70 334,70 338,76 C342,69 349,69 352,75 C347,73 341,75 338,79 C334,76 328,76 322,78 Z" fill="#26201B"/>
+  </g>
+
+  <!-- Floating golden ink droplets / musical flecks -->
+  <g fill="#D4922A" stroke="#26201B" stroke-width="0.6">
+    <circle cx="264" cy="196" r="2.2"/>
+    <circle cx="298" cy="128" r="1.9"/>
+    <circle cx="342" cy="158" r="2.1"/>
+    <circle cx="378" cy="124" r="1.8"/>
+    <circle cx="352" cy="86" r="1.6"/>
+  </g>
+
+  <!-- Ornate angled vintage fountain pen & engraved gold nib -->
+  <g transform="translate(212,226) rotate(-52)">
+    <!-- Soft shadow on paper -->
+    <ellipse cx="38" cy="12" rx="54" ry="4" fill="#3D3228" opacity="0.16"/>
+    <!-- Engraved gold nib -->
+    <path d="M0,0 C12,-4 26,-11 38,-14 L46,0 L38,14 C26,11 12,4 0,0 Z" fill="url(#goldNib)" stroke="#26201B" stroke-width="1.6" stroke-linejoin="round"/>
+    <!-- Nib slit & breather heart -->
+    <line x1="0" y1="0" x2="26" y2="0" stroke="#26201B" stroke-width="1.2"/>
+    <circle cx="27" cy="0" r="2.4" fill="#26201B"/>
+    <!-- Fine decorative engraving on nib wings -->
+    <path d="M18,-6 C26,-8 32,-8 36,-6 M18,6 C26,8 32,8 36,6" fill="none" stroke="#5A3A0E" stroke-width="0.9" opacity="0.72"/>
+    <!-- Brass collar band -->
+    <rect x="44" y="-12" width="12" height="24" rx="2" fill="url(#goldNib)" stroke="#26201B" stroke-width="1.4"/>
+    <!-- Walnut-ebony tapered pen barrel -->
+    <path d="M56,-11 L156,-8 C166,-7 166,7 156,8 L56,11 Z" fill="url(#penBody)" stroke="#26201B" stroke-width="1.6" stroke-linejoin="round"/>
+    <!-- Specular sheen along barrel -->
+    <line x1="62" y1="-5" x2="152" y2="-3.5" stroke="#EFE6D5" stroke-width="1.6" stroke-linecap="round" opacity="0.34"/>
+    <!-- Mid barrel brass trim ring -->
+    <rect x="112" y="-10" width="6" height="20" fill="url(#goldNib)" stroke="#26201B" stroke-width="1.0"/>
+  </g>
+
+  <rect width="512" height="320" filter="url(#paperGrain)" opacity="0.035" pointer-events="none"/>
+</svg>

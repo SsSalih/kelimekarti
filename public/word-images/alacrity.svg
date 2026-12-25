@@ -1,0 +1,210 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="512" height="320" viewBox="0 0 512 320">
+  <defs>
+    <radialGradient id="parchment" cx="50%" cy="48%" r="65%">
+      <stop offset="0%" stop-color="#F6F1E7" />
+      <stop offset="68%" stop-color="#F1EADF" />
+      <stop offset="100%" stop-color="#EAE1CE" />
+    </radialGradient>
+
+    <filter id="paperGrain" x="0%" y="0%" width="100%" height="100%">
+      <feTurbulence type="fractalNoise" baseFrequency="0.82" numOctaves="4" stitchTiles="stitch" result="noise" />
+      <feColorMatrix type="matrix" values="0.33 0.33 0.33 0 0  0.33 0.33 0.33 0 0  0.33 0.33 0.33 0 0  0 0 0 1 0" in="noise" result="gray" />
+    </filter>
+
+    <filter id="softWash" x="-25%" y="-25%" width="150%" height="150%">
+      <feGaussianBlur stdDeviation="14" />
+    </filter>
+
+    <filter id="sunBlur" x="-30%" y="-30%" width="160%" height="160%">
+      <feGaussianBlur stdDeviation="7" />
+    </filter>
+
+    <radialGradient id="morningGlow" cx="62%" cy="38%" r="55%">
+      <stop offset="0%" stop-color="#FFEBA8" stop-opacity="0.62" />
+      <stop offset="45%" stop-color="#E7B858" stop-opacity="0.28" />
+      <stop offset="82%" stop-color="#C88E46" stop-opacity="0.08" />
+      <stop offset="100%" stop-color="#F6F1E7" stop-opacity="0" />
+    </radialGradient>
+
+    <linearGradient id="windowWood" x1="0%" y1="0%" x2="100%" y2="100%">
+      <stop offset="0%" stop-color="#9A7C59" />
+      <stop offset="65%" stop-color="#7B5E3F" />
+      <stop offset="100%" stop-color="#58422B" />
+    </linearGradient>
+
+    <linearGradient id="curtainGrad" x1="0%" y1="0%" x2="100%" y2="85%">
+      <stop offset="0%" stop-color="#FAF4E6" stop-opacity="0.94" />
+      <stop offset="55%" stop-color="#EFE4CE" stop-opacity="0.82" />
+      <stop offset="100%" stop-color="#D5C8B0" stop-opacity="0.62" />
+    </linearGradient>
+
+    <linearGradient id="swallowBlue" x1="0%" y1="0%" x2="100%" y2="100%">
+      <stop offset="0%" stop-color="#2E4554" />
+      <stop offset="52%" stop-color="#486475" />
+      <stop offset="100%" stop-color="#698594" />
+    </linearGradient>
+
+    <linearGradient id="swallowBelly" x1="0%" y1="0%" x2="100%" y2="100%">
+      <stop offset="0%" stop-color="#FAF4E6" />
+      <stop offset="70%" stop-color="#E7D8BE" />
+      <stop offset="100%" stop-color="#CCA882" />
+    </linearGradient>
+
+    <linearGradient id="brushGold" x1="0%" y1="100%" x2="100%" y2="0%">
+      <stop offset="0%" stop-color="#B47318" stop-opacity="0.06" />
+      <stop offset="45%" stop-color="#E2A93E" stop-opacity="0.58" />
+      <stop offset="100%" stop-color="#FFF0B8" stop-opacity="0.85" />
+    </linearGradient>
+  </defs>
+
+  <!-- Parchment background -->
+  <rect width="512" height="320" fill="url(#parchment)" />
+
+  <!-- Soft sunlit morning watercolor washes -->
+  <g filter="url(#softWash)">
+    <ellipse cx="316" cy="128" rx="146" ry="96" fill="url(#morningGlow)" />
+    <ellipse cx="164" cy="166" rx="92" ry="82" fill="#5A7280" fill-opacity="0.16" />
+    <ellipse cx="152" cy="238" rx="88" ry="38" fill="#B8422C" fill-opacity="0.12" />
+    <ellipse cx="294" cy="196" rx="116" ry="48" fill="#B47318" fill-opacity="0.14" />
+    <ellipse cx="122" cy="116" rx="54" ry="46" fill="#1F6E4A" fill-opacity="0.08" />
+  </g>
+
+  <!-- Diagonal golden sunlight shaft streaming out through open window -->
+  <polygon points="108,76 238,54 378,248 164,254" fill="#FFE8A6" fill-opacity="0.18" filter="url(#sunBlur)" />
+
+  <!-- SUNLIT OPEN CASEMENT WINDOW & SILL (left side vignette) -->
+  <g id="windowsill">
+    <!-- Subtle inner wall tone beside window -->
+    <path d="M84,64 L196,64 L196,248 L84,248 Z" fill="#8C7A65" fill-opacity="0.10" />
+    <!-- Outer wooden casement frame -->
+    <path d="M108,70 L182,70 L182,238 L108,238 Z" fill="#DCE6E8" fill-opacity="0.34" stroke="#26201B" stroke-width="1.5" stroke-linejoin="round" />
+    <rect x="100" y="64" width="12" height="178" fill="url(#windowWood)" stroke="#26201B" stroke-width="1.35" />
+    <rect x="100" y="60" width="94" height="11" fill="url(#windowWood)" stroke="#26201B" stroke-width="1.35" />
+    <!-- Swung-open angled casement sash showing brisk breeze -->
+    <polygon points="182,70 228,54 228,220 182,238" fill="#FBF8F0" fill-opacity="0.35" stroke="#26201B" stroke-width="1.45" stroke-linejoin="round" />
+    <line x1="182" y1="154" x2="228" y2="137" stroke="#26201B" stroke-width="1.35" />
+    <line x1="205" y1="62" x2="205" y2="229" stroke="#26201B" stroke-width="1.15" />
+    <!-- Tiny brass casement latch -->
+    <circle cx="187" cy="148" r="2.2" fill="#E3B14C" stroke="#26201B" stroke-width="0.9" />
+
+    <!-- Thick sunlit wooden/terracotta windowsill ledge -->
+    <polygon points="84,236 196,236 226,228 118,228" fill="#C48B62" stroke="#26201B" stroke-width="1.35" stroke-linejoin="round" />
+    <rect x="84" y="236" width="112" height="14" rx="1.5" fill="url(#windowWood)" stroke="#26201B" stroke-width="1.35" />
+    <line x1="88" y1="242" x2="190" y2="242" stroke="#26201B" stroke-width="0.7" opacity="0.45" />
+
+    <!-- Small terracotta flowerpot with breezy green sprouts on sill -->
+    <g transform="translate(114,228)">
+      <path d="M-8,0 L-11,-17 L11,-17 L8,0 Z" fill="#B8422C" stroke="#26201B" stroke-width="1.2" stroke-linejoin="round" />
+      <rect x="-12.5" y="-21" width="25" height="5" rx="1" fill="#C95940" stroke="#26201B" stroke-width="1.1" />
+      <!-- Sprightly wind-swept leaves leaning right -->
+      <path d="M-2,-21 C0,-34 10,-42 18,-44" fill="none" stroke="#1F6E4A" stroke-width="1.8" stroke-linecap="round" />
+      <ellipse cx="10" cy="-35" rx="5.8" ry="2.8" fill="#4BA076" stroke="#26201B" stroke-width="0.85" transform="rotate(-32 10 -35)" />
+      <ellipse cx="18" cy="-42" rx="5.4" ry="2.6" fill="#1F6E4A" stroke="#26201B" stroke-width="0.85" transform="rotate(-18 18 -42)" />
+      <path d="M-6,-21 C-6,-32 0,-38 6,-42" fill="none" stroke="#1F6E4A" stroke-width="1.5" stroke-linecap="round" />
+      <ellipse cx="2" cy="-34" rx="4.6" ry="2.2" fill="#4BA076" stroke="#26201B" stroke-width="0.8" transform="rotate(-48 2 -34)" />
+    </g>
+  </g>
+
+  <!-- BREEZY FLUTTERING SHEER CURTAINS billowing outward & upward -->
+  <g id="curtains">
+    <!-- Rear billowing fold -->
+    <path d="M110,66 C142,84 186,88 228,74 C216,104 226,126 266,142 C226,162 204,190 220,214 C174,202 134,208 108,218 C116,168 112,118 110,66 Z" fill="#D5C8B2" fill-opacity="0.52" stroke="#26201B" stroke-width="1.1" stroke-linejoin="round" />
+
+    <!-- Foreground sunlit fluttering curtain panel -->
+    <path d="M106,66 C138,76 178,76 218,62 C204,92 224,116 276,128 C236,148 202,174 214,196 C174,182 138,188 106,198 C112,150 108,108 106,66 Z" fill="url(#curtainGrad)" stroke="#26201B" stroke-width="1.35" stroke-linejoin="round" />
+
+    <!-- Expressive soft breeze fold lines -->
+    <g fill="none" stroke="#8C7A65" stroke-linecap="round" opacity="0.56">
+      <path d="M114,82 C154,96 202,102 252,122" stroke-width="1.05" />
+      <path d="M114,116 C150,126 190,136 226,154" stroke-width="1" />
+      <path d="M114,154 C146,160 176,168 204,180" stroke-width="0.95" />
+    </g>
+    <!-- Crisp sunlit curtain edge highlight -->
+    <path d="M214,66 C202,94 222,117 270,128" fill="none" stroke="#FFFFFF" stroke-width="2" stroke-linecap="round" opacity="0.82" />
+  </g>
+
+  <!-- Sweeping golden dry-brush wind ribbons trailing behind the eager swallow -->
+  <g id="golden-brush-trails" fill="none" stroke-linecap="round">
+    <path d="M168,218 C218,202 268,166 312,122" stroke="url(#brushGold)" stroke-width="14" />
+    <path d="M188,232 C242,212 292,178 338,136" stroke="url(#brushGold)" stroke-width="8" />
+    <path d="M156,196 C202,184 246,154 282,114" stroke="#B47318" stroke-width="1.25" stroke-dasharray="14 6 4 6" opacity="0.62" />
+    <path d="M204,224 C254,202 302,172 346,130" stroke="#B47318" stroke-width="1.1" stroke-dasharray="20 7" opacity="0.54" />
+    <path d="M238,194 C272,172 298,148 320,126" stroke="#26201B" stroke-width="0.8" opacity="0.34" />
+  </g>
+
+  <!-- HERO: Swift graceful barn swallow darting eagerly upward -->
+  <g id="swallow" transform="translate(332,118) rotate(-26)">
+    <!-- Long dramatic forked swallow tail streamers -->
+    <path d="M-26,6 C-52,18 -78,34 -102,42 C-76,28 -54,14 -30,0 Z" fill="url(#swallowBlue)" stroke="#26201B" stroke-width="1.3" stroke-linejoin="round" />
+    <path d="M-26,10 C-48,26 -72,48 -90,60 C-68,38 -48,18 -24,6 Z" fill="#2A3E4C" stroke="#26201B" stroke-width="1.25" stroke-linejoin="round" />
+
+    <!-- Far swept-back upper wing -->
+    <path d="M6,-8 C-4,-38 -20,-64 -44,-82 C-28,-52 -20,-28 -10,-6 Z" fill="#324B5B" stroke="#26201B" stroke-width="1.35" stroke-linejoin="round" />
+    <!-- Feather accent lines on far wing -->
+    <g stroke="#8AA4B2" stroke-width="0.75" stroke-linecap="round" opacity="0.6">
+      <line x1="-2" y1="-26" x2="-30" y2="-62" />
+      <line x1="-6" y1="-16" x2="-22" y2="-40" />
+    </g>
+
+    <!-- Sleek aerodynamic body -->
+    <path d="M36,-6 C20,-18 -4,-18 -28,-4 C-32,0 -30,6 -24,10 C-2,16 20,12 36,-2 Z" fill="url(#swallowBlue)" stroke="#26201B" stroke-width="1.5" stroke-linejoin="round" />
+
+    <!-- Cream underside belly sweep -->
+    <path d="M24,2 C10,12 -8,14 -24,9 C-16,4 0,0 24,2 Z" fill="url(#swallowBelly)" stroke="#26201B" stroke-width="0.85" />
+
+    <!-- Classic warm terracotta-rust swallow throat & forehead patch -->
+    <path d="M36,-4 C28,-6 22,-4 18,2 C24,6 32,4 38,-1 Z" fill="#B8422C" stroke="#26201B" stroke-width="0.95" stroke-linejoin="round" />
+    <path d="M34,-7 C30,-10 26,-11 24,-9 C27,-7 31,-5 34,-7 Z" fill="#B8422C" />
+
+    <!-- Crisp keen open-air eye & eager beak -->
+    <polygon points="36,-5 47,-3 36,0" fill="#26201B" />
+    <circle cx="28" cy="-5" r="2.2" fill="#26201B" />
+    <circle cx="28.6" cy="-5.7" r="0.8" fill="#FFFFFF" />
+
+    <!-- Near dramatic curved sweeping wing catching bright dawn gold -->
+    <path d="M8,-2 C-12,-28 -44,-44 -76,-48 C-52,-26 -30,-4 -12,8 Z" fill="url(#swallowBlue)" stroke="#26201B" stroke-width="1.45" stroke-linejoin="round" />
+    <!-- Subtle sunlit gold highlight along leading wing edge -->
+    <path d="M8,-4 C-12,-26 -42,-42 -70,-46" fill="none" stroke="#F8D888" stroke-width="1.6" stroke-linecap="round" opacity="0.82" />
+    <!-- Expressive ink primary feather lines -->
+    <g stroke="#26201B" stroke-width="0.85" stroke-linecap="round" opacity="0.62">
+      <line x1="-14" y1="-10" x2="-58" y2="-38" />
+      <line x1="-12" y1="-4" x2="-48" y2="-26" />
+      <line x1="-12" y1="2" x2="-36" y2="-14" />
+    </g>
+  </g>
+
+  <!-- One tiny buoyant loose feather drifting in the wake -->
+  <g transform="translate(248,188) rotate(-36)">
+    <path d="M-9,0 C-4,-4 4,-4 10,0 C4,4 -4,4 -9,0 Z" fill="#5A7280" fill-opacity="0.72" stroke="#26201B" stroke-width="0.8" />
+    <line x1="-12" y1="0" x2="10" y2="0" stroke="#26201B" stroke-width="0.7" />
+  </g>
+
+  <!-- Golden brush sparks & joyous radiant motes darting upward -->
+  <g>
+    <circle cx="386" cy="76" r="2.6" fill="#FFE69A" opacity="0.95" />
+    <circle cx="408" cy="100" r="1.9" fill="#E8B24B" opacity="0.88" />
+    <circle cx="364" cy="54" r="2.0" fill="#FFF3C8" opacity="0.9" />
+    <circle cx="298" cy="166" r="2.2" fill="#E6B24E" opacity="0.84" />
+    <circle cx="268" cy="196" r="1.7" fill="#FFE396" opacity="0.78" />
+    <circle cx="332" cy="158" r="1.5" fill="#B8422C" fill-opacity="0.62" />
+    <!-- Crisp painted golden sparks -->
+    <g stroke="#B47318" stroke-linecap="round" stroke-width="1.35">
+      <path d="M396,64 L406,56" />
+      <path d="M412,86 L422,82" />
+      <path d="M372,44 L376,34" />
+    </g>
+    <!-- Delicate star glints -->
+    <g transform="translate(402,118)" stroke="#B47318" stroke-linecap="round">
+      <line x1="0" y1="-5.5" x2="0" y2="5.5" stroke-width="1.15" />
+      <line x1="-5.5" y1="0" x2="5.5" y2="0" stroke-width="1.15" />
+      <circle cx="0" cy="0" r="1.4" fill="#FFF7DC" stroke="none" />
+    </g>
+    <g transform="translate(284,150)" stroke="#B47318" stroke-linecap="round" opacity="0.82">
+      <line x1="0" y1="-4.5" x2="0" y2="4.5" stroke-width="1" />
+      <line x1="-4.5" y1="0" x2="4.5" y2="0" stroke-width="1" />
+    </g>
+  </g>
+
+  <!-- Paper grain overlay -->
+  <rect width="512" height="320" filter="url(#paperGrain)" opacity="0.035" pointer-events="none" />
+</svg>

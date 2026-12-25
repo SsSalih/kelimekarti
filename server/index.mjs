@@ -24,6 +24,8 @@ db.exec(`
     example_sentence TEXT,
     example_translation TEXT,
     mnemonic TEXT,
+    level TEXT,
+    image_url TEXT,
     tags TEXT NOT NULL DEFAULT '[]',
     status TEXT NOT NULL DEFAULT 'new',
     strength INTEGER NOT NULL DEFAULT 100,
@@ -52,6 +54,18 @@ db.exec(`
   CREATE INDEX IF NOT EXISTS idx_review_logs_reviewed_at ON review_logs (reviewed_at DESC);
 `);
 
+// Idempotent schema migrations for existing SQLite databases
+try {
+  db.exec('ALTER TABLE words ADD COLUMN level TEXT;');
+} catch {
+  // Column already exists
+}
+try {
+  db.exec('ALTER TABLE words ADD COLUMN image_url TEXT;');
+} catch {
+  // Column already exists
+}
+
 const selectAllWordsStmt = db.prepare('SELECT * FROM words ORDER BY created_at DESC');
 const selectAllLogsStmt = db.prepare('SELECT * FROM review_logs ORDER BY reviewed_at DESC');
 const selectWordUpdatedStmt = db.prepare('SELECT updated_at FROM words WHERE id = ?');
@@ -61,11 +75,11 @@ const countLogsStmt = db.prepare('SELECT COUNT(*) AS count FROM review_logs');
 const upsertWordStmt = db.prepare(`
   INSERT INTO words (
     id, english, turkish, phonetic, example_sentence, example_translation,
-    mnemonic, tags, status, strength, correct_count, wrong_count, streak,
+    mnemonic, level, image_url, tags, status, strength, correct_count, wrong_count, streak,
     last_reviewed_at, next_review_at, created_at, updated_at, deleted_at
   ) VALUES (
     ?, ?, ?, ?, ?, ?,
-    ?, ?, ?, ?, ?, ?, ?,
+    ?, ?, ?, ?, ?, ?, ?, ?, ?,
     ?, ?, ?, ?, ?
   )
   ON CONFLICT(id) DO UPDATE SET
@@ -75,6 +89,8 @@ const upsertWordStmt = db.prepare(`
     example_sentence = excluded.example_sentence,
     example_translation = excluded.example_translation,
     mnemonic = excluded.mnemonic,
+    level = excluded.level,
+    image_url = excluded.image_url,
     tags = excluded.tags,
     status = excluded.status,
     strength = excluded.strength,
@@ -95,6 +111,7 @@ const insertLogStmt = db.prepare(`
 `);
 
 const VALID_STATUSES = new Set(['new', 'learning', 'known']);
+const VALID_LEVELS = new Set(['A1', 'A2', 'B1', 'B2', 'C1', 'C2']);
 const VALID_MODES = new Set(['classic', 'sticky', 'sprint', 'decay_refresh']);
 const VALID_RESULTS = new Set(['exact', 'close', 'wrong', 'skipped']);
 
@@ -125,6 +142,11 @@ function rowToWord(row) {
     exampleSentence: row.example_sentence ?? undefined,
     exampleTranslation: row.example_translation ?? undefined,
     mnemonic: row.mnemonic ?? undefined,
+    level: VALID_LEVELS.has(row.level) ? row.level : undefined,
+    imageUrl:
+      typeof row.image_url === 'string' && row.image_url.trim()
+        ? row.image_url.trim()
+        : undefined,
     tags,
     status: VALID_STATUSES.has(row.status) ? row.status : 'new',
     strength: Number(row.strength ?? 100),
@@ -416,6 +438,8 @@ const server = http.createServer(async (req, res) => {
                 ? w.exampleTranslation
                 : null,
               typeof w.mnemonic === 'string' && w.mnemonic.trim() ? w.mnemonic : null,
+              VALID_LEVELS.has(w.level) ? w.level : null,
+              typeof w.imageUrl === 'string' && w.imageUrl.trim() ? w.imageUrl.trim() : null,
               tagsJson,
               status,
               Number.isFinite(Number(w.strength)) ? Number(w.strength) : 100,

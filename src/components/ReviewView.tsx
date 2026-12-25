@@ -14,6 +14,8 @@ import {
   SkipForward,
   Sparkles,
   ArrowLeft,
+  Image as ImageIcon,
+  ImageOff,
 } from 'lucide-react';
 import { useVocab } from '../context/VocabContext';
 import {
@@ -22,6 +24,7 @@ import {
   parseAcceptedMeanings,
 } from '../lib/evaluator';
 import { calculateDecay, getVitalityStyle, isNeedsRefresh } from '../lib/decay';
+import { WORD_LEVELS, LEVEL_META } from '../lib/levels';
 import {
   buildReviewQueue,
   insertStickyRetry,
@@ -36,10 +39,12 @@ import {
   playSprintTick,
   playHintClick,
 } from '../lib/audio';
-import type { EvaluationOutcome, VocabWord } from '../types/vocab';
+import { LevelBadge } from './TagBadge';
+import type { EvaluationOutcome, VocabWord, WordLevel } from '../types/vocab';
 
 interface ReviewViewProps {
   initialFilter?: ReviewDeckFilter;
+  initialLevel?: WordLevel | 'all';
   onAddClick: () => void;
   onToast: (msg: string) => void;
 }
@@ -90,25 +95,35 @@ function writeSprintBest(score: number): void {
   }
 }
 
-export function ReviewView({ initialFilter = 'all', onAddClick, onToast }: ReviewViewProps) {
+export function ReviewView({
+  initialFilter = 'all',
+  initialLevel = 'all',
+  onAddClick,
+  onToast,
+}: ReviewViewProps) {
   const { words, settings, recordReview, promoteWordToKnown } = useVocab();
 
   const [uiMode, setUiMode] = useState<UiMode>(
     initialFilter === 'decay' ? 'decay_refresh' : 'classic'
   );
   const [selectedFilter, setSelectedFilter] = useState<ReviewDeckFilter>(initialFilter);
+  const [selectedLevel, setSelectedLevel] = useState<WordLevel | 'all'>(initialLevel);
+  const [showImageCue, setShowImageCue] = useState(true);
+  const [cardImageError, setCardImageError] = useState(false);
+  const [sprintImageError, setSprintImageError] = useState(false);
 
-  // Sync mode/filter when parent navigates with a specific initialFilter
+  // Sync mode/filter/level when parent navigates with specific initial props
   useEffect(() => {
     setSelectedFilter(initialFilter);
+    setSelectedLevel(initialLevel);
     if (initialFilter === 'decay') {
       setUiMode('decay_refresh');
       setSessionPhase('idle');
-    } else if (initialFilter !== 'all') {
+    } else if (initialFilter !== 'all' || initialLevel !== 'all') {
       setUiMode('classic');
       setSessionPhase('idle');
     }
-  }, [initialFilter]);
+  }, [initialFilter, initialLevel]);
 
   // --- Classic / Decay Refresh State ---
   const [sessionPhase, setSessionPhase] = useState<'idle' | 'active' | 'summary'>('idle');
@@ -156,12 +171,25 @@ export function ReviewView({ initialFilter = 'all', onAddClick, onToast }: Revie
     return map;
   }, [words]);
 
+  const matchesFilter = useCallback(
+    (w: VocabWord, filter: ReviewDeckFilter) => {
+      if (filter === 'learning') return w.status === 'learning';
+      if (filter === 'known') return w.status === 'known';
+      if (filter === 'decay') return isNeedsRefresh(w, settings.decayHalfLifeDays);
+      if (filter === 'new') return w.status === 'new';
+      return true;
+    },
+    [settings.decayHalfLifeDays]
+  );
+
   const filterCounts = useMemo(() => {
+    const scoped =
+      selectedLevel === 'all' ? words : words.filter((w) => w.level === selectedLevel);
     let learning = 0;
     let known = 0;
     let decay = 0;
     let freshNew = 0;
-    for (const w of words) {
+    for (const w of scoped) {
       if (w.status === 'learning') learning += 1;
       else if (w.status === 'known') {
         known += 1;
@@ -171,13 +199,32 @@ export function ReviewView({ initialFilter = 'all', onAddClick, onToast }: Revie
       }
     }
     return {
-      all: words.length,
+      all: scoped.length,
       learning,
       known,
       decay,
       new: freshNew,
     };
-  }, [words, settings.decayHalfLifeDays]);
+  }, [words, selectedLevel, settings.decayHalfLifeDays]);
+
+  const levelCounts = useMemo(() => {
+    const targetFilter: ReviewDeckFilter = uiMode === 'decay_refresh' ? 'decay' : selectedFilter;
+    const map: Record<WordLevel | 'all', number> = {
+      all: 0,
+      A1: 0,
+      A2: 0,
+      B1: 0,
+      B2: 0,
+      C1: 0,
+      C2: 0,
+    };
+    for (const w of words) {
+      if (!matchesFilter(w, targetFilter)) continue;
+      map.all += 1;
+      if (w.level) map[w.level] += 1;
+    }
+    return map;
+  }, [words, uiMode, selectedFilter, matchesFilter]);
 
   const currentWord = sessionPhase === 'active' ? wordMap.get(queue[currentIndex]) ?? null : null;
   const currentIsSticky = Boolean(stickyFlags[currentIndex]);
@@ -195,13 +242,28 @@ export function ReviewView({ initialFilter = 'all', onAddClick, onToast }: Revie
       ? wordMap.get(sprintQueue[sprintIndex % sprintQueue.length]) ?? null
       : null;
 
+  useEffect(() => {
+    setCardImageError(false);
+  }, [currentWord?.imageUrl]);
+
+  useEffect(() => {
+    setSprintImageError(false);
+  }, [currentSprintWord?.imageUrl]);
+
   // Start a classic or decay_refresh session
   const startSession = useCallback(
     (customIds?: string[], overrideFilter?: ReviewDeckFilter) => {
       const targetFilter =
         overrideFilter ?? (uiMode === 'decay_refresh' ? 'decay' : selectedFilter);
       const ids =
-        customIds ?? buildReviewQueue(words, targetFilter, settings.decayHalfLifeDays);
+        customIds ??
+        buildReviewQueue(
+          words,
+          targetFilter,
+          settings.decayHalfLifeDays,
+          Date.now(),
+          selectedLevel
+        );
       if (ids.length === 0) {
         onToast('Bu filtrede çalışılacak kelime bulunamadı');
         return;
@@ -226,7 +288,7 @@ export function ReviewView({ initialFilter = 'all', onAddClick, onToast }: Revie
       setSessionPhase('active');
       cardStartTimeRef.current = Date.now();
     },
-    [uiMode, selectedFilter, words, settings.decayHalfLifeDays, onToast]
+    [uiMode, selectedFilter, selectedLevel, words, settings.decayHalfLifeDays, onToast]
   );
 
   // Auto-play TTS & focus input on new active card
@@ -525,6 +587,7 @@ export function ReviewView({ initialFilter = 'all', onAddClick, onToast }: Revie
     setSprintPhase('idle');
     if (mode === 'decay_refresh') {
       setSelectedFilter('decay');
+      setSelectedLevel('all');
     } else if (mode === 'classic' && selectedFilter === 'decay') {
       setSelectedFilter('all');
     }
@@ -652,7 +715,7 @@ export function ReviewView({ initialFilter = 'all', onAddClick, onToast }: Revie
                       type="button"
                       onClick={() => setSelectedFilter(f.id)}
                       className={[
-                        'inline-flex items-center gap-1.5 rounded-full border px-3 py-1.5 text-xs font-medium transition-colors',
+                        'inline-flex items-center gap-1.5 rounded-full border px-3 py-1.5 text-xs font-medium transition-colors cursor-pointer',
                         active
                           ? 'border-ink bg-ink text-surface'
                           : 'border-border bg-surface-elevated text-ink hover:border-ink/40',
@@ -670,6 +733,65 @@ export function ReviewView({ initialFilter = 'all', onAddClick, onToast }: Revie
                     </button>
                   );
                 })}
+              </div>
+
+              <div className="mt-4 border-t border-border/70 pt-3.5">
+                <p className="mb-2 font-mono text-[10px] font-medium uppercase tracking-[0.14em] text-ink-muted">
+                  Seviye
+                </p>
+                <div className="flex flex-wrap gap-1.5">
+                  <button
+                    type="button"
+                    onClick={() => setSelectedLevel('all')}
+                    className={[
+                      'inline-flex items-center gap-1.5 rounded-full border px-3 py-1 text-xs font-semibold transition-colors cursor-pointer',
+                      selectedLevel === 'all'
+                        ? 'border-ink bg-ink text-surface'
+                        : 'border-border bg-surface-elevated text-ink-muted hover:border-ink/40 hover:text-ink',
+                    ].join(' ')}
+                  >
+                    <span>Tümü</span>
+                    <span
+                      className={[
+                        'rounded-full px-1.5 py-0.5 font-mono text-[10px]',
+                        selectedLevel === 'all'
+                          ? 'bg-surface/20 text-surface'
+                          : 'bg-surface text-ink-muted',
+                      ].join(' ')}
+                    >
+                      {levelCounts.all}
+                    </span>
+                  </button>
+
+                  {WORD_LEVELS.map((level) => {
+                    const meta = LEVEL_META[level];
+                    const active = selectedLevel === level;
+                    return (
+                      <button
+                        key={level}
+                        type="button"
+                        onClick={() =>
+                          setSelectedLevel((prev) => (prev === level ? 'all' : level))
+                        }
+                        title={`${level} · ${meta.title}`}
+                        className={[
+                          'inline-flex items-center gap-1.5 rounded-full border px-2.5 py-1 font-mono text-xs font-semibold transition-colors cursor-pointer',
+                          active
+                            ? 'border-ink bg-ink text-surface'
+                            : `${meta.badgeClass} hover:brightness-95`,
+                        ].join(' ')}
+                      >
+                        <span
+                          className={`h-1.5 w-1.5 rounded-full ${active ? 'bg-surface' : meta.dotClass}`}
+                        />
+                        <span>{level}</span>
+                        <span className="rounded-full bg-current/15 px-1.5 py-0.5 text-[10px] leading-none tabular-nums">
+                          {levelCounts[level]}
+                        </span>
+                      </button>
+                    );
+                  })}
+                </div>
               </div>
             </>
           ) : (
@@ -689,10 +811,22 @@ export function ReviewView({ initialFilter = 'all', onAddClick, onToast }: Revie
                 </div>
               </div>
 
-              <div className="mt-4 flex items-center justify-between rounded-xl border border-border bg-surface-elevated px-3.5 py-3">
-                <span className="text-xs font-medium text-ink-muted">
-                  Tazelenmeyi bekleyen
-                </span>
+              <div className="mt-4 flex items-center justify-between gap-2 rounded-xl border border-border bg-surface-elevated px-3.5 py-3">
+                <div className="flex items-center gap-2">
+                  <span className="text-xs font-medium text-ink-muted">
+                    Tazelenmeyi bekleyen
+                  </span>
+                  {selectedLevel !== 'all' && (
+                    <button
+                      type="button"
+                      onClick={() => setSelectedLevel('all')}
+                      className="inline-flex items-center gap-1 rounded-full border border-border bg-surface px-2 py-0.5 font-mono text-[10px] font-semibold text-ink hover:border-ink/40 cursor-pointer"
+                      title="Seviye filtresini temizle"
+                    >
+                      {selectedLevel} ×
+                    </button>
+                  )}
+                </div>
                 <span className="font-mono text-lg font-semibold text-amber">
                   {filterCounts.decay} kelime
                 </span>
@@ -768,6 +902,9 @@ export function ReviewView({ initialFilter = 'all', onAddClick, onToast }: Revie
                   {/* Top metadata */}
                   <div className="flex flex-wrap items-center justify-between gap-2">
                     <div className="flex flex-wrap items-center gap-1.5">
+                      {currentWord.level && (
+                        <LevelBadge level={currentWord.level} size="sm" />
+                      )}
                       {currentWord.tags.slice(0, 3).map((tag) => (
                         <span
                           key={tag}
@@ -777,20 +914,56 @@ export function ReviewView({ initialFilter = 'all', onAddClick, onToast }: Revie
                         </span>
                       ))}
                     </div>
-                    <span
-                      className="inline-flex items-center gap-1 rounded-full border border-border bg-surface-elevated px-2 py-0.5 font-mono text-[10px] font-medium text-ink-muted"
-                      title="Mürekkep canlılığı"
-                    >
+                    <div className="flex items-center gap-1.5">
+                      {currentWord.imageUrl && (
+                        <button
+                          type="button"
+                          onClick={() => setShowImageCue((prev) => !prev)}
+                          aria-pressed={showImageCue}
+                          title="Görsel ipucunu aç/kapat"
+                          className={[
+                            'inline-flex items-center gap-1 rounded-full border px-2 py-0.5 text-[10px] font-semibold transition-colors cursor-pointer',
+                            showImageCue
+                              ? 'border-amber/40 bg-[var(--amber-soft)] text-amber'
+                              : 'border-border bg-surface-elevated text-ink-muted hover:text-ink',
+                          ].join(' ')}
+                        >
+                          {showImageCue ? (
+                            <ImageIcon className="h-3 w-3" />
+                          ) : (
+                            <ImageOff className="h-3 w-3" />
+                          )}
+                          <span>Görsel İpucu</span>
+                        </button>
+                      )}
                       <span
-                        className="h-1.5 w-1.5 rounded-full"
-                        style={{ backgroundColor: currentVitalityStyle.colorVar }}
-                      />
-                      %{currentDecay.vitality} · {currentVitalityStyle.label}
-                    </span>
+                        className="inline-flex items-center gap-1 rounded-full border border-border bg-surface-elevated px-2 py-0.5 font-mono text-[10px] font-medium text-ink-muted"
+                        title="Mürekkep canlılığı"
+                      >
+                        <span
+                          className="h-1.5 w-1.5 rounded-full"
+                          style={{ backgroundColor: currentVitalityStyle.colorVar }}
+                        />
+                        %{currentDecay.vitality} · {currentVitalityStyle.label}
+                      </span>
+                    </div>
                   </div>
 
+                  {/* Visual association cue image */}
+                  {currentWord.imageUrl && showImageCue && !cardImageError && (
+                    <div className="mx-auto mt-4 aspect-[16/10] w-full max-w-[320px] overflow-hidden rounded-2xl border border-border/80 bg-surface-elevated shadow-sm">
+                      <img
+                        src={currentWord.imageUrl}
+                        alt=""
+                        loading="eager"
+                        onError={() => setCardImageError(true)}
+                        className="h-full w-full object-cover"
+                      />
+                    </div>
+                  )}
+
                   {/* English word */}
-                  <div className="py-7 text-center">
+                  <div className={`${currentWord.imageUrl && showImageCue && !cardImageError ? 'py-5' : 'py-7'} text-center`}>
                     <p
                       className={`font-serif text-4xl font-semibold leading-tight tracking-tight text-ink sm:text-5xl ${currentWord.status === 'known' ? currentVitalityStyle.className : ''}`}
                     >
@@ -973,7 +1146,10 @@ export function ReviewView({ initialFilter = 'all', onAddClick, onToast }: Revie
 
                     {/* Word & Turkish Answer */}
                     <div className="border-y border-border py-4 text-center">
-                      <div className="flex items-center justify-center gap-2">
+                      <div className="flex flex-wrap items-center justify-center gap-2">
+                        {currentWord.level && (
+                          <LevelBadge level={currentWord.level} size="sm" />
+                        )}
                         <span className="font-serif text-lg text-ink-muted">
                           {currentWord.english}
                         </span>
@@ -994,6 +1170,18 @@ export function ReviewView({ initialFilter = 'all', onAddClick, onToast }: Revie
                       <p className="mt-1.5 font-serif text-3xl font-semibold leading-snug text-ink">
                         {currentWord.turkish}
                       </p>
+
+                      {currentWord.imageUrl && !cardImageError && (
+                        <div className="mx-auto mt-3 aspect-[16/10] w-full max-w-[260px] overflow-hidden rounded-xl border border-border/80 bg-surface-elevated shadow-sm">
+                          <img
+                            src={currentWord.imageUrl}
+                            alt={currentWord.english}
+                            loading="eager"
+                            onError={() => setCardImageError(true)}
+                            className="h-full w-full object-cover"
+                          />
+                        </div>
+                      )}
 
                       {parseAcceptedMeanings(currentWord.turkish).length > 1 && (
                         <div className="mt-2.5 flex flex-wrap justify-center gap-1.5">
@@ -1225,7 +1413,12 @@ export function ReviewView({ initialFilter = 'all', onAddClick, onToast }: Revie
               </div>
             )}
 
-            <div className="flex items-center justify-end">
+            <div className="flex items-center justify-between gap-2">
+              <div>
+                {currentSprintWord.level && (
+                  <LevelBadge level={currentSprintWord.level} size="sm" />
+                )}
+              </div>
               <button
                 type="button"
                 onClick={() =>
@@ -1241,7 +1434,19 @@ export function ReviewView({ initialFilter = 'all', onAddClick, onToast }: Revie
               </button>
             </div>
 
-            <div className="py-6 text-center">
+            {currentSprintWord.imageUrl && !sprintImageError && (
+              <div className="mx-auto mt-2 aspect-[16/10] w-36 overflow-hidden rounded-xl border border-border/80 bg-surface-elevated shadow-sm">
+                <img
+                  src={currentSprintWord.imageUrl}
+                  alt=""
+                  loading="eager"
+                  onError={() => setSprintImageError(true)}
+                  className="h-full w-full object-cover"
+                />
+              </div>
+            )}
+
+            <div className={`${currentSprintWord.imageUrl && !sprintImageError ? 'py-4' : 'py-6'} text-center`}>
               <p className="font-serif text-4xl font-semibold tracking-tight text-ink">
                 {currentSprintWord.english}
               </p>

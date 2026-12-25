@@ -1,0 +1,112 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="512" height="320" viewBox="0 0 512 320">
+  <defs>
+    <radialGradient id="parchment" cx="50%" cy="46%" r="72%">
+      <stop offset="0%" stop-color="#FAF6EE"/>
+      <stop offset="68%" stop-color="#F6F1E7"/>
+      <stop offset="100%" stop-color="#EAE1CE"/>
+    </radialGradient>
+    <filter id="paperGrain" x="0%" y="0%" width="100%" height="100%">
+      <feTurbulence type="fractalNoise" baseFrequency="0.72" numOctaves="3" seed="67" result="noise"/>
+      <feColorMatrix type="saturate" values="0" in="noise"/>
+    </filter>
+    <filter id="washSoft" x="-30%" y="-30%" width="160%" height="160%">
+      <feGaussianBlur stdDeviation="15"/>
+    </filter>
+    <filter id="lampBlur" x="-60%" y="-60%" width="220%" height="220%">
+      <feGaussianBlur stdDeviation="11"/>
+    </filter>
+    <linearGradient id="mistySky" x1="0%" y1="0%" x2="0%" y2="100%">
+      <stop offset="0%" stop-color="#5A7280" stop-opacity="0.72"/>
+      <stop offset="55%" stop-color="#7B8E98" stop-opacity="0.54"/>
+      <stop offset="100%" stop-color="#B8B2A5" stop-opacity="0.42"/>
+    </linearGradient>
+    <radialGradient id="lampGlow" cx="50%" cy="50%" r="50%">
+      <stop offset="0%" stop-color="#FFE6A8" stop-opacity="0.92"/>
+      <stop offset="45%" stop-color="#D4922A" stop-opacity="0.38"/>
+      <stop offset="100%" stop-color="#B47318" stop-opacity="0"/>
+    </radialGradient>
+    <clipPath id="archClip">
+      <path d="M156,246 L156,126 C156,74 198,42 256,42 C314,42 356,74 356,126 L356,246 Z"/>
+    </clipPath>
+  </defs>
+
+  <rect width="512" height="320" fill="url(#parchment)"/>
+
+  <!-- Soft melancholic slate & sepia watercolor halos -->
+  <ellipse cx="256" cy="148" rx="148" ry="112" fill="#5A7280" opacity="0.14" filter="url(#washSoft)"/>
+  <ellipse cx="180" cy="212" rx="90" ry="42" fill="#8C7A65" opacity="0.14" filter="url(#washSoft)"/>
+  <ellipse cx="332" cy="192" rx="74" ry="42" fill="#B8422C" opacity="0.09" filter="url(#washSoft)"/>
+
+  <!-- Inside the arched rain-streaked windowpane -->
+  <g clip-path="url(#archClip)">
+    <rect x="148" y="34" width="216" height="220" fill="url(#mistySky)"/>
+    <!-- Rolling fog bands -->
+    <ellipse cx="220" cy="178" rx="96" ry="26" fill="#E6E1D6" opacity="0.36" filter="url(#washSoft)"/>
+    <ellipse cx="300" cy="198" rx="88" ry="24" fill="#EAE4D7" opacity="0.32" filter="url(#washSoft)"/>
+    <!-- Distant blurred rooftop & bare tree silhouettes -->
+    <path d="M150,206 C174,198 196,204 218,194 L232,194 L238,246 L150,246 Z" fill="#3D4C56" opacity="0.46"/>
+    <path d="M300,202 L322,190 L362,196 L362,246 L296,246 Z" fill="#3D4C56" opacity="0.42"/>
+    <!-- Bare slender autumn branch arching into upper corner -->
+    <g fill="none" stroke="#36322F" stroke-linecap="round" opacity="0.58">
+      <path d="M154,104 C180,98 202,110 222,126" stroke-width="2.2"/>
+      <path d="M188,104 C196,92 204,84 214,80" stroke-width="1.2"/>
+      <path d="M204,112 C214,108 224,108 232,114" stroke-width="1.0"/>
+    </g>
+
+    <!-- Solitary glowing streetlamp in the misty distance -->
+    <circle cx="272" cy="148" r="46" fill="url(#lampGlow)" filter="url(#lampBlur)"/>
+    <g stroke="#26201B" stroke-width="1.4" stroke-linecap="round" stroke-linejoin="round" opacity="0.88">
+      <line x1="272" y1="164" x2="272" y2="246" stroke-width="2.4"/>
+      <path d="M266,246 L278,246" stroke-width="3.0"/>
+      <polygon points="265,142 279,142 276,162 268,162" fill="#FFE6A8"/>
+      <polygon points="262,142 272,134 282,142" fill="#26201B"/>
+    </g>
+
+    <!-- Rain reflection puddle shimmering softly below lamp -->
+    <ellipse cx="272" cy="236" rx="34" ry="8" fill="#E8B968" opacity="0.34" filter="url(#washSoft)"/>
+
+    <!-- Falling terracotta autumn leaves drifting across the mist -->
+    <g stroke="#26201B" stroke-width="0.9" stroke-linejoin="round" opacity="0.9">
+      <path d="M206,158 C198,152 202,142 212,144 C216,152 214,158 206,158 Z" fill="#B8422C" transform="rotate(-18 208 152)"/>
+      <path d="M312,134 C306,126 312,118 322,122 C324,130 320,136 312,134 Z" fill="#B47318" transform="rotate(24 316 128)"/>
+      <path d="M232,202 C226,196 228,188 238,190 C240,196 238,202 232,202 Z" fill="#B8422C" transform="rotate(14 234 196)"/>
+      <path d="M306,196 C300,190 304,182 312,184 C314,190 312,196 306,196 Z" fill="#B8422C" opacity="0.82" transform="rotate(-28 308 190)"/>
+    </g>
+
+    <!-- Glass rain streaks & glistening beads running down pane -->
+    <g fill="none" stroke="#F8F4EC" stroke-linecap="round" opacity="0.62">
+      <line x1="184" y1="68" x2="178" y2="146" stroke-width="1.3"/>
+      <line x1="212" y1="54" x2="206" y2="112" stroke-width="1.0"/>
+      <line x1="238" y1="86" x2="232" y2="176" stroke-width="1.2"/>
+      <line x1="258" y1="58" x2="254" y2="128" stroke-width="0.9"/>
+      <line x1="296" y1="64" x2="289" y2="152" stroke-width="1.3"/>
+      <line x1="330" y1="88" x2="324" y2="188" stroke-width="1.1"/>
+      <line x1="194" y1="168" x2="190" y2="226" stroke-width="1.0"/>
+      <line x1="316" y1="176" x2="310" y2="232" stroke-width="1.1"/>
+    </g>
+    <g fill="#FBF8F1" stroke="#5A7280" stroke-width="0.5" opacity="0.72">
+      <circle cx="178" cy="148" r="2.2"/>
+      <circle cx="232" cy="178" r="2.5"/>
+      <circle cx="289" cy="154" r="2.4"/>
+      <circle cx="324" cy="190" r="2.0"/>
+      <circle cx="216" cy="138" r="1.6"/>
+      <circle cx="268" cy="182" r="1.7"/>
+      <circle cx="190" cy="228" r="1.9"/>
+    </g>
+  </g>
+
+  <!-- Arched stone-and-wood window frame & delicate mullions -->
+  <g fill="none" stroke="#26201B" stroke-linecap="round" stroke-linejoin="round">
+    <path d="M156,246 L156,126 C156,74 198,42 256,42 C314,42 356,74 356,126 L356,246" stroke-width="2.2"/>
+    <path d="M148,246 L148,124 C148,68 194,34 256,34 C318,34 364,68 364,124 L364,246" stroke-width="1.2" opacity="0.72"/>
+    <line x1="256" y1="42" x2="256" y2="246" stroke-width="1.8"/>
+    <line x1="156" y1="154" x2="356" y2="154" stroke-width="1.8"/>
+  </g>
+
+  <!-- Quiet dark timber windowsill & a single fallen terracotta leaf resting indoors -->
+  <rect x="132" y="244" width="248" height="12" rx="2" fill="#8C7A65" stroke="#26201B" stroke-width="1.6"/>
+  <path d="M192,243 C182,237 184,228 196,230 C200,236 208,236 212,232 C210,242 200,246 192,243 Z" fill="#B8422C" stroke="#26201B" stroke-width="1.05"/>
+  <ellipse cx="256" cy="260" rx="136" ry="8" fill="#3D342C" opacity="0.16" filter="url(#washSoft)"/>
+
+  <rect width="512" height="320" filter="url(#paperGrain)" opacity="0.035" pointer-events="none"/>
+</svg>

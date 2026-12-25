@@ -3,15 +3,18 @@ import {
   Check,
   ChevronDown,
   ChevronUp,
+  ImageOff,
+  ImagePlus,
   Lightbulb,
   Plus,
   RotateCw,
   X,
 } from 'lucide-react';
-import type { VocabWord } from '../types/vocab';
+import type { VocabWord, WordLevel } from '../types/vocab';
 import { useVocab } from '../context/VocabContext';
 import { playCardFlip, playHintClick } from '../lib/audio';
-import { StatusStamp, TagBadge } from './TagBadge';
+import { LEVEL_META, WORD_LEVELS } from '../lib/levels';
+import { LevelBadge, StatusStamp, TagBadge } from './TagBadge';
 
 const PRESET_TAGS = [
   'Günlük',
@@ -21,6 +24,62 @@ const PRESET_TAGS = [
   'İş',
   'Akademik',
 ] as const;
+
+const MAX_UPLOAD_IMAGE_WIDTH = 480;
+const UPLOAD_JPEG_QUALITY = 0.8;
+
+function resizeImageFileToDataUrl(file: File): Promise<string> {
+  return new Promise((resolve, reject) => {
+    if (!file.type.startsWith('image/')) {
+      reject(new Error('invalid-type'));
+      return;
+    }
+
+    const reader = new FileReader();
+    reader.onerror = () => reject(new Error('read-failed'));
+    reader.onload = () => {
+      const result = typeof reader.result === 'string' ? reader.result : '';
+      if (!result) {
+        reject(new Error('read-empty'));
+        return;
+      }
+
+      const img = new Image();
+      img.onerror = () => reject(new Error('decode-failed'));
+      img.onload = () => {
+        const sourceWidth = img.naturalWidth || img.width;
+        const sourceHeight = img.naturalHeight || img.height;
+        if (sourceWidth <= 0 || sourceHeight <= 0) {
+          reject(new Error('invalid-dimensions'));
+          return;
+        }
+
+        const scale =
+          sourceWidth > MAX_UPLOAD_IMAGE_WIDTH
+            ? MAX_UPLOAD_IMAGE_WIDTH / sourceWidth
+            : 1;
+        const targetWidth = Math.max(1, Math.round(sourceWidth * scale));
+        const targetHeight = Math.max(1, Math.round(sourceHeight * scale));
+
+        const canvas = document.createElement('canvas');
+        canvas.width = targetWidth;
+        canvas.height = targetHeight;
+        const ctx = canvas.getContext('2d');
+        if (!ctx) {
+          reject(new Error('canvas-failed'));
+          return;
+        }
+
+        ctx.fillStyle = '#F7F3EB';
+        ctx.fillRect(0, 0, targetWidth, targetHeight);
+        ctx.drawImage(img, 0, 0, targetWidth, targetHeight);
+        resolve(canvas.toDataURL('image/jpeg', UPLOAD_JPEG_QUALITY));
+      };
+      img.src = result;
+    };
+    reader.readAsDataURL(file);
+  });
+}
 
 export interface AddWordSheetProps {
   open: boolean;
@@ -40,6 +99,10 @@ export function AddWordSheet({
 
   const [english, setEnglish] = useState('');
   const [turkish, setTurkish] = useState('');
+  const [level, setLevel] = useState<WordLevel | undefined>(undefined);
+  const [imageUrl, setImageUrl] = useState('');
+  const [imageError, setImageError] = useState(false);
+  const [uploadError, setUploadError] = useState<string | null>(null);
   const [phonetic, setPhonetic] = useState('');
   const [exampleSentence, setExampleSentence] = useState('');
   const [exampleTranslation, setExampleTranslation] = useState('');
@@ -55,7 +118,12 @@ export function AddWordSheet({
 
   const englishInputRef = useRef<HTMLInputElement>(null);
   const turkishInputRef = useRef<HTMLInputElement>(null);
+  const fileInputRef = useRef<HTMLInputElement>(null);
   const justAddedTimerRef = useRef<number | null>(null);
+
+  useEffect(() => {
+    setImageError(false);
+  }, [imageUrl]);
 
   useEffect(() => {
     if (!open) return;
@@ -63,6 +131,8 @@ export function AddWordSheet({
     if (editingWord) {
       setEnglish(editingWord.english);
       setTurkish(editingWord.turkish);
+      setLevel(editingWord.level);
+      setImageUrl(editingWord.imageUrl ?? '');
       setPhonetic(editingWord.phonetic ?? '');
       setExampleSentence(editingWord.exampleSentence ?? '');
       setExampleTranslation(editingWord.exampleTranslation ?? '');
@@ -70,6 +140,7 @@ export function AddWordSheet({
       setTags(editingWord.tags ?? []);
       const hasExtras = Boolean(
         editingWord.phonetic ||
+          editingWord.imageUrl ||
           editingWord.exampleSentence ||
           editingWord.exampleTranslation ||
           editingWord.mnemonic ||
@@ -79,6 +150,8 @@ export function AddWordSheet({
     } else {
       setEnglish('');
       setTurkish('');
+      setLevel(undefined);
+      setImageUrl('');
       setPhonetic('');
       setExampleSentence('');
       setExampleTranslation('');
@@ -87,6 +160,8 @@ export function AddWordSheet({
       setDetailsOpen(false);
     }
 
+    setImageError(false);
+    setUploadError(null);
     setCustomTag('');
     setPreviewFlipped(false);
     setError(null);
@@ -127,9 +202,16 @@ export function AddWordSheet({
 
   if (!open) return null;
 
+  const trimmedImageUrl = imageUrl.trim();
+  const hasPreviewImage = Boolean(trimmedImageUrl && !imageError);
+
   const clearFormForNext = () => {
     setEnglish('');
     setTurkish('');
+    setLevel(undefined);
+    setImageUrl('');
+    setImageError(false);
+    setUploadError(null);
     setPhonetic('');
     setExampleSentence('');
     setExampleTranslation('');
@@ -139,6 +221,25 @@ export function AddWordSheet({
     setPreviewFlipped(false);
     setError(null);
     englishInputRef.current?.focus();
+  };
+
+  const handleImageFileChange = async (
+    e: React.ChangeEvent<HTMLInputElement>,
+  ) => {
+    const file = e.target.files?.[0];
+    e.target.value = '';
+    if (!file) return;
+
+    setUploadError(null);
+    try {
+      const dataUrl = await resizeImageFileToDataUrl(file);
+      setImageError(false);
+      setImageUrl(dataUrl);
+    } catch {
+      setUploadError(
+        'Görsel okunamadı. Lütfen geçerli bir JPG, PNG veya WebP dosyası seç.',
+      );
+    }
   };
 
   const togglePresetTag = (tag: string) => {
@@ -193,6 +294,8 @@ export function AddWordSheet({
     const payload = {
       english: cleanEnglish,
       turkish: cleanTurkish,
+      level: level || undefined,
+      imageUrl: imageUrl.trim() || undefined,
       phonetic: phonetic.trim() || undefined,
       exampleSentence: exampleSentence.trim() || undefined,
       exampleTranslation: exampleTranslation.trim() || undefined,
@@ -321,51 +424,77 @@ export function AddWordSheet({
                 {/* Mini Front */}
                 <div className="backface-hidden flex min-h-[96px] flex-col justify-between rounded-xl border border-border bg-bg/90 p-3.5 [grid-area:1/1]">
                   <div className="flex items-center justify-between gap-2">
-                    <StatusStamp
-                      status={editingWord?.status ?? 'new'}
-                      size="sm"
-                    />
+                    <div className="flex flex-wrap items-center gap-1.5">
+                      <StatusStamp
+                        status={editingWord?.status ?? 'new'}
+                        size="sm"
+                      />
+                      {level && <LevelBadge level={level} size="sm" />}
+                    </div>
                     {phonetic.trim() && (
                       <span className="truncate font-mono text-[10px] text-ink-muted">
                         {phonetic.trim()}
                       </span>
                     )}
                   </div>
-                  <div className="mt-1.5 flex flex-wrap items-baseline justify-between gap-2">
-                    <p
-                      className={`font-serif text-xl font-medium ${
-                        english.trim() ? 'text-ink' : 'italic text-ink-muted/45'
-                      }`}
-                    >
-                      {english.trim() || 'ephemeral'}
-                    </p>
-                    {tags.length > 0 && (
-                      <div className="flex flex-wrap gap-1">
-                        {tags.slice(0, 2).map((t) => (
-                          <TagBadge key={t} label={t} size="sm" />
-                        ))}
-                        {tags.length > 2 && (
-                          <span className="font-mono text-[10px] text-ink-muted">
-                            +{tags.length - 2}
-                          </span>
-                        )}
-                      </div>
+                  <div className="mt-1.5 flex items-center justify-between gap-2.5">
+                    <div className="min-w-0 flex-1">
+                      <p
+                        className={`truncate font-serif text-xl font-medium ${
+                          english.trim() ? 'text-ink' : 'italic text-ink-muted/45'
+                        }`}
+                      >
+                        {english.trim() || 'ephemeral'}
+                      </p>
+                      {tags.length > 0 && (
+                        <div className="mt-1 flex flex-wrap gap-1">
+                          {tags.slice(0, 2).map((t) => (
+                            <TagBadge key={t} label={t} size="sm" />
+                          ))}
+                          {tags.length > 2 && (
+                            <span className="font-mono text-[10px] text-ink-muted">
+                              +{tags.length - 2}
+                            </span>
+                          )}
+                        </div>
+                      )}
+                    </div>
+                    {hasPreviewImage && (
+                      <img
+                        src={trimmedImageUrl}
+                        alt={english.trim() || 'Önizleme'}
+                        onError={() => setImageError(true)}
+                        className="h-12 w-[76px] shrink-0 rounded-lg border border-border/80 bg-surface-elevated object-cover"
+                      />
                     )}
                   </div>
                 </div>
 
                 {/* Mini Back */}
                 <div className="backface-hidden rotate-y-180 flex min-h-[96px] flex-col justify-between rounded-xl border border-border border-t-2 border-t-ink/20 bg-surface-elevated/70 p-3.5 [grid-area:1/1]">
-                  <span className="font-serif text-[11px] italic text-ink-muted">
-                    {english.trim() || 'ephemeral'}
-                  </span>
-                  <p
-                    className={`mt-1 font-serif text-lg font-medium ${
-                      turkish.trim() ? 'text-ink' : 'italic text-ink-muted/45'
-                    }`}
-                  >
-                    {turkish.trim() || 'geçici, kısa ömürlü'}
-                  </p>
+                  <div className="flex items-center justify-between gap-2">
+                    <span className="truncate font-serif text-[11px] italic text-ink-muted">
+                      {english.trim() || 'ephemeral'}
+                    </span>
+                    {level && <LevelBadge level={level} size="sm" />}
+                  </div>
+                  <div className="mt-1 flex items-center gap-2.5">
+                    {hasPreviewImage && (
+                      <img
+                        src={trimmedImageUrl}
+                        alt={english.trim() || 'Önizleme'}
+                        onError={() => setImageError(true)}
+                        className="h-10 w-16 shrink-0 rounded-md border border-border/80 bg-surface-elevated object-cover"
+                      />
+                    )}
+                    <p
+                      className={`min-w-0 flex-1 font-serif text-lg font-medium ${
+                        turkish.trim() ? 'text-ink' : 'italic text-ink-muted/45'
+                      }`}
+                    >
+                      {turkish.trim() || 'geçici, kısa ömürlü'}
+                    </p>
+                  </div>
                   {mnemonic.trim() ? (
                     <div className="mt-1.5 flex items-center gap-1.5 text-[11px] text-amber">
                       <Lightbulb className="h-3 w-3 shrink-0" />
@@ -440,6 +569,43 @@ export function AddWordSheet({
                 Birden fazla anlam için virgül kullan: geçici, kısa ömürlü
               </p>
             </div>
+
+            {/* CEFR Level Pills */}
+            <div>
+              <span className="mb-1.5 block text-xs font-semibold text-ink">
+                Seviye (CEFR)
+              </span>
+              <div className="flex flex-wrap gap-1.5" role="group" aria-label="CEFR seviyesi seç">
+                <button
+                  type="button"
+                  onClick={() => setLevel(undefined)}
+                  aria-pressed={!level}
+                  className={`inline-flex shrink-0 select-none items-center rounded-full border px-2.5 py-1 font-sans text-[11px] font-medium transition-all active:scale-95 ${
+                    !level
+                      ? 'border-ink bg-ink text-surface shadow-sm'
+                      : 'border-border bg-surface-elevated text-ink-muted hover:border-ink/30 hover:text-ink'
+                  }`}
+                >
+                  Seçilmedi
+                </button>
+                {WORD_LEVELS.map((lvl) => (
+                  <LevelBadge
+                    key={lvl}
+                    level={lvl}
+                    size="md"
+                    active={level === lvl}
+                    onClick={() => setLevel(lvl)}
+                  />
+                ))}
+              </div>
+              {level && (
+                <p className="mt-1 font-sans text-[11px] leading-snug text-ink-muted">
+                  <span className="font-medium text-ink">{LEVEL_META[level].title}</span>
+                  {' · '}
+                  {LEVEL_META[level].subtitle}
+                </p>
+              )}
+            </div>
           </div>
 
           {error && (
@@ -456,7 +622,7 @@ export function AddWordSheet({
               aria-expanded={detailsOpen}
               className="flex w-full items-center justify-between px-4 py-3 text-left text-xs font-semibold text-ink transition-colors hover:bg-surface-elevated/60"
             >
-              <span>Bağlam, Telaffuz &amp; Çağrışım Ekle</span>
+              <span>Bağlam, Telaffuz, Görsel &amp; Çağrışım Ekle</span>
               {detailsOpen ? (
                 <ChevronUp className="h-4 w-4 text-ink-muted" />
               ) : (
@@ -466,6 +632,93 @@ export function AddWordSheet({
 
             {detailsOpen && (
               <div className="space-y-3.5 border-t border-border/70 px-4 pb-4 pt-3.5">
+                {/* Image URL & Upload */}
+                <div>
+                  <label
+                    htmlFor="word-image-url"
+                    className="mb-1 flex items-center justify-between text-xs font-medium text-ink-muted"
+                  >
+                    <span>Kart Görseli</span>
+                    <span className="font-mono text-[10px] font-normal opacity-80">
+                      URL veya yükle
+                    </span>
+                  </label>
+                  <div className="flex gap-2">
+                    <input
+                      id="word-image-url"
+                      type="text"
+                      value={imageUrl}
+                      onChange={(e) => {
+                        setImageUrl(e.target.value);
+                        setUploadError(null);
+                      }}
+                      placeholder="https://... veya /word-images/..."
+                      className="min-w-0 flex-1 rounded-xl border border-border bg-surface px-3 py-2 font-mono text-xs text-ink placeholder:text-ink-muted/45 focus:border-ink/40 focus:outline-none"
+                    />
+                    <input
+                      ref={fileInputRef}
+                      type="file"
+                      accept="image/*"
+                      onChange={(e) => void handleImageFileChange(e)}
+                      className="hidden"
+                      aria-label="Görsel dosyası seç"
+                    />
+                    <button
+                      type="button"
+                      onClick={() => fileInputRef.current?.click()}
+                      className="inline-flex shrink-0 items-center gap-1.5 rounded-xl border border-border bg-surface-elevated px-3 py-2 font-sans text-xs font-medium text-ink transition-colors hover:border-ink/30 active:scale-95"
+                    >
+                      <ImagePlus className="h-3.5 w-3.5" />
+                      <span>Dosya Seç</span>
+                    </button>
+                  </div>
+
+                  {uploadError && (
+                    <p className="mt-1.5 rounded-lg border border-terracotta/30 bg-[var(--terracotta-soft)] px-2.5 py-1.5 font-sans text-[11px] text-terracotta">
+                      {uploadError}
+                    </p>
+                  )}
+
+                  {trimmedImageUrl && (
+                    <div className="mt-2 flex items-center justify-between gap-2.5 rounded-xl border border-border bg-surface p-2">
+                      {imageError ? (
+                        <div className="flex min-w-0 flex-1 items-center gap-2 px-1 text-terracotta">
+                          <ImageOff className="h-4 w-4 shrink-0" />
+                          <span className="font-sans text-[11px] leading-snug">
+                            Görsel yüklenemedi. URL&apos;yi kontrol et veya başka bir dosya seç.
+                          </span>
+                        </div>
+                      ) : (
+                        <div className="flex min-w-0 flex-1 items-center gap-2.5">
+                          <img
+                            src={trimmedImageUrl}
+                            alt={english.trim() || 'Seçili görsel'}
+                            onError={() => setImageError(true)}
+                            className="h-12 w-20 shrink-0 rounded-lg border border-border/80 bg-surface-elevated object-cover"
+                          />
+                          <span className="truncate font-mono text-[10.5px] text-ink-muted">
+                            {trimmedImageUrl.startsWith('data:')
+                              ? 'Yüklenen görsel (JPEG, max 480px)'
+                              : trimmedImageUrl}
+                          </span>
+                        </div>
+                      )}
+                      <button
+                        type="button"
+                        onClick={() => {
+                          setImageUrl('');
+                          setImageError(false);
+                          setUploadError(null);
+                        }}
+                        aria-label="Görseli kaldır"
+                        className="inline-flex h-7 w-7 shrink-0 items-center justify-center rounded-lg border border-border bg-surface-elevated text-ink-muted transition-colors hover:border-terracotta/40 hover:text-terracotta"
+                      >
+                        <X className="h-3.5 w-3.5" />
+                      </button>
+                    </div>
+                  )}
+                </div>
+
                 <div>
                   <label
                     htmlFor="word-phonetic"

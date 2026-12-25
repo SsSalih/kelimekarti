@@ -1,0 +1,140 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="512" height="320" viewBox="0 0 512 320">
+  <defs>
+    <radialGradient id="parchment" cx="50%" cy="48%" r="72%">
+      <stop offset="0%" stop-color="#FAF6EE"/>
+      <stop offset="68%" stop-color="#F6F1E7"/>
+      <stop offset="100%" stop-color="#EAE1CE"/>
+    </radialGradient>
+    <filter id="paperGrain" x="0%" y="0%" width="100%" height="100%">
+      <feTurbulence type="fractalNoise" baseFrequency="0.72" numOctaves="3" seed="97" result="noise"/>
+      <feColorMatrix type="saturate" values="0" in="noise"/>
+    </filter>
+    <filter id="washSoft" x="-30%" y="-30%" width="160%" height="160%">
+      <feGaussianBlur stdDeviation="14"/>
+    </filter>
+    <linearGradient id="stepTop" x1="0%" y1="0%" x2="100%" y2="100%">
+      <stop offset="0%" stop-color="#F4EAD7"/>
+      <stop offset="100%" stop-color="#DBCBB1"/>
+    </linearGradient>
+    <linearGradient id="wallLight" x1="0%" y1="0%" x2="0%" y2="100%">
+      <stop offset="0%" stop-color="#C8B296"/>
+      <stop offset="100%" stop-color="#9A8368"/>
+    </linearGradient>
+    <linearGradient id="wallDark" x1="0%" y1="0%" x2="0%" y2="100%">
+      <stop offset="0%" stop-color="#7B6754"/>
+      <stop offset="100%" stop-color="#4D3F33"/>
+    </linearGradient>
+    <linearGradient id="amberShadow" x1="0%" y1="0%" x2="100%" y2="100%">
+      <stop offset="0%" stop-color="#D4922A" stop-opacity="0.45"/>
+      <stop offset="100%" stop-color="#B47318" stop-opacity="0.1"/>
+    </linearGradient>
+  </defs>
+
+  <rect width="512" height="320" fill="url(#parchment)"/>
+
+  <!-- Atmospheric architectural washes -->
+  <ellipse cx="256" cy="164" rx="164" ry="102" fill="#8C7A65" opacity="0.13" filter="url(#washSoft)"/>
+  <ellipse cx="294" cy="134" rx="108" ry="62" fill="#B47318" opacity="0.14" filter="url(#washSoft)"/>
+  <ellipse cx="256" cy="252" rx="142" ry="18" fill="#4B3E33" opacity="0.18" filter="url(#washSoft)"/>
+
+  <!-- Soft drafting horizon lines (classic architectural etching vibe) -->
+  <g fill="none" stroke="#8C7A65" stroke-width="0.7" stroke-dasharray="4 6" opacity="0.34">
+    <line x1="92" y1="160" x2="420" y2="160"/>
+    <line x1="256" y1="36" x2="256" y2="278"/>
+  </g>
+
+  <!-- Impossible Penrose-inspired looping isometric stone staircase -->
+  <!-- Base outer supporting stone walls (giving optical solidity) -->
+  <g stroke="#26201B" stroke-width="1.5" stroke-linejoin="round">
+    <!-- Far-right outer amber-lit wall -->
+    <polygon points="368,148 368,208 256,262 256,202" fill="url(#wallLight)"/>
+    <!-- Far-left outer shaded wall -->
+    <polygon points="144,148 256,202 256,262 144,208" fill="url(#wallDark)"/>
+    <!-- Warm amber wash sweeping across right side -->
+    <polygon points="368,148 368,208 256,262 256,202" fill="url(#amberShadow)" stroke="none"/>
+    <!-- Delicate ink cross-hatching on shaded left stone wall -->
+    <g stroke="#2B221B" stroke-width="0.65" opacity="0.48">
+      <line x1="156" y1="166" x2="156" y2="212"/>
+      <line x1="168" y1="172" x2="168" y2="218"/>
+      <line x1="180" y1="178" x2="180" y2="224"/>
+      <line x1="192" y1="184" x2="192" y2="230"/>
+      <line x1="204" y1="190" x2="204" y2="236"/>
+      <line x1="216" y1="196" x2="216" y2="242"/>
+      <line x1="228" y1="202" x2="228" y2="248"/>
+      <line x1="240" y1="208" x2="240" y2="254"/>
+    </g>
+
+    <!-- Recessed arched shadows inside the monolithic base -->
+    <path d="M180,224 L180,200 C180,190 198,196 198,206 L198,233 Z" fill="#322820" opacity="0.72"/>
+    <path d="M214,241 L214,217 C214,207 232,213 232,223 L232,250 Z" fill="#322820" opacity="0.72"/>
+    <path d="M280,250 L280,223 C280,213 298,207 298,217 L298,241 Z" fill="#634B36" opacity="0.58"/>
+    <path d="M314,233 L314,206 C314,196 332,190 332,200 L332,224 Z" fill="#634B36" opacity="0.58"/>
+  </g>
+
+  <!-- Central courtyard void (shows the hollow impossible loop) -->
+  <polygon points="256,118 310,144 256,170 202,144" fill="#5D4D3E" stroke="#26201B" stroke-width="1.5" opacity="0.86"/>
+  <polygon points="256,118 310,144 310,164 256,190" fill="#7D6955" stroke="#26201B" stroke-width="1.2"/>
+  <polygon points="256,118 202,144 202,164 256,190" fill="#B59F85" stroke="#26201B" stroke-width="1.2"/>
+  <!-- Deep diamond emerald-slate eye inside courtyard -->
+  <polygon points="256,144 282,157 256,170 230,157" fill="#1F6E4A" opacity="0.28"/>
+
+  <!-- Endless ascending Penrose staircase loop (4 flights connecting seamlessly!) -->
+  <g stroke="#26201B" stroke-width="1.35" stroke-linejoin="round">
+    <!-- Top-left corner landing -->
+    <polygon points="256,64 288,79 256,95 224,79" fill="#FAF2E2"/>
+    <!-- Flight 1: climbing back-left to top (left side rising right-up) -->
+    <polygon points="168,128 196,114 226,128 198,142" fill="url(#stepTop)"/>
+    <polygon points="190,117 218,103 248,117 220,131" fill="url(#stepTop)"/>
+    <polygon points="212,106 240,92 270,106 242,120" fill="url(#stepTop)"/>
+    <polygon points="224,79 256,95 242,102 210,86" fill="#E6D5B8"/>
+    <!-- Risers Flight 1 -->
+    <polygon points="198,142 226,128 226,136 198,150" fill="#8C765D"/>
+    <polygon points="220,131 248,117 248,125 220,139" fill="#8C765D"/>
+    <polygon points="242,120 270,106 270,114 242,128" fill="#8C765D"/>
+
+    <!-- Flight 2: climbing right-forward from top corner -->
+    <polygon points="256,95 288,79 312,91 280,107" fill="url(#stepTop)"/>
+    <polygon points="280,107 312,91 334,102 302,118" fill="url(#stepTop)"/>
+    <polygon points="302,118 334,102 356,113 324,129" fill="url(#stepTop)"/>
+    <polygon points="324,129 356,113 368,148 336,164" fill="#F2E4CC"/>
+    <!-- Vertical risers dropping slightly to create impossible visual twist -->
+    <polygon points="280,107 312,91 312,99 280,115" fill="#C49A64"/>
+    <polygon points="302,118 334,102 334,110 302,126" fill="#C49A64"/>
+    <polygon points="324,129 356,113 356,121 324,137" fill="#C49A64"/>
+
+    <!-- Right corner landing -->
+    <polygon points="310,144 342,128 368,148 336,164" fill="#F6EBDA"/>
+
+    <!-- Flight 3: front-right descending visually back to front landing -->
+    <polygon points="336,164 310,144 288,155 314,175" fill="url(#stepTop)"/>
+    <polygon points="314,175 288,155 268,165 294,185" fill="url(#stepTop)"/>
+    <polygon points="294,185 268,165 248,175 274,195" fill="url(#stepTop)"/>
+    <!-- Amber shadowed risers -->
+    <polygon points="336,164 314,175 314,183 336,172" fill="#B47318" opacity="0.65"/>
+    <polygon points="314,175 294,185 294,193 314,183" fill="#B47318" opacity="0.65"/>
+    <polygon points="294,185 274,195 274,203 294,193" fill="#B47318" opacity="0.65"/>
+
+    <!-- Front center corner landing -->
+    <polygon points="256,202 284,188 256,174 228,188" fill="#FAF2E2"/>
+
+    <!-- Flight 4: front-left climbing seamlessly straight back into Left Corner Landing! -->
+    <polygon points="228,188 256,174 236,164 208,178" fill="url(#stepTop)"/>
+    <polygon points="208,178 236,164 216,154 188,168" fill="url(#stepTop)"/>
+    <polygon points="188,168 216,154 196,144 168,158" fill="url(#stepTop)"/>
+    <polygon points="168,158 196,144 176,134 144,148" fill="#EADBC2"/>
+    <!-- Left shadowed risers -->
+    <polygon points="228,188 208,178 208,186 228,196" fill="#6F5B48"/>
+    <polygon points="208,178 188,168 188,176 208,186" fill="#6F5B48"/>
+    <polygon points="188,168 168,158 168,166 188,176" fill="#6F5B48"/>
+    <polygon points="168,158 144,148 144,156 168,166" fill="#6F5B48"/>
+  </g>
+
+  <!-- Subtle glowing terracotta orb resting on the endless loop -->
+  <circle cx="256" cy="74" r="7.5" fill="#B8422C" stroke="#26201B" stroke-width="1.3"/>
+  <circle cx="253.5" cy="71.5" r="2.2" fill="#FBE5D8" opacity="0.8"/>
+
+  <!-- Subtle golden infinity orbit accent floating around top -->
+  <path d="M226,56 C244,44 268,44 286,56" fill="none" stroke="#B47318" stroke-width="1.2" stroke-dasharray="3 4" opacity="0.62"/>
+
+  <rect width="512" height="320" filter="url(#paperGrain)" opacity="0.035" pointer-events="none"/>
+</svg>

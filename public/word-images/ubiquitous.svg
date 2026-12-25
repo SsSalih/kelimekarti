@@ -1,0 +1,198 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="512" height="320" viewBox="0 0 512 320">
+  <defs>
+    <radialGradient id="parchment" cx="50%" cy="48%" r="74%">
+      <stop offset="0%" stop-color="#FAF6EE"/>
+      <stop offset="68%" stop-color="#F6F1E7"/>
+      <stop offset="100%" stop-color="#EAE1CE"/>
+    </radialGradient>
+    <filter id="paperGrain" x="0%" y="0%" width="100%" height="100%">
+      <feTurbulence type="fractalNoise" baseFrequency="0.72" numOctaves="3" seed="59" result="noise"/>
+      <feColorMatrix type="saturate" values="0" in="noise"/>
+    </filter>
+    <filter id="washSoft" x="-30%" y="-30%" width="160%" height="160%">
+      <feGaussianBlur stdDeviation="15"/>
+    </filter>
+    <filter id="lanternGlow" x="-60%" y="-60%" width="220%" height="220%">
+      <feGaussianBlur stdDeviation="6"/>
+    </filter>
+    <radialGradient id="twilightSky" cx="50%" cy="38%" r="60%">
+      <stop offset="0%" stop-color="#5A7280" stop-opacity="0.48"/>
+      <stop offset="55%" stop-color="#3E5260" stop-opacity="0.34"/>
+      <stop offset="100%" stop-color="#5A7280" stop-opacity="0"/>
+    </radialGradient>
+    <linearGradient id="cobble" x1="50%" y1="0%" x2="50%" y2="100%">
+      <stop offset="0%" stop-color="#7B6B5A"/>
+      <stop offset="100%" stop-color="#4A3F35"/>
+    </linearGradient>
+    <linearGradient id="wallLeft" x1="0%" y1="0%" x2="100%" y2="100%">
+      <stop offset="0%" stop-color="#D4B99B"/>
+      <stop offset="100%" stop-color="#A58367"/>
+    </linearGradient>
+    <linearGradient id="wallRight" x1="0%" y1="0%" x2="100%" y2="100%">
+      <stop offset="0%" stop-color="#C9A183"/>
+      <stop offset="100%" stop-color="#9A7058"/>
+    </linearGradient>
+    <radialGradient id="warmHalo" cx="50%" cy="50%" r="50%">
+      <stop offset="0%" stop-color="#FFE6A8" stop-opacity="0.95"/>
+      <stop offset="45%" stop-color="#E5A23C" stop-opacity="0.45"/>
+      <stop offset="100%" stop-color="#B47318" stop-opacity="0"/>
+    </radialGradient>
+  </defs>
+
+  <rect width="512" height="320" fill="url(#parchment)"/>
+
+  <!-- Twilight atmospheric vignette (generous parchment margins) -->
+  <ellipse cx="256" cy="148" rx="188" ry="104" fill="url(#twilightSky)" filter="url(#washSoft)"/>
+  <ellipse cx="256" cy="240" rx="164" ry="26" fill="#4A3F35" opacity="0.22" filter="url(#washSoft)"/>
+
+  <!-- Distant layered hillside silhouettes -->
+  <path d="M104,196 C140,146 196,120 256,126 C318,132 372,148 408,196 L408,244 L104,244 Z" fill="#5A7280" opacity="0.34"/>
+  <path d="M126,204 C168,162 218,150 256,154 C298,158 348,166 386,204 L386,244 L126,244 Z" fill="#3D4C56" opacity="0.42"/>
+
+  <!-- Winding cobblestone lane curving up the hill -->
+  <path d="M174,254 C194,228 232,210 248,186 C256,174 260,164 258,152 L266,152 C272,166 270,180 284,200 C302,226 328,240 340,254 Z" fill="url(#cobble)" stroke="#26201B" stroke-width="1.3" opacity="0.88"/>
+  <!-- Soft golden reflections on cobblestones -->
+  <g fill="#E9B862" opacity="0.32">
+    <ellipse cx="256" cy="236" rx="46" ry="7"/>
+    <ellipse cx="260" cy="212" rx="28" ry="5"/>
+    <ellipse cx="262" cy="190" rx="16" ry="3.5"/>
+  </g>
+
+  <!-- Left row of European gabled townhouses -->
+  <g stroke="#26201B" stroke-width="1.5" stroke-linejoin="round">
+    <polygon points="86,244 86,126 126,102 162,126 162,244" fill="url(#wallLeft)"/>
+    <polygon points="82,128 126,98 166,128 162,131 126,106 86,131" fill="#B8422C" opacity="0.82"/>
+    <polygon points="154,234 154,142 186,124 212,142 212,230" fill="#BFA486"/>
+    <polygon points="150,144 186,120 216,144" fill="#9A513B" opacity="0.82"/>
+    <polygon points="204,218 204,154 228,142 246,154 246,214" fill="#A58D76"/>
+  </g>
+
+  <!-- Right row of European gabled townhouses -->
+  <g stroke="#26201B" stroke-width="1.5" stroke-linejoin="round">
+    <polygon points="426,244 426,122 384,96 346,122 346,244" fill="url(#wallRight)"/>
+    <polygon points="430,124 384,92 342,124 346,127 384,100 426,127" fill="#B8422C" opacity="0.8"/>
+    <polygon points="354,236 354,140 322,120 296,140 296,230" fill="#C4AA8D"/>
+    <polygon points="358,142 322,116 292,142" fill="#8C4E3A" opacity="0.82"/>
+    <polygon points="304,216 304,154 282,142 266,154 266,212" fill="#A28A74"/>
+  </g>
+
+  <!-- Center distant archway silhouette -->
+  <path d="M238,198 L238,162 C238,148 274,148 274,162 L274,198 Z" fill="#6F5D4E" stroke="#26201B" stroke-width="1.2"/>
+  <path d="M246,198 L246,166 C246,158 266,158 266,166 L266,198 Z" fill="#F0C778" opacity="0.58"/>
+
+  <!-- Overhead wrought-iron cables crisscrossing the street with lanterns -->
+  <g fill="none" stroke="#26201B" stroke-width="1.1" opacity="0.72">
+    <path d="M128,128 C196,156 312,156 382,126"/>
+    <path d="M168,148 C224,168 286,168 340,148"/>
+    <path d="M206,162 C238,176 274,176 304,162"/>
+  </g>
+
+  <!-- Ubiquitous glowing identical lanterns: foreground, facades, arches, cables, distant hills -->
+  <!-- Warm halos layer -->
+  <g filter="url(#lanternGlow)">
+    <!-- Foreground street strings -->
+    <circle cx="158" cy="138" r="10" fill="url(#warmHalo)"/>
+    <circle cx="196" cy="147" r="10" fill="url(#warmHalo)"/>
+    <circle cx="238" cy="151" r="9" fill="url(#warmHalo)"/>
+    <circle cx="278" cy="151" r="9" fill="url(#warmHalo)"/>
+    <circle cx="318" cy="147" r="10" fill="url(#warmHalo)"/>
+    <circle cx="356" cy="138" r="10" fill="url(#warmHalo)"/>
+    <!-- Mid string -->
+    <circle cx="192" cy="158" r="7.5" fill="url(#warmHalo)"/>
+    <circle cx="222" cy="164" r="7.5" fill="url(#warmHalo)"/>
+    <circle cx="256" cy="166" r="7.5" fill="url(#warmHalo)"/>
+    <circle cx="290" cy="164" r="7.5" fill="url(#warmHalo)"/>
+    <circle cx="320" cy="158" r="7.5" fill="url(#warmHalo)"/>
+    <!-- Left house glowing lanterns & windows -->
+    <circle cx="108" cy="156" r="10" fill="url(#warmHalo)"/>
+    <circle cx="138" cy="156" r="10" fill="url(#warmHalo)"/>
+    <circle cx="108" cy="196" r="10" fill="url(#warmHalo)"/>
+    <circle cx="138" cy="196" r="10" fill="url(#warmHalo)"/>
+    <circle cx="174" cy="182" r="8" fill="url(#warmHalo)"/>
+    <circle cx="194" cy="182" r="8" fill="url(#warmHalo)"/>
+    <circle cx="176" cy="212" r="8" fill="url(#warmHalo)"/>
+    <!-- Right house glowing lanterns & windows -->
+    <circle cx="368" cy="154" r="10" fill="url(#warmHalo)"/>
+    <circle cx="400" cy="154" r="10" fill="url(#warmHalo)"/>
+    <circle cx="368" cy="194" r="10" fill="url(#warmHalo)"/>
+    <circle cx="400" cy="194" r="10" fill="url(#warmHalo)"/>
+    <circle cx="316" cy="180" r="8" fill="url(#warmHalo)"/>
+    <circle cx="336" cy="180" r="8" fill="url(#warmHalo)"/>
+    <circle cx="334" cy="210" r="8" fill="url(#warmHalo)"/>
+    <!-- Foreground twin post lanterns -->
+    <circle cx="164" cy="222" r="15" fill="url(#warmHalo)"/>
+    <circle cx="348" cy="220" r="15" fill="url(#warmHalo)"/>
+    <!-- Distant hillside constellations of identical tiny lanterns -->
+    <circle cx="236" cy="134" r="4.5" fill="url(#warmHalo)"/>
+    <circle cx="250" cy="130" r="4.5" fill="url(#warmHalo)"/>
+    <circle cx="266" cy="133" r="4.5" fill="url(#warmHalo)"/>
+    <circle cx="282" cy="136" r="4.5" fill="url(#warmHalo)"/>
+    <circle cx="218" cy="140" r="4" fill="url(#warmHalo)"/>
+    <circle cx="298" cy="140" r="4" fill="url(#warmHalo)"/>
+    <circle cx="242" cy="142" r="4" fill="url(#warmHalo)"/>
+    <circle cx="270" cy="142" r="4" fill="url(#warmHalo)"/>
+  </g>
+
+  <!-- Crisp identical lantern cores (miniature ink-capped glowing glass bulbs) -->
+  <g stroke="#26201B" stroke-width="0.9">
+    <!-- Overhead cable lanterns -->
+    <rect x="155" y="136" width="6" height="8" rx="1.5" fill="#FFE7A3"/>
+    <rect x="193" y="145" width="6" height="8" rx="1.5" fill="#FFE7A3"/>
+    <rect x="235" y="149" width="5.5" height="7" rx="1.5" fill="#FFE7A3"/>
+    <rect x="275" y="149" width="5.5" height="7" rx="1.5" fill="#FFE7A3"/>
+    <rect x="315" y="145" width="6" height="8" rx="1.5" fill="#FFE7A3"/>
+    <rect x="353" y="136" width="6" height="8" rx="1.5" fill="#FFE7A3"/>
+    <!-- Mid cable -->
+    <rect x="189.5" y="156" width="5" height="6.5" rx="1.2" fill="#FFE7A3"/>
+    <rect x="219.5" y="162" width="5" height="6.5" rx="1.2" fill="#FFE7A3"/>
+    <rect x="253.5" y="164" width="5" height="6.5" rx="1.2" fill="#FFE7A3"/>
+    <rect x="287.5" y="162" width="5" height="6.5" rx="1.2" fill="#FFE7A3"/>
+    <rect x="317.5" y="156" width="5" height="6.5" rx="1.2" fill="#FFE7A3"/>
+    <!-- Left windows & mounted lanterns -->
+    <rect x="103" y="149" width="10" height="14" rx="1" fill="#FCD986"/>
+    <rect x="133" y="149" width="10" height="14" rx="1" fill="#FCD986"/>
+    <rect x="103" y="189" width="10" height="14" rx="1" fill="#FCD986"/>
+    <rect x="133" y="189" width="10" height="14" rx="1" fill="#FCD986"/>
+    <rect x="170" y="177" width="8" height="11" rx="1" fill="#FCD986"/>
+    <rect x="190" y="177" width="8" height="11" rx="1" fill="#FCD986"/>
+    <rect x="172" y="207" width="8" height="11" rx="1" fill="#FCD986"/>
+    <!-- Right windows & mounted lanterns -->
+    <rect x="363" y="147" width="10" height="14" rx="1" fill="#FCD986"/>
+    <rect x="395" y="147" width="10" height="14" rx="1" fill="#FCD986"/>
+    <rect x="363" y="187" width="10" height="14" rx="1" fill="#FCD986"/>
+    <rect x="395" y="187" width="10" height="14" rx="1" fill="#FCD986"/>
+    <rect x="312" y="175" width="8" height="11" rx="1" fill="#FCD986"/>
+    <rect x="332" y="175" width="8" height="11" rx="1" fill="#FCD986"/>
+    <rect x="330" y="205" width="8" height="11" rx="1" fill="#FCD986"/>
+  </g>
+
+  <!-- Distant hill lantern dots repeating everywhere -->
+  <g fill="#FFE7A3">
+    <circle cx="236" cy="134" r="2.2"/><circle cx="250" cy="130" r="2.0"/>
+    <circle cx="266" cy="133" r="2.2"/><circle cx="282" cy="136" r="2.0"/>
+    <circle cx="218" cy="140" r="1.9"/><circle cx="298" cy="140" r="1.9"/>
+    <circle cx="242" cy="142" r="1.8"/><circle cx="270" cy="142" r="1.8"/>
+    <circle cx="228" cy="146" r="1.6"/><circle cx="288" cy="146" r="1.6"/>
+    <circle cx="256" cy="140" r="1.8"/><circle cx="256" cy="176" r="1.9"/>
+    <circle cx="246" cy="174" r="1.6"/><circle cx="266" cy="174" r="1.6"/>
+    <circle cx="256" cy="190" r="2.1"/>
+  </g>
+
+  <!-- Foreground iconic vintage post lanterns -->
+  <g stroke="#26201B" stroke-width="1.4" stroke-linejoin="round">
+    <line x1="164" y1="229" x2="164" y2="255" stroke-width="3.0"/>
+    <polygon points="157,214 171,214 168,229 160,229" fill="#FFECA8"/>
+    <polygon points="155,214 164,206 173,214" fill="#26201B"/>
+    <line x1="348" y1="227" x2="348" y2="255" stroke-width="3.0"/>
+    <polygon points="341,212 355,212 352,227 344,227" fill="#FFECA8"/>
+    <polygon points="339,212 348,204 357,212" fill="#26201B"/>
+  </g>
+
+  <!-- Cobblestone texture dashes -->
+  <g fill="none" stroke="#26201B" stroke-width="0.8" opacity="0.38" stroke-linecap="round">
+    <path d="M212,240 L226,240 M246,244 L268,244 M284,238 L302,238"/>
+    <path d="M232,224 L244,224 M262,222 L278,222 M242,202 L254,202 M260,204 L272,204"/>
+  </g>
+
+  <rect width="512" height="320" filter="url(#paperGrain)" opacity="0.035" pointer-events="none"/>
+</svg>

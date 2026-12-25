@@ -5,8 +5,10 @@ import type {
   ReviewLog,
   ReviewMode,
   VocabWord,
+  WordLevel,
   WordStatus,
 } from '../types/vocab';
+import { isWordLevel } from './levels';
 import { sanitizeSettings } from './storage';
 
 export interface RemoteWordRow {
@@ -18,6 +20,8 @@ export interface RemoteWordRow {
   example_sentence: string | null;
   example_translation: string | null;
   mnemonic: string | null;
+  level: WordLevel | null;
+  image_url: string | null;
   tags: string[];
   status: WordStatus;
   strength: number;
@@ -53,6 +57,8 @@ export function wordToRemoteRow(word: VocabWord, userId: string): RemoteWordRow 
     example_sentence: word.exampleSentence ?? null,
     example_translation: word.exampleTranslation ?? null,
     mnemonic: word.mnemonic ?? null,
+    level: word.level ?? null,
+    image_url: word.imageUrl ?? null,
     tags: Array.isArray(word.tags) ? word.tags : [],
     status: word.status,
     strength: word.strength,
@@ -81,6 +87,11 @@ export function remoteRowToWord(row: RemoteWordRow): VocabWord {
     exampleSentence: row.example_sentence ?? undefined,
     exampleTranslation: row.example_translation ?? undefined,
     mnemonic: row.mnemonic ?? undefined,
+    level: isWordLevel(row.level) ? row.level : undefined,
+    imageUrl:
+      typeof row.image_url === 'string' && row.image_url.trim()
+        ? row.image_url.trim()
+        : undefined,
     tags: Array.isArray(row.tags) ? row.tags : [],
     status,
     strength: typeof row.strength === 'number' ? row.strength : 100,
@@ -406,6 +417,13 @@ function normalizeImportedWord(raw: unknown): VocabWord | null {
         ? obj.exampleTranslation.trim()
         : undefined,
     mnemonic: typeof obj.mnemonic === 'string' && obj.mnemonic.trim() ? obj.mnemonic.trim() : undefined,
+    level: isWordLevel(obj.level) ? obj.level : undefined,
+    imageUrl:
+      typeof obj.imageUrl === 'string' && obj.imageUrl.trim()
+        ? obj.imageUrl.trim()
+        : typeof obj.image_url === 'string' && obj.image_url.trim()
+          ? obj.image_url.trim()
+          : undefined,
     tags: Array.isArray(obj.tags)
       ? obj.tags.filter((t): t is string => typeof t === 'string' && t.trim().length > 0).map((t) => t.trim())
       : [],

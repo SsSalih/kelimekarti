@@ -10,6 +10,7 @@ import {
 } from 'react';
 import {
   DEFAULT_SETTINGS,
+  type LoadSeedDeckOptions,
   type RecordReviewParams,
   type SeedWordInput,
   type ServerHealthResult,
@@ -22,8 +23,10 @@ import type {
   SyncConfig,
   SyncStatus,
   VocabWord,
+  WordStatus,
 } from '../types/vocab';
-import { SEED_WORDS } from '../lib/seedData';
+import { getSeedWordsByLevel, SEED_WORDS } from '../lib/seedData';
+import { shuffleArray } from '../lib/sessionEngine';
 import {
   clearAllStores,
   createId,
@@ -65,8 +68,58 @@ import {
 const VocabContext = createContext<VocabContextValue | null>(null);
 
 const AUTO_SYNC_DEBOUNCE_MS = 600;
+const SEED_DISMISSED_KEY = 'murekkep_seed_dismissed';
 const THEME_COLOR_LIGHT = '#F7F3EB';
 const THEME_COLOR_DARK = '#161412';
+
+function isSeedDismissed(): boolean {
+  try {
+    return typeof localStorage !== 'undefined' && localStorage.getItem(SEED_DISMISSED_KEY) === '1';
+  } catch {
+    return false;
+  }
+}
+
+function setSeedDismissed(dismissed: boolean): void {
+  try {
+    if (typeof localStorage === 'undefined') return;
+    if (dismissed) {
+      localStorage.setItem(SEED_DISMISSED_KEY, '1');
+    } else {
+      localStorage.removeItem(SEED_DISMISSED_KEY);
+    }
+  } catch {
+    // ignore storage errors
+  }
+}
+
+function buildSeedLookup(source: readonly SeedWordInput[]): Map<string, SeedWordInput> {
+  const map = new Map<string, SeedWordInput>();
+  for (const item of source) {
+    const key = normalizeWordKey(item.english);
+    if (key && !map.has(key)) {
+      map.set(key, item);
+    }
+  }
+  return map;
+}
+
+function enrichWithSeedMeta(
+  word: VocabWord,
+  seed: SeedWordInput,
+  nowIso: string,
+): VocabWord | null {
+  const needsLevel = !word.level && Boolean(seed.level);
+  const needsImage = !word.imageUrl && Boolean(seed.imageUrl);
+  if (!needsLevel && !needsImage) return null;
+
+  return {
+    ...word,
+    level: word.level ?? seed.level,
+    imageUrl: word.imageUrl ?? (seed.imageUrl?.trim() || undefined),
+    updatedAt: nowIso,
+  };
+}
 
 function sortWordsNewestFirst(list: VocabWord[]): VocabWord[] {
   return [...list].sort(
@@ -106,7 +159,11 @@ function countPendingChanges(
   return pending;
 }
 
-function createVocabWordFromInput(input: SeedWordInput, now: string): VocabWord {
+function createVocabWordFromInput(
+  input: SeedWordInput,
+  now: string,
+  status: WordStatus = 'new',
+): VocabWord {
   const tags = Array.isArray(input.tags)
     ? input.tags.map((t) => t.trim()).filter(Boolean)
     : [];
@@ -119,8 +176,10 @@ function createVocabWordFromInput(input: SeedWordInput, now: string): VocabWord 
     exampleSentence: input.exampleSentence?.trim() || undefined,
     exampleTranslation: input.exampleTranslation?.trim() || undefined,
     mnemonic: input.mnemonic?.trim() || undefined,
+    level: input.level,
+    imageUrl: input.imageUrl?.trim() || undefined,
     tags,
-    status: 'new',
+    status,
     strength: 100,
     correctCount: 0,
     wrongCount: 0,
@@ -190,7 +249,44 @@ export function VocabProvider({ children }: { children: ReactNode }) {
         ]);
 
         if (!active) return;
-        setAllWords(sortWordsNewestFirst(storedWords));
+
+        let initialWords = storedWords;
+
+        if (storedWords.length === 0 && !isSeedDismissed()) {
+          const baseMs = Date.now();
+          const shuffledSeeds = shuffleArray(SEED_WORDS);
+          const autoSeeded = shuffledSeeds.map((input, idx) =>
+            createVocabWordFromInput(
+              input,
+              new Date(baseMs - idx).toISOString(),
+              'learning',
+            ),
+          );
+          await putWords(autoSeeded);
+          if (!active) return;
+          initialWords = autoSeeded;
+        } else if (storedWords.length > 0) {
+          const seedMap = buildSeedLookup(SEED_WORDS);
+          const nowIso = new Date().toISOString();
+          const toEnrich: VocabWord[] = [];
+          const nextWords = storedWords.map((word) => {
+            if (word.deletedAt) return word;
+            const seed = seedMap.get(normalizeWordKey(word.english));
+            if (!seed) return word;
+            const enriched = enrichWithSeedMeta(word, seed, nowIso);
+            if (!enriched) return word;
+            toEnrich.push(enriched);
+            return enriched;
+          });
+
+          if (toEnrich.length > 0) {
+            await putWords(toEnrich);
+            if (!active) return;
+            initialWords = nextWords;
+          }
+        }
+
+        setAllWords(sortWordsNewestFirst(initialWords));
         setReviewLogs(sortLogsNewestFirst(storedLogs));
       } finally {
         if (active) {
@@ -584,6 +680,11 @@ export function VocabProvider({ children }: { children: ReactNode }) {
             ? patch.exampleTranslation?.trim() || undefined
             : existing.exampleTranslation,
         mnemonic: 'mnemonic' in patch ? patch.mnemonic?.trim() || undefined : existing.mnemonic,
+        level: 'level' in patch ? patch.level : existing.level,
+        imageUrl:
+          'imageUrl' in patch
+            ? patch.imageUrl?.trim() || undefined
+            : existing.imageUrl,
         tags:
           patch.tags !== undefined
             ? patch.tags.map((t) => t.trim()).filter(Boolean)
@@ -723,32 +824,72 @@ export function VocabProvider({ children }: { children: ReactNode }) {
   }, []);
 
   const loadSeedDeck = useCallback(
-    async (customWords?: SeedWordInput[]): Promise<number> => {
-      const source = customWords ?? SEED_WORDS;
-      const existingKeys = new Set(
-        allWordsRef.current
-          .filter((w) => !w.deletedAt)
-          .map((w) => normalizeWordKey(w.english)),
-      );
+    async (
+      customWords?: SeedWordInput[],
+      options?: LoadSeedDeckOptions,
+    ): Promise<number> => {
+      setSeedDismissed(false);
+
+      const status: WordStatus = options?.status ?? 'learning';
+      const shouldShuffle = options?.shuffle ?? true;
+      const baseSource = customWords
+        ? customWords
+        : options?.level
+          ? getSeedWordsByLevel(options.level)
+          : SEED_WORDS;
+      const source = shouldShuffle ? shuffleArray(baseSource) : baseSource;
+
+      const existingByKey = new Map<string, VocabWord>();
+      for (const word of allWordsRef.current) {
+        if (word.deletedAt) continue;
+        const key = normalizeWordKey(word.english);
+        if (key && !existingByKey.has(key)) {
+          existingByKey.set(key, word);
+        }
+      }
 
       const baseMs = Date.now();
+      const nowIso = new Date(baseMs).toISOString();
       const toAdd: VocabWord[] = [];
+      const enrichedMap = new Map<string, VocabWord>();
+      const seenNewKeys = new Set<string>();
 
       for (let i = 0; i < source.length; i += 1) {
         const input = source[i];
         const key = normalizeWordKey(input.english);
-        if (!key || existingKeys.has(key)) continue;
+        if (!key) continue;
 
-        existingKeys.add(key);
-        // Slightly stagger timestamps so original deck order is deterministic
+        const existing = existingByKey.get(key);
+        if (existing) {
+          if (!enrichedMap.has(existing.id)) {
+            const enriched = enrichWithSeedMeta(existing, input, nowIso);
+            if (enriched) {
+              enrichedMap.set(existing.id, enriched);
+            }
+          }
+          continue;
+        }
+
+        if (seenNewKeys.has(key)) continue;
+        seenNewKeys.add(key);
+
+        // Slightly stagger timestamps so initial deck order is deterministic
         const createdIso = new Date(baseMs - i).toISOString();
-        toAdd.push(createVocabWordFromInput(input, createdIso));
+        toAdd.push(createVocabWordFromInput(input, createdIso, status));
       }
 
-      if (toAdd.length === 0) return 0;
+      const toEnrich = Array.from(enrichedMap.values());
+      const toPersist = [...toAdd, ...toEnrich];
+      if (toPersist.length === 0) return 0;
 
-      await putWords(toAdd);
-      setAllWords((prev) => sortWordsNewestFirst([...toAdd, ...prev]));
+      await putWords(toPersist);
+      setAllWords((prev) => {
+        const updatedPrev =
+          enrichedMap.size > 0
+            ? prev.map((w) => enrichedMap.get(w.id) ?? w)
+            : prev;
+        return sortWordsNewestFirst([...toAdd, ...updatedPrev]);
+      });
       scheduleAutoSync();
       return toAdd.length;
     },
@@ -830,6 +971,7 @@ export function VocabProvider({ children }: { children: ReactNode }) {
     }
     saveLastSyncedAt(null);
     saveSettings({ ...DEFAULT_SETTINGS });
+    setSeedDismissed(true);
 
     setAllWords([]);
     setReviewLogs([]);

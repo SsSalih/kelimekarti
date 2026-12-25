@@ -1,0 +1,171 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="512" height="320" viewBox="0 0 512 320">
+  <defs>
+    <radialGradient id="parchment" cx="52%" cy="46%" r="72%">
+      <stop offset="0%" stop-color="#FAF5EA"/>
+      <stop offset="68%" stop-color="#F6F1E7"/>
+      <stop offset="100%" stop-color="#EAE1CE"/>
+    </radialGradient>
+    <filter id="paperGrain" x="0%" y="0%" width="100%" height="100%">
+      <feTurbulence type="fractalNoise" baseFrequency="0.7" numOctaves="3" seed="23" result="noise"/>
+      <feColorMatrix type="saturate" values="0" in="noise"/>
+    </filter>
+    <filter id="washSoft" x="-30%" y="-30%" width="160%" height="160%">
+      <feGaussianBlur stdDeviation="15"/>
+    </filter>
+    <filter id="washLight" x="-25%" y="-25%" width="150%" height="150%">
+      <feGaussianBlur stdDeviation="6"/>
+    </filter>
+    <linearGradient id="sunShaft" x1="0%" y1="0%" x2="80%" y2="100%">
+      <stop offset="0%" stop-color="#F2C97D" stop-opacity="0.44"/>
+      <stop offset="65%" stop-color="#D49B45" stop-opacity="0.16"/>
+      <stop offset="100%" stop-color="#B47318" stop-opacity="0"/>
+    </linearGradient>
+    <linearGradient id="sillWood" x1="0%" y1="0%" x2="0%" y2="100%">
+      <stop offset="0%" stop-color="#B5936F"/>
+      <stop offset="55%" stop-color="#8C6B4B"/>
+      <stop offset="100%" stop-color="#6B4F37"/>
+    </linearGradient>
+    <linearGradient id="windowGlass" x1="0%" y1="0%" x2="0%" y2="100%">
+      <stop offset="0%" stop-color="#E7C998" stop-opacity="0.48"/>
+      <stop offset="55%" stop-color="#B7C4C8" stop-opacity="0.34"/>
+      <stop offset="100%" stop-color="#8C7A65" stop-opacity="0.22"/>
+    </linearGradient>
+    <linearGradient id="photoSky" x1="0%" y1="0%" x2="0%" y2="100%">
+      <stop offset="0%" stop-color="#DFC498"/>
+      <stop offset="100%" stop-color="#A88A66"/>
+    </linearGradient>
+    <linearGradient id="cupShade" x1="0%" y1="0%" x2="100%" y2="0%">
+      <stop offset="0%" stop-color="#FAF6EE"/>
+      <stop offset="70%" stop-color="#EFE4D2"/>
+      <stop offset="100%" stop-color="#D6C2A7"/>
+    </linearGradient>
+  </defs>
+
+  <rect width="512" height="320" fill="url(#parchment)"/>
+
+  <!-- Warm nostalgic watercolor halos -->
+  <ellipse cx="268" cy="148" rx="158" ry="102" fill="#E6BE7C" opacity="0.2" filter="url(#washSoft)"/>
+  <ellipse cx="182" cy="182" rx="92" ry="62" fill="#B8422C" opacity="0.1" filter="url(#washSoft)"/>
+  <ellipse cx="348" cy="180" rx="84" ry="54" fill="#8C7A65" opacity="0.15" filter="url(#washSoft)"/>
+
+  <!-- Arched window backdrop -->
+  <path d="M138,208 L138,118 C138,76 190,48 256,48 C322,48 374,76 374,118 L374,208 Z" fill="url(#windowGlass)"/>
+  <!-- Soft autumn hills outside the window -->
+  <path d="M138,184 C178,162 216,170 256,158 C298,146 336,162 374,174 L374,208 L138,208 Z" fill="#8C7A65" opacity="0.22"/>
+  <path d="M138,196 C192,178 242,188 296,176 C332,168 356,176 374,186 L374,208 L138,208 Z" fill="#B8422C" opacity="0.14"/>
+  <!-- Slanted golden sunbeams through windowpanes -->
+  <polygon points="154,84 238,56 324,224 196,232" fill="url(#sunShaft)"/>
+  <polygon points="262,56 332,76 410,224 334,226" fill="url(#sunShaft)" opacity="0.65"/>
+
+  <!-- Soft draped vintage linen curtain edges -->
+  <path d="M126,56 C144,96 150,148 134,210 L118,210 C124,158 118,108 114,68 Z" fill="#DFD1BA" opacity="0.72" stroke="#26201B" stroke-width="1.2" stroke-linejoin="round"/>
+  <path d="M386,56 C368,96 362,148 378,210 L394,210 C388,158 394,108 398,68 Z" fill="#DFD1BA" opacity="0.72" stroke="#26201B" stroke-width="1.2" stroke-linejoin="round"/>
+
+  <!-- Window frame & mullions -->
+  <g fill="none" stroke="#26201B" stroke-linecap="round" stroke-linejoin="round">
+    <path d="M138,208 L138,118 C138,76 190,48 256,48 C322,48 374,76 374,118 L374,208" stroke-width="2.1"/>
+    <path d="M148,208 L148,122 C148,84 196,58 256,58 C316,58 364,84 364,122 L364,208" stroke-width="1.1" opacity="0.75"/>
+    <line x1="256" y1="54" x2="256" y2="208" stroke-width="1.5" opacity="0.82"/>
+    <line x1="146" y1="138" x2="366" y2="138" stroke-width="1.4" opacity="0.78"/>
+    <path d="M196,68 C196,112 196,162 196,208" stroke-width="0.9" opacity="0.4"/>
+    <path d="M316,68 C316,112 316,162 316,208" stroke-width="0.9" opacity="0.4"/>
+  </g>
+
+  <!-- Sill drop shadow -->
+  <ellipse cx="256" cy="248" rx="164" ry="12" fill="#4B3B2D" opacity="0.18" filter="url(#washLight)"/>
+
+  <!-- Wooden windowsill ledge -->
+  <polygon points="94,208 418,208 434,228 78,228" fill="url(#sillWood)" stroke="#26201B" stroke-width="1.7" stroke-linejoin="round"/>
+  <rect x="86" y="228" width="340" height="16" rx="2" fill="#77583D" stroke="#26201B" stroke-width="1.6"/>
+  <!-- Wood grain lines -->
+  <g fill="none" stroke="#3E2D20" stroke-width="0.75" opacity="0.5">
+    <path d="M108,216 C166,214 232,218 294,215 C340,213 382,217 408,216"/>
+    <path d="M98,223 C152,222 214,225 276,222 C332,220 378,224 418,222"/>
+    <path d="M110,236 L260,236 M298,236 L402,236"/>
+  </g>
+
+  <!-- Cast shadows on windowsill -->
+  <g fill="#4E3B2B" opacity="0.22" filter="url(#washLight)">
+    <polygon points="148,222 218,222 246,232 162,232"/>
+    <ellipse cx="322" cy="224" rx="34" ry="6"/>
+    <ellipse cx="242" cy="222" rx="32" ry="5"/>
+  </g>
+
+  <!-- Leaning blank scenic sepia keepsake photograph (back) -->
+  <g transform="translate(178,196) rotate(-14)">
+    <rect x="-32" y="-44" width="64" height="72" rx="2" fill="#FAF4E6" stroke="#26201B" stroke-width="1.4"/>
+    <rect x="-26" y="-38" width="52" height="50" fill="url(#photoSky)" stroke="#5A4B3C" stroke-width="0.8"/>
+    <!-- Tiny scenic mountains & lake (no text) -->
+    <path d="M-26,-2 L-10,-20 L4,-6 L16,-16 L26,-2 L26,12 L-26,12 Z" fill="#6F5943" opacity="0.82"/>
+    <circle cx="14" cy="-26" r="5" fill="#F8E9C9" opacity="0.88"/>
+    <line x1="-26" y1="2" x2="26" y2="2" stroke="#EDE0C9" stroke-width="0.9" opacity="0.7"/>
+  </g>
+
+  <!-- Leaning blank scenic sepia keepsake photograph (front) -->
+  <g transform="translate(226,204) rotate(8)">
+    <rect x="-32" y="-36" width="64" height="62" rx="2" fill="#FBF6EC" stroke="#26201B" stroke-width="1.4"/>
+    <rect x="-26" y="-30" width="52" height="42" fill="#D2BC9E" stroke="#5A4B3C" stroke-width="0.8"/>
+    <!-- Tiny silhouette of lone tree & sunlit meadow -->
+    <path d="M-26,2 C-12,-4 8,-2 26,4 L26,12 L-26,12 Z" fill="#7D664E" opacity="0.78"/>
+    <path d="M-6,2 L-6,-14" stroke="#4D3D2E" stroke-width="1.8" stroke-linecap="round"/>
+    <circle cx="-6" cy="-16" r="8" fill="#8C6D4F" opacity="0.85"/>
+    <circle cx="12" cy="-18" r="4" fill="#FAF0DA" opacity="0.8"/>
+  </g>
+
+  <!-- Dried terracotta autumn leaves scattered on sill -->
+  <g stroke="#26201B" stroke-width="1.05" stroke-linejoin="round">
+    <path d="M126,220 C116,214 114,206 122,198 C128,204 134,202 140,198 C142,208 136,216 126,220 Z" fill="#B8422C" opacity="0.86"/>
+    <path d="M126,220 L129,205" fill="none" stroke-width="0.8"/>
+    <path d="M150,224 C144,218 144,212 152,210 C158,214 162,218 160,224 Z" fill="#B47318" opacity="0.86"/>
+    <path d="M372,218 C366,210 370,200 380,198 C384,206 392,208 398,206 C394,216 382,222 372,218 Z" fill="#B8422C" opacity="0.84"/>
+    <path d="M372,218 L385,207" fill="none" stroke-width="0.8"/>
+  </g>
+
+  <!-- Antique brass skeleton key resting on sill -->
+  <g transform="translate(274,221) rotate(5)" stroke="#26201B" stroke-width="1.2" stroke-linecap="round" stroke-linejoin="round">
+    <circle cx="-18" cy="0" r="6" fill="none" stroke="#B47318" stroke-width="2.8"/>
+    <circle cx="-18" cy="0" r="6" fill="none" stroke="#26201B" stroke-width="1.1"/>
+    <line x1="-12" y1="0" x2="20" y2="0" stroke="#B47318" stroke-width="2.6"/>
+    <line x1="-12" y1="0" x2="20" y2="0" stroke="#26201B" stroke-width="1.0"/>
+    <path d="M12,0 L12,6 M17,0 L17,7 M20,0 L20,5" stroke="#B47318" stroke-width="2.2"/>
+    <path d="M12,0 L12,6 M17,0 L17,7 M20,0 L20,5" stroke="#26201B" stroke-width="0.9"/>
+  </g>
+
+  <!-- Vintage teacup & saucer with curling steam -->
+  <g transform="translate(332,214)">
+    <!-- Saucer -->
+    <ellipse cx="0" cy="8" rx="31" ry="7.5" fill="url(#cupShade)" stroke="#26201B" stroke-width="1.4"/>
+    <ellipse cx="0" cy="6.5" rx="18" ry="4" fill="none" stroke="#B8422C" stroke-width="0.85" opacity="0.72"/>
+    <!-- Handle -->
+    <path d="M18,-18 C32,-18 32,-2 16,-2" fill="none" stroke="#26201B" stroke-width="2.8"/>
+    <path d="M18,-18 C30,-18 30,-2 16,-2" fill="none" stroke="#F6EFE1" stroke-width="1.3"/>
+    <!-- Cup body -->
+    <path d="M-21,-22 C-22,2 -14,7 0,7 C14,7 22,2 21,-22 Z" fill="url(#cupShade)" stroke="#26201B" stroke-width="1.5"/>
+    <!-- Delicate terracotta floral band -->
+    <path d="M-20,-15 C-10,-12 10,-12 20,-15" fill="none" stroke="#B8422C" stroke-width="1.0" opacity="0.78"/>
+    <circle cx="-8" cy="-8" r="2" fill="#B8422C" opacity="0.65"/>
+    <circle cx="0" cy="-7" r="2" fill="#1F6E4A" opacity="0.62"/>
+    <circle cx="8" cy="-8" r="2" fill="#B8422C" opacity="0.65"/>
+    <!-- Cup rim & amber tea -->
+    <ellipse cx="0" cy="-22" rx="21" ry="5.5" fill="#F8F2E6" stroke="#26201B" stroke-width="1.3"/>
+    <ellipse cx="0" cy="-21.5" rx="17" ry="3.8" fill="#B47318" opacity="0.78"/>
+    <!-- Delicate curling steam ribbons -->
+    <g fill="none" stroke="#7B6B5A" stroke-linecap="round" opacity="0.52">
+      <path d="M-7,-28 C-14,-44 2,-52 -6,-72" stroke-width="1.4"/>
+      <path d="M3,-30 C12,-46 -4,-58 6,-82" stroke-width="1.2"/>
+      <path d="M10,-28 C16,-40 8,-48 14,-62" stroke-width="0.9" opacity="0.75"/>
+    </g>
+  </g>
+
+  <!-- Floating golden dust motes in the sunbeam -->
+  <g fill="#FFF7E2" opacity="0.82">
+    <circle cx="212" cy="112" r="1.8"/>
+    <circle cx="238" cy="144" r="1.4"/>
+    <circle cx="272" cy="128" r="2.0"/>
+    <circle cx="294" cy="166" r="1.5"/>
+    <circle cx="204" cy="156" r="1.2"/>
+    <circle cx="308" cy="108" r="1.6"/>
+  </g>
+
+  <rect width="512" height="320" filter="url(#paperGrain)" opacity="0.035" pointer-events="none"/>
+</svg>

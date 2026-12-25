@@ -1,0 +1,289 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="512" height="320" viewBox="0 0 512 320">
+  <defs>
+    <radialGradient id="parchment" cx="50%" cy="48%" r="65%">
+      <stop offset="0%" stop-color="#F6F1E7" />
+      <stop offset="68%" stop-color="#F1EADF" />
+      <stop offset="100%" stop-color="#EAE1CE" />
+    </radialGradient>
+
+    <filter id="paperGrain" x="0%" y="0%" width="100%" height="100%">
+      <feTurbulence type="fractalNoise" baseFrequency="0.82" numOctaves="4" stitchTiles="stitch" result="noise" />
+      <feColorMatrix type="matrix" values="0.33 0.33 0.33 0 0  0.33 0.33 0.33 0 0  0.33 0.33 0.33 0 0  0 0 0 1 0" in="noise" result="gray" />
+    </filter>
+
+    <filter id="softWash" x="-25%" y="-25%" width="150%" height="150%">
+      <feGaussianBlur stdDeviation="14" />
+    </filter>
+
+    <filter id="mistSoft" x="-30%" y="-30%" width="160%" height="160%">
+      <feGaussianBlur stdDeviation="6" />
+    </filter>
+
+    <radialGradient id="rainSky" cx="50%" cy="28%" r="52%">
+      <stop offset="0%" stop-color="#5A7280" stop-opacity="0.28" />
+      <stop offset="65%" stop-color="#5A7280" stop-opacity="0.10" />
+      <stop offset="100%" stop-color="#F6F1E7" stop-opacity="0" />
+    </radialGradient>
+
+    <linearGradient id="earthTop" x1="0%" y1="0%" x2="100%" y2="85%">
+      <stop offset="0%" stop-color="#C9684B" />
+      <stop offset="42%" stop-color="#B8422C" />
+      <stop offset="78%" stop-color="#9A3F2B" />
+      <stop offset="100%" stop-color="#7B432F" />
+    </linearGradient>
+
+    <linearGradient id="earthCut" x1="0%" y1="0%" x2="0%" y2="100%">
+      <stop offset="0%" stop-color="#7C3B2B" />
+      <stop offset="55%" stop-color="#694635" />
+      <stop offset="100%" stop-color="#8C7A65" stop-opacity="0.45" />
+    </linearGradient>
+
+    <radialGradient id="wetSpot" cx="50%" cy="50%" r="50%">
+      <stop offset="0%" stop-color="#4B2118" stop-opacity="0.62" />
+      <stop offset="65%" stop-color="#6E2D1E" stop-opacity="0.34" />
+      <stop offset="100%" stop-color="#B8422C" stop-opacity="0" />
+    </radialGradient>
+
+    <linearGradient id="mossGrad" x1="0%" y1="0%" x2="100%" y2="100%">
+      <stop offset="0%" stop-color="#56A073" />
+      <stop offset="50%" stop-color="#1F6E4A" />
+      <stop offset="100%" stop-color="#164A32" />
+    </linearGradient>
+
+    <linearGradient id="aromaMistA" x1="50%" y1="100%" x2="50%" y2="0%">
+      <stop offset="0%" stop-color="#7BC09D" stop-opacity="0.65" />
+      <stop offset="48%" stop-color="#BFE0CB" stop-opacity="0.48" />
+      <stop offset="100%" stop-color="#F6F1E7" stop-opacity="0" />
+    </linearGradient>
+
+    <linearGradient id="aromaMistB" x1="50%" y1="100%" x2="50%" y2="0%">
+      <stop offset="0%" stop-color="#57A37C" stop-opacity="0.52" />
+      <stop offset="55%" stop-color="#E7F0E4" stop-opacity="0.38" />
+      <stop offset="100%" stop-color="#F6F1E7" stop-opacity="0" />
+    </linearGradient>
+
+    <linearGradient id="rainDrop" x1="0%" y1="0%" x2="100%" y2="100%">
+      <stop offset="0%" stop-color="#5A7280" stop-opacity="0.1" />
+      <stop offset="55%" stop-color="#7C96A5" stop-opacity="0.72" />
+      <stop offset="100%" stop-color="#FFFFFF" stop-opacity="0.95" />
+    </linearGradient>
+
+    <radialGradient id="pebbleGrad" cx="35%" cy="30%" r="70%">
+      <stop offset="0%" stop-color="#CFC5B4" />
+      <stop offset="65%" stop-color="#8C7A65" />
+      <stop offset="100%" stop-color="#5A4D3E" />
+    </radialGradient>
+  </defs>
+
+  <!-- Parchment background -->
+  <rect width="512" height="320" fill="url(#parchment)" />
+
+  <!-- Soft translucent watercolor washes -->
+  <g filter="url(#softWash)">
+    <ellipse cx="256" cy="96" rx="176" ry="74" fill="url(#rainSky)" />
+    <ellipse cx="256" cy="232" rx="178" ry="48" fill="#B8422C" fill-opacity="0.22" />
+    <ellipse cx="176" cy="214" rx="82" ry="38" fill="#1F6E4A" fill-opacity="0.18" />
+    <ellipse cx="338" cy="222" rx="76" ry="32" fill="#1F6E4A" fill-opacity="0.15" />
+    <ellipse cx="258" cy="146" rx="92" ry="66" fill="#4BA076" fill-opacity="0.12" />
+  </g>
+
+  <!-- Soft overcast cloud watercolor wisps -->
+  <g filter="url(#mistSoft)" opacity="0.52">
+    <ellipse cx="192" cy="72" rx="68" ry="20" fill="#5A7280" fill-opacity="0.28" />
+    <ellipse cx="286" cy="64" rx="86" ry="22" fill="#6F8694" fill-opacity="0.26" />
+    <ellipse cx="334" cy="84" rx="54" ry="15" fill="#5A7280" fill-opacity="0.20" />
+  </g>
+
+  <!-- Soft pale-emerald aromatic mist bloom rising behind the wisps -->
+  <g filter="url(#mistSoft)">
+    <path d="M230,206 C206,174 224,148 242,126 C262,102 252,78 266,58 C274,80 284,108 266,138 C252,162 256,184 252,208 Z" fill="url(#aromaMistA)" />
+    <path d="M286,214 C312,188 308,158 292,138 C278,120 296,94 316,74 C308,104 322,128 318,156 C314,182 308,200 302,216 Z" fill="url(#aromaMistB)" />
+    <path d="M188,208 C176,182 184,158 198,140 C212,122 204,102 192,86 C214,104 224,126 212,150 C200,174 206,192 208,210 Z" fill="url(#aromaMistB)" />
+  </g>
+
+  <!-- Ground vignette shadow -->
+  <ellipse cx="256" cy="264" rx="158" ry="16" fill="#5A4634" fill-opacity="0.16" filter="url(#mistSoft)" />
+
+  <!-- HERO: Warm terracotta earth mound -->
+  <g id="terracotta-earth">
+    <!-- Lower soil edge fading gently into cream paper -->
+    <path d="M98,236 C126,258 186,268 256,268 C326,268 386,258 414,236 C380,224 320,218 256,218 C192,218 132,224 98,236 Z" fill="url(#earthCut)" />
+    <!-- Top warm sun-baked terracotta surface -->
+    <path d="M96,232 C108,204 166,190 256,190 C346,190 404,204 416,232 C382,252 324,258 256,258 C188,258 130,252 96,232 Z" fill="url(#earthTop)" stroke="#26201B" stroke-width="1.45" stroke-linejoin="round" />
+
+    <!-- Subtle warm ochre sunlit patches on dry earth -->
+    <ellipse cx="206" cy="222" rx="44" ry="14" fill="#E19A67" fill-opacity="0.28" />
+    <ellipse cx="326" cy="228" rx="38" ry="11" fill="#D98A54" fill-opacity="0.24" />
+
+    <!-- Dry soil cracks radiating across terracotta ground -->
+    <g fill="none" stroke="#26201B" stroke-width="0.95" stroke-linecap="round" stroke-linejoin="round" opacity="0.56">
+      <path d="M214,242 L226,232 L244,235 L258,226" />
+      <path d="M226,232 L218,224" />
+      <path d="M276,246 L288,236 L308,240" />
+      <path d="M288,236 L296,226 L312,222" />
+      <path d="M168,240 L184,234 L196,242" />
+      <path d="M332,244 L348,236 L364,238" />
+      <path d="M244,235 L248,248" />
+    </g>
+
+    <!-- Fine ink stippling & hatch marks for soil texture -->
+    <g fill="#26201B" opacity="0.45">
+      <circle cx="154" cy="236" r="1" />
+      <circle cx="176" cy="246" r="1.2" />
+      <circle cx="202" cy="244" r="0.9" />
+      <circle cx="234" cy="250" r="1.1" />
+      <circle cx="268" cy="242" r="1" />
+      <circle cx="302" cy="249" r="1.2" />
+      <circle cx="324" cy="234" r="0.9" />
+      <circle cx="358" cy="242" r="1.1" />
+      <circle cx="378" cy="232" r="0.9" />
+    </g>
+    <g stroke="#26201B" stroke-width="0.7" stroke-linecap="round" opacity="0.28">
+      <path d="M138,244 L148,252 M152,248 L162,256 M182,252 L192,259 M336,250 L346,257 M354,248 L364,255 M370,242 L380,249" />
+    </g>
+
+    <!-- Darkened wet impact pools spreading where first raindrops strike -->
+    <ellipse cx="248" cy="212" rx="34" ry="11" fill="url(#wetSpot)" />
+    <ellipse cx="306" cy="218" rx="26" ry="8.5" fill="url(#wetSpot)" />
+    <ellipse cx="196" cy="214" rx="22" ry="7.5" fill="url(#wetSpot)" />
+  </g>
+
+  <!-- River pebbles & terracotta clay shard resting on the soil -->
+  <g id="pebbles" stroke="#26201B" stroke-width="1.15" stroke-linejoin="round">
+    <path d="M192,238 C184,234 186,225 198,223 C210,221 218,228 214,235 C208,240 198,240 192,238 Z" fill="url(#pebbleGrad)" />
+    <path d="M195,227 C200,225 206,225 209,227" fill="none" stroke="#FFF6E5" stroke-width="1" stroke-linecap="round" opacity="0.65" />
+
+    <path d="M318,232 C312,229 314,221 324,220 C334,219 342,225 338,231 C332,235 324,235 318,232 Z" fill="url(#pebbleGrad)" />
+    <path d="M321,224 C326,222 332,222 335,224" fill="none" stroke="#FFF6E5" stroke-width="0.9" stroke-linecap="round" opacity="0.6" />
+
+    <!-- Tiny broken terracotta pot shard half-embedded in soil -->
+    <path d="M266,232 L286,228 L292,237 L270,242 Z" fill="#C4573D" />
+    <path d="M268,232 L285,229" fill="none" stroke="#EFA68A" stroke-width="0.9" opacity="0.7" />
+  </g>
+
+  <!-- Velvet emerald moss cushions and tiny botanical sprouts -->
+  <g id="moss-and-ferns">
+    <!-- Left lush moss cushion -->
+    <path d="M108,220 C112,202 128,194 146,198 C154,190 172,188 184,198 C196,194 210,202 208,214 C184,222 138,224 108,220 Z" fill="url(#mossGrad)" stroke="#26201B" stroke-width="1.25" stroke-linejoin="round" />
+    <g stroke="#8CE0AF" stroke-width="0.85" stroke-linecap="round" opacity="0.58">
+      <path d="M126,204 L126,199 M134,203 L135,197 M142,202 L144,196 M160,198 L161,192 M168,197 L170,192 M176,199 L179,194 M192,206 L195,200" />
+    </g>
+
+    <!-- Right moss cushion -->
+    <path d="M316,210 C324,196 340,192 356,198 C366,190 386,194 396,208 C404,212 404,222 394,224 C368,226 334,222 316,210 Z" fill="url(#mossGrad)" stroke="#26201B" stroke-width="1.25" stroke-linejoin="round" />
+    <g stroke="#8CE0AF" stroke-width="0.85" stroke-linecap="round" opacity="0.55">
+      <path d="M336,202 L338,196 M346,202 L348,196 M366,199 L369,193 M376,201 L379,196 M386,208 L390,202" />
+    </g>
+
+    <!-- Small delicate curling fern frond on left moss -->
+    <g transform="translate(132,198)" fill="none" stroke="#26201B" stroke-linecap="round">
+      <path d="M0,0 C-10,-16 -14,-34 -6,-44 C-2,-48 4,-46 3,-41 C2,-38 -2,-38 -3,-40" stroke="#1F6E4A" stroke-width="2" />
+      <path d="M0,0 C-10,-16 -14,-34 -6,-44 C-2,-48 4,-46 3,-41 C2,-38 -2,-38 -3,-40" stroke="#26201B" stroke-width="0.85" />
+      <path d="M-4,-12 L-12,-14 M-4,-12 L3,-16 M-8,-22 L-16,-23 M-8,-22 L0,-26 M-9,-32 L-15,-34 M-9,-32 L-2,-36" stroke="#1F6E4A" stroke-width="2.2" />
+      <path d="M-4,-12 L-12,-14 M-4,-12 L3,-16 M-8,-22 L-16,-23 M-8,-22 L0,-26" stroke="#26201B" stroke-width="0.6" />
+    </g>
+
+    <!-- Small delicate clover-like sprout on right moss -->
+    <g transform="translate(362,196)">
+      <path d="M0,0 C4,-12 8,-22 14,-28" fill="none" stroke="#1F6E4A" stroke-width="1.8" stroke-linecap="round" />
+      <ellipse cx="11" cy="-30" rx="5.5" ry="3.2" fill="#4BA076" stroke="#26201B" stroke-width="0.85" transform="rotate(-24 11 -30)" />
+      <ellipse cx="19" cy="-26" rx="5.2" ry="3" fill="#1F6E4A" stroke="#26201B" stroke-width="0.85" transform="rotate(28 19 -26)" />
+    </g>
+
+    <!-- Small central green sprout peeking near wet terracotta -->
+    <g transform="translate(222,204)">
+      <path d="M0,0 C-2,-9 -4,-16 -1,-22" fill="none" stroke="#1F6E4A" stroke-width="1.7" stroke-linecap="round" />
+      <ellipse cx="-6" cy="-22" rx="4.6" ry="2.4" fill="#4EA277" stroke="#26201B" stroke-width="0.8" transform="rotate(-28 -6 -22)" />
+      <ellipse cx="4" cy="-20" rx="4.4" ry="2.2" fill="#1F6E4A" stroke="#26201B" stroke-width="0.8" transform="rotate(22 4 -20)" />
+    </g>
+  </g>
+
+  <!-- Delicate curling ink-and-watercolor aromatic mist ribbons rising upward -->
+  <g id="aromatic-mist" fill="none" stroke-linecap="round">
+    <!-- Central graceful S-curve ribbon -->
+    <path d="M248,204 C228,182 232,158 250,140 C268,122 266,94 248,72 C240,62 238,52 246,44" stroke="#539A76" stroke-width="6.5" stroke-opacity="0.22" />
+    <path d="M248,204 C228,182 232,158 250,140 C268,122 266,94 248,72 C240,62 238,52 246,44" stroke="#2D6A4E" stroke-width="1.35" stroke-opacity="0.52" />
+    <path d="M254,200 C236,178 242,156 260,136 C276,118 274,90 258,72" stroke="#E9F5EC" stroke-width="2.2" stroke-opacity="0.68" />
+
+    <!-- Right curling tendril -->
+    <path d="M304,212 C324,188 318,162 296,144 C276,128 282,102 304,86 C312,80 318,74 316,66" stroke="#62AB86" stroke-width="5.5" stroke-opacity="0.20" />
+    <path d="M304,212 C324,188 318,162 296,144 C276,128 282,102 304,86 C312,80 318,74 316,66" stroke="#2D6A4E" stroke-width="1.15" stroke-opacity="0.45" />
+
+    <!-- Left curling tendril -->
+    <path d="M196,206 C178,184 184,158 202,140 C216,126 212,104 196,90 C190,84 188,78 192,70" stroke="#62AB86" stroke-width="5" stroke-opacity="0.18" />
+    <path d="M196,206 C178,184 184,158 202,140 C216,126 212,104 196,90 C190,84 188,78 192,70" stroke="#2D6A4E" stroke-width="1.05" stroke-opacity="0.42" />
+
+    <!-- Tiny botanical scent spirals -->
+    <path d="M276,174 C284,168 288,160 282,154 C277,150 272,155 275,160" stroke="#36795A" stroke-width="1" stroke-opacity="0.48" />
+    <path d="M226,166 C216,158 214,148 222,144 C228,141 232,146 228,150" stroke="#36795A" stroke-width="0.95" stroke-opacity="0.45" />
+  </g>
+
+  <!-- Crisp silver falling raindrops -->
+  <g id="falling-rain" stroke-linecap="round">
+    <line x1="176" y1="68" x2="156" y2="124" stroke="url(#rainDrop)" stroke-width="1.3" />
+    <line x1="214" y1="54" x2="194" y2="112" stroke="url(#rainDrop)" stroke-width="1.5" />
+    <line x1="268" y1="86" x2="250" y2="146" stroke="url(#rainDrop)" stroke-width="1.4" />
+    <line x1="306" y1="58" x2="288" y2="116" stroke="url(#rainDrop)" stroke-width="1.2" />
+    <line x1="344" y1="74" x2="324" y2="132" stroke="url(#rainDrop)" stroke-width="1.45" />
+    <line x1="238" y1="130" x2="220" y2="180" stroke="url(#rainDrop)" stroke-width="1.25" />
+    <line x1="330" y1="142" x2="310" y2="198" stroke="url(#rainDrop)" stroke-width="1.55" />
+    <line x1="194" y1="144" x2="176" y2="192" stroke="url(#rainDrop)" stroke-width="1.15" />
+
+    <!-- Closer plump falling teardrop shapes -->
+    <g transform="translate(248,164) rotate(18)">
+      <path d="M0,-9 C2.5,-2 4,2 4,4.5 C4,6.8 2.2,8.5 0,8.5 C-2.2,8.5 -4,6.8 -4,4.5 C-4,2 -2.5,-2 0,-9 Z" fill="#DDE9EE" stroke="#26201B" stroke-width="0.95" />
+      <circle cx="-1.3" cy="3.6" r="1.2" fill="#FFFFFF" />
+    </g>
+    <g transform="translate(306,174) rotate(18)">
+      <path d="M0,-7 C2,-1.5 3.2,1.5 3.2,3.5 C3.2,5.3 1.8,6.7 0,6.7 C-1.8,6.7 -3.2,5.3 -3.2,3.5 C-3.2,1.5 -2,-1.5 0,-7 Z" fill="#DDE9EE" stroke="#26201B" stroke-width="0.85" />
+      <circle cx="-1" cy="2.8" r="0.9" fill="#FFFFFF" />
+    </g>
+    <g transform="translate(198,176) rotate(18)">
+      <path d="M0,-6 C1.8,-1.5 2.8,1 2.8,2.8 C2.8,4.4 1.6,5.6 0,5.6 C-1.6,5.6 -2.8,4.4 -2.8,2.8 C-2.8,1 -1.8,-1.5 0,-6 Z" fill="#DDE9EE" stroke="#26201B" stroke-width="0.8" />
+      <circle cx="-0.9" cy="2.3" r="0.8" fill="#FFFFFF" />
+    </g>
+  </g>
+
+  <!-- Raindrop impact crowns & jumping silver splash droplets on the earth -->
+  <g id="splashes" stroke-linecap="round" stroke-linejoin="round">
+    <!-- Center hero splash crown -->
+    <g transform="translate(248,210)">
+      <ellipse cx="0" cy="2" rx="18" ry="5" fill="none" stroke="#E5F1F3" stroke-width="1.2" opacity="0.9" />
+      <ellipse cx="0" cy="2" rx="28" ry="7.8" fill="none" stroke="#D2E4E8" stroke-width="0.85" opacity="0.65" />
+      <path d="M-12,0 L-16,-11 M-6,-1 L-7,-16 M0,-1 L1,-10 M6,-1 L9,-15 M12,0 L17,-10" stroke="#F4FAFB" stroke-width="1.6" />
+      <path d="M-12,0 L-16,-11 M-6,-1 L-7,-16 M6,-1 L9,-15 M12,0 L17,-10" stroke="#26201B" stroke-width="0.65" opacity="0.55" />
+      <circle cx="-18" cy="-16" r="1.8" fill="#FFFFFF" stroke="#26201B" stroke-width="0.6" />
+      <circle cx="-6" cy="-22" r="1.6" fill="#FFFFFF" stroke="#26201B" stroke-width="0.55" />
+      <circle cx="11" cy="-20" r="1.7" fill="#FFFFFF" stroke="#26201B" stroke-width="0.55" />
+      <circle cx="20" cy="-13" r="1.4" fill="#FFFFFF" stroke="#26201B" stroke-width="0.5" />
+    </g>
+
+    <!-- Right smaller splash crown -->
+    <g transform="translate(306,216)">
+      <ellipse cx="0" cy="2" rx="13" ry="3.8" fill="none" stroke="#E5F1F3" stroke-width="1" opacity="0.85" />
+      <path d="M-8,0 L-11,-9 M-2,-1 L-1,-12 M6,-1 L10,-8" stroke="#F4FAFB" stroke-width="1.3" />
+      <circle cx="-12" cy="-13" r="1.3" fill="#FFFFFF" stroke="#26201B" stroke-width="0.5" />
+      <circle cx="12" cy="-12" r="1.2" fill="#FFFFFF" stroke="#26201B" stroke-width="0.5" />
+    </g>
+
+    <!-- Left smaller splash ripple -->
+    <g transform="translate(196,212)">
+      <ellipse cx="0" cy="2" rx="11" ry="3.2" fill="none" stroke="#E5F1F3" stroke-width="0.95" opacity="0.82" />
+      <path d="M-6,0 L-9,-8 M4,-1 L8,-7" stroke="#F4FAFB" stroke-width="1.2" />
+      <circle cx="-10" cy="-11" r="1.2" fill="#FFFFFF" stroke="#26201B" stroke-width="0.5" />
+    </g>
+  </g>
+
+  <!-- Subtle glowing aromatic dew motes floating upward in the pale-emerald mist -->
+  <g>
+    <circle cx="238" cy="128" r="2.0" fill="#BFE8CF" opacity="0.85" />
+    <circle cx="268" cy="106" r="1.6" fill="#E8F8EE" opacity="0.88" />
+    <circle cx="294" cy="132" r="1.8" fill="#A9DEC0" opacity="0.78" />
+    <circle cx="206" cy="116" r="1.5" fill="#DCEFE4" opacity="0.8" />
+    <circle cx="256" cy="78" r="2.1" fill="#F2FBF6" opacity="0.86" />
+    <circle cx="312" cy="96" r="1.4" fill="#BFE8CF" opacity="0.74" />
+  </g>
+
+  <!-- Paper grain overlay -->
+  <rect width="512" height="320" filter="url(#paperGrain)" opacity="0.035" pointer-events="none" />
+</svg>

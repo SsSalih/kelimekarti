@@ -1,5 +1,6 @@
 import { X } from 'lucide-react';
-import type { DecayState, WordStatus } from '../types/vocab';
+import type { DecayState, WordLevel, WordStatus } from '../types/vocab';
+import { LEVEL_META } from '../lib/levels';
 
 export interface TagBadgeProps {
   label: string;
@@ -194,5 +195,83 @@ export function VitalityBar({
         </span>
       )}
     </div>
+  );
+}
+
+export interface LevelBadgeProps {
+  level: WordLevel;
+  showTitle?: boolean;
+  size?: 'sm' | 'md';
+  active?: boolean;
+  onClick?: () => void;
+  className?: string;
+}
+
+export function LevelBadge({
+  level,
+  showTitle = false,
+  size = 'sm',
+  active = false,
+  onClick,
+  className = '',
+}: LevelBadgeProps) {
+  const meta = LEVEL_META[level];
+  const sizeClass =
+    size === 'sm'
+      ? 'gap-1 px-1.5 py-0.5 text-[9.5px] tracking-[0.1em]'
+      : 'gap-1.5 px-2.5 py-1 text-[11px] tracking-[0.08em]';
+  const dotSizeClass = size === 'sm' ? 'h-1.5 w-1.5' : 'h-2 w-2';
+
+  const toneClass = active
+    ? 'border-ink bg-ink text-surface shadow-sm'
+    : `${meta.badgeClass} ${onClick ? 'hover:border-ink/35' : ''}`;
+
+  const content = (
+    <>
+      <span
+        aria-hidden="true"
+        className={`shrink-0 rounded-full ${dotSizeClass} ${
+          active
+            ? meta.dotClass === 'bg-ink'
+              ? 'bg-surface'
+              : `${meta.dotClass} ring-1 ring-surface/60`
+            : meta.dotClass
+        }`}
+      />
+      <span className="font-semibold leading-none">{meta.level}</span>
+      {showTitle && (
+        <span
+          className={`font-sans font-medium tracking-normal leading-none ${
+            active ? 'text-surface/85' : 'opacity-85'
+          }`}
+        >
+          · {meta.title}
+        </span>
+      )}
+    </>
+  );
+
+  if (onClick) {
+    return (
+      <button
+        type="button"
+        onClick={(e) => {
+          e.stopPropagation();
+          onClick();
+        }}
+        aria-pressed={active}
+        className={`inline-flex shrink-0 select-none items-center rounded-full border font-mono uppercase transition-all active:scale-95 ${sizeClass} ${toneClass} ${className}`}
+      >
+        {content}
+      </button>
+    );
+  }
+
+  return (
+    <span
+      className={`inline-flex shrink-0 select-none items-center rounded-full border font-mono uppercase ${sizeClass} ${toneClass} ${className}`}
+    >
+      {content}
+    </span>
   );
 }

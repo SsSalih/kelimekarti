@@ -12,7 +12,7 @@ import { useVocab } from '../context/VocabContext';
 import { calculateDecay, getVitalityStyle } from '../lib/decay';
 import { speakEnglish } from '../lib/tts';
 import { playCardFlip } from '../lib/audio';
-import { StatusStamp, TagBadge, VitalityBar } from './TagBadge';
+import { StatusStamp, TagBadge, VitalityBar, LevelBadge } from './TagBadge';
 
 export interface FlashCard3DProps {
   word: VocabWord;
@@ -35,10 +35,16 @@ export function FlashCard3D({
   const [flipped, setFlipped] = useState(defaultFlipped);
   const [confirmingDelete, setConfirmingDelete] = useState(false);
   const [speaking, setSpeaking] = useState(false);
+  const [imageError, setImageError] = useState(false);
 
   const decay = calculateDecay(word, settings.decayHalfLifeDays);
   const vitalityStyle = getVitalityStyle(decay);
   const isKnownWithDecay = word.status === 'known' && decay.state !== 'fresh';
+  const hasValidImage = Boolean(word.imageUrl && !imageError);
+
+  useEffect(() => {
+    setImageError(false);
+  }, [word.imageUrl]);
 
   useEffect(() => {
     setFlipped(defaultFlipped);
@@ -100,7 +106,7 @@ export function FlashCard3D({
   const minHeight = compact ? 'min-h-[156px]' : 'min-h-[188px]';
 
   return (
-    <div className="perspective-1200 w-full">
+    <div className="perspective-1200 group w-full">
       <div
         role="button"
         tabIndex={0}
@@ -124,11 +130,14 @@ export function FlashCard3D({
         >
           {/* Decorative index-card top margin rule */}
           <div className="flex items-start justify-between gap-2">
-            <StatusStamp
-              status={word.status}
-              decayState={word.status === 'known' ? decay.state : undefined}
-            />
-            <div className="flex items-center gap-1">
+            <div className="flex flex-wrap items-center gap-1.5">
+              <StatusStamp
+                status={word.status}
+                decayState={word.status === 'known' ? decay.state : undefined}
+              />
+              {word.level && <LevelBadge level={word.level} size="sm" />}
+            </div>
+            <div className="flex shrink-0 items-center gap-1">
               {isKnownWithDecay && (
                 <span className="mr-1 rounded-full bg-[var(--amber-soft)] px-2 py-0.5 font-mono text-[10px] font-medium text-amber">
                   {vitalityStyle.label}
@@ -146,6 +155,19 @@ export function FlashCard3D({
               </button>
             </div>
           </div>
+
+          {/* Editorial Illustration Banner */}
+          {hasValidImage && (
+            <div className="mt-3 aspect-[16/10] w-full overflow-hidden rounded-xl border border-border/80 bg-surface-elevated">
+              <img
+                src={word.imageUrl}
+                alt={word.english}
+                loading="lazy"
+                onError={() => setImageError(true)}
+                className="h-full w-full object-cover transition-transform duration-500 ease-out group-hover:scale-[1.03]"
+              />
+            </div>
+          )}
 
           {/* English Word */}
           <div className="my-3 flex flex-col items-start gap-1">
@@ -218,7 +240,7 @@ export function FlashCard3D({
         >
           {/* Header */}
           <div className="flex items-center justify-between gap-2">
-            <div className="flex min-w-0 items-center gap-2">
+            <div className="flex min-w-0 flex-wrap items-center gap-1.5">
               <span className="truncate font-serif text-sm italic text-ink-muted">
                 {word.english}
               </span>
@@ -227,6 +249,7 @@ export function FlashCard3D({
                 decayState={word.status === 'known' ? decay.state : undefined}
                 size="sm"
               />
+              {word.level && <LevelBadge level={word.level} size="sm" />}
             </div>
             <button
               type="button"
@@ -242,13 +265,24 @@ export function FlashCard3D({
 
           {/* Turkish Meaning + Context */}
           <div className="my-3 flex flex-col gap-2.5">
-            <p
-              className={`font-serif font-medium leading-snug text-ink ${
-                compact ? 'text-xl' : 'text-2xl'
-              }`}
-            >
-              {word.turkish}
-            </p>
+            <div className="flex items-center gap-3">
+              {hasValidImage && (
+                <img
+                  src={word.imageUrl}
+                  alt={word.english}
+                  loading="lazy"
+                  onError={() => setImageError(true)}
+                  className="h-14 w-20 shrink-0 rounded-lg border border-border/80 bg-surface-elevated object-cover"
+                />
+              )}
+              <p
+                className={`min-w-0 flex-1 font-serif font-medium leading-snug text-ink ${
+                  compact ? 'text-xl' : 'text-2xl'
+                }`}
+              >
+                {word.turkish}
+              </p>
+            </div>
 
             {word.exampleSentence && (
               <div className="border-l-2 border-border pl-3">

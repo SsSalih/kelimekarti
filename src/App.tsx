@@ -16,7 +16,7 @@ import {
   X,
 } from 'lucide-react';
 import type { ActiveTab } from './types/contracts';
-import type { SyncStatus, VocabWord } from './types/vocab';
+import type { SyncStatus, VocabWord, WordLevel } from './types/vocab';
 import type { ReviewDeckFilter } from './lib/sessionEngine';
 import { isNeedsRefresh } from './lib/decay';
 import { isNativeCapacitor } from './lib/serverSync';
@@ -75,6 +75,7 @@ export function App() {
 
   const [activeTab, setActiveTab] = useState<ActiveTab>('deck');
   const [reviewFilter, setReviewFilter] = useState<ReviewDeckFilter>('all');
+  const [reviewLevel, setReviewLevel] = useState<WordLevel | 'all'>('all');
   const [reviewLaunchKey, setReviewLaunchKey] = useState(0);
 
   const [sheetOpen, setSheetOpen] = useState(false);
@@ -160,14 +161,19 @@ export function App() {
     setEditingWord(null);
   }, []);
 
-  const handleStartReview = useCallback((filter: ReviewDeckFilter) => {
-    setReviewFilter(filter);
-    setReviewLaunchKey((k) => k + 1);
-    setActiveTab('review');
-  }, []);
+  const handleStartReview = useCallback(
+    (filter: ReviewDeckFilter, level: WordLevel | 'all' = 'all') => {
+      setReviewFilter(filter);
+      setReviewLevel(level);
+      setReviewLaunchKey((k) => k + 1);
+      setActiveTab('review');
+    },
+    []
+  );
 
   const handleStartDecayRefresh = useCallback(() => {
     setReviewFilter('decay');
+    setReviewLevel('all');
     setReviewLaunchKey((k) => k + 1);
     setActiveTab('review');
   }, []);
@@ -441,6 +447,7 @@ export function App() {
             <ReviewView
               key={reviewLaunchKey}
               initialFilter={reviewFilter}
+              initialLevel={reviewLevel}
               onAddClick={handleOpenAdd}
               onToast={showToast}
             />

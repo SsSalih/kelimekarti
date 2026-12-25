@@ -354,9 +354,9 @@ export function SettingsView({ onToast }: SettingsViewProps) {
   };
 
   const handleLoadSeeds = async () => {
-    const added = await loadSeedDeck();
+    const added = await loadSeedDeck(undefined, { status: 'learning', shuffle: true });
     if (added > 0) {
-      onToast(`${added} örnek kelime desteye eklendi`);
+      onToast(`${added} resimli örnek kelime desteye eklendi`);
     } else {
       onToast('Örnek kelimelerin tamamı zaten destende mevcut');
     }
@@ -983,7 +983,7 @@ export function SettingsView({ onToast }: SettingsViewProps) {
           className="mt-2 inline-flex w-full items-center justify-center gap-2 rounded-xl border border-amber/35 bg-[var(--amber-soft)] px-3 py-2.5 text-xs font-semibold text-amber transition-transform active:scale-[0.99]"
         >
           <Sparkles className="h-4 w-4" />
-          12 Örnek Kelime Yükle
+          Seviye Seviye 36 Resimli Örnek Kelime Yükle
         </button>
 
         <div className="mt-4 border-t border-border pt-3">
