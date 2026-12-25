@@ -50,9 +50,12 @@ export function buildStudyUnits(
   }
 
   for (const word of reviewable) {
-    if (word.level && byLevel.has(word.level)) {
-      byLevel.get(word.level)!.push(word);
-    }
+    const rawLevel =
+      typeof word.level === 'string' ? word.level.trim().toUpperCase() : '';
+    const targetLevel: WordLevel = byLevel.has(rawLevel as WordLevel)
+      ? (rawLevel as WordLevel)
+      : 'A1';
+    byLevel.get(targetLevel)!.push(word);
   }
 
   const unitsByLevel: Record<WordLevel, StudyUnit[]> = {

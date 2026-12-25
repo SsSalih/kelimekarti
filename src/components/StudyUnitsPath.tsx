@@ -1,6 +1,8 @@
-import { useMemo, useState } from 'react';
+import { useMemo, useRef, useState } from 'react';
 import {
   CheckCircle2,
+  ChevronRight,
+  Flame,
   Play,
   Sparkles,
   Trophy,
@@ -22,6 +24,17 @@ export interface StudyUnitsPathProps {
 
 type UnitWordFilter = 'all' | 'learning' | 'known';
 
+const RING_RADIUS = 26;
+const RING_CIRCUMFERENCE = 2 * Math.PI * RING_RADIUS;
+
+// Subtle horizontal offsets for mobile zig-zag Duolingo stepping path
+const MOBILE_STEP_OFFSETS = [
+  'translate-x-0',
+  'translate-x-6',
+  'translate-x-0',
+  '-translate-x-6',
+] as const;
+
 export function StudyUnitsPath({
   words,
   onEditWord,
@@ -31,6 +44,7 @@ export function StudyUnitsPath({
   onStartUnitReview,
 }: StudyUnitsPathProps) {
   const summary = useMemo(() => buildStudyUnits(words), [words]);
+  const detailRef = useRef<HTMLElement | null>(null);
 
   const [selectedLevel, setSelectedLevel] = useState<WordLevel>(
     () => summary.currentUnit?.level ?? 'A1',
@@ -40,19 +54,29 @@ export function StudyUnitsPath({
   );
   const [wordFilter, setWordFilter] = useState<UnitWordFilter>('all');
 
-  const levelUnits = summary.unitsByLevel[selectedLevel] ?? [];
+  const resolvedLevel = useMemo<WordLevel>(() => {
+    if ((summary.unitsByLevel[selectedLevel] ?? []).length > 0) {
+      return selectedLevel;
+    }
+    return (
+      WORD_LEVELS.find((lvl) => (summary.unitsByLevel[lvl] ?? []).length > 0) ??
+      'A1'
+    );
+  }, [selectedLevel, summary.unitsByLevel]);
+
+  const levelUnits = summary.unitsByLevel[resolvedLevel] ?? [];
 
   const activeUnit = useMemo(() => {
     if (selectedUnitId) {
       const found = summary.allUnits.find((u) => u.id === selectedUnitId);
-      if (found && found.level === selectedLevel) return found;
+      if (found && found.level === resolvedLevel) return found;
     }
     return (
       levelUnits.find((u) => u.state === 'current') ??
       levelUnits[0] ??
       summary.currentUnit
     );
-  }, [selectedUnitId, selectedLevel, levelUnits, summary.allUnits, summary.currentUnit]);
+  }, [selectedUnitId, resolvedLevel, levelUnits, summary.allUnits, summary.currentUnit]);
 
   const visibleUnitWords = useMemo(() => {
     if (!activeUnit) return [];
@@ -73,97 +97,99 @@ export function StudyUnitsPath({
     setWordFilter('all');
   };
 
+  const handleSelectUnit = (unit: StudyUnit) => {
+    setSelectedUnitId(unit.id);
+    setWordFilter('all');
+    if (typeof window !== 'undefined' && window.innerWidth < 768) {
+      window.setTimeout(() => {
+        detailRef.current?.scrollIntoView({ behavior: 'smooth', block: 'nearest' });
+      }, 60);
+    }
+  };
+
   if (summary.allUnits.length === 0) {
-    return null;
+    return (
+      <section className="paper-card rounded-2xl p-6 text-center space-y-2">
+        <p className="font-serif text-lg font-medium text-ink">
+          Ünite yolu için henüz kelime bulunamadı
+        </p>
+        <p className="text-xs text-ink-muted">
+          Yeni kelime ekleyerek veya &ldquo;Tüm Kelimeler&rdquo; sekmesinden başlangıç destesini yükleyerek üniteleri oluşturabilirsin.
+        </p>
+      </section>
+    );
   }
 
   return (
     <div className="space-y-4">
-      {/* Duolingo-style Score & Active Unit Banner */}
-      <section className="paper-card rounded-2xl p-4 sm:p-5 space-y-4">
-        <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
-          <div className="space-y-1">
-            <p className="font-mono text-[10px] font-semibold uppercase tracking-[0.16em] text-terracotta">
-              Ünite Yolu · Duolingo Tarzı
-            </p>
-            <h2 className="font-serif text-xl font-semibold text-ink sm:text-2xl">
+      {/* Chic Hero Banner: XP + Active Unit */}
+      <section className="paper-card relative overflow-hidden rounded-3xl p-4 sm:p-5">
+        <div className="flex flex-col gap-4 md:flex-row md:items-center md:justify-between">
+          <div className="min-w-0 space-y-1.5">
+            <div className="inline-flex items-center gap-1.5 rounded-full border border-terracotta/30 bg-[var(--terracotta-soft)] px-2.5 py-0.5 text-[10px] font-semibold uppercase tracking-[0.14em] text-terracotta">
+              <Flame className="h-3 w-3" />
+              <span>Ünite Yolculuğu</span>
+            </div>
+            <h2 className="font-serif text-xl font-semibold tracking-tight text-ink sm:text-2xl">
               {summary.completedUnitsCount === summary.totalUnitsCount
-                ? 'Tüm üniteler tamamlandı!'
-                : `Adım adım ilerle: Her grup ${activeUnit?.totalCount ?? 15} kelime`}
+                ? 'Tüm üniteleri tamamladın!'
+                : `${resolvedLevel} · ${LEVEL_META[resolvedLevel].title}`}
             </h2>
-            <p className="text-xs text-ink-muted">
-              Bir gruptaki tüm kelimeleri öğrendiğinde ünite yeşile döner ve <strong className="font-semibold text-ink">+50 XP</strong> bonus skor kazanırsın.
+            <p className="text-xs leading-relaxed text-ink-muted">
+              Her 15 kelimelik üniteyi bitirdiğinde düğüm <strong className="font-semibold text-emerald">yeşile</strong> döner ve <strong className="font-semibold text-ink">+50 XP</strong> bonus eklenir.
             </p>
           </div>
 
-          {summary.currentUnit && (
-            <button
-              type="button"
-              onClick={() => onStartUnitReview(summary.currentUnit!)}
-              className="inline-flex shrink-0 items-center justify-center gap-2 rounded-2xl bg-terracotta px-4 py-3 text-xs font-semibold text-[#FFFDF8] shadow-sm transition-all hover:brightness-105 active:scale-[0.98] sm:text-sm"
-            >
-              <Play className="h-3.5 w-3.5 fill-current" />
-              <span>Aktif Üniteyi Çalış ({summary.currentUnit.code})</span>
-            </button>
-          )}
-        </div>
-
-        <div className="grid grid-cols-3 gap-2 border-t border-border/70 pt-3">
-          <div className="rounded-xl border border-amber/35 bg-[var(--amber-soft)] px-2.5 py-2 text-center">
-            <div className="inline-flex items-center justify-center gap-1 text-amber">
-              <Zap className="h-3.5 w-3.5" />
-              <span className="font-mono text-base font-bold tabular-nums">
-                {summary.totalXp}
-              </span>
+          <div className="flex flex-wrap items-center gap-2 sm:flex-nowrap">
+            <div className="flex items-center gap-2 rounded-2xl border border-amber/35 bg-[var(--amber-soft)] px-3 py-2">
+              <Zap className="h-4 w-4 text-amber" />
+              <div>
+                <span className="block font-mono text-sm font-bold leading-none tabular-nums text-ink">
+                  {summary.totalXp} XP
+                </span>
+                <span className="font-sans text-[10px] text-ink-muted">Skor</span>
+              </div>
             </div>
-            <span className="block text-[10px] font-medium text-ink-muted">
-              Toplam XP
-            </span>
-          </div>
 
-          <div className="rounded-xl border border-emerald/35 bg-[var(--emerald-soft)] px-2.5 py-2 text-center">
-            <div className="inline-flex items-center justify-center gap-1 text-emerald">
-              <Trophy className="h-3.5 w-3.5" />
-              <span className="font-mono text-base font-bold tabular-nums">
-                {summary.completedUnitsCount}/{summary.totalUnitsCount}
-              </span>
+            <div className="flex items-center gap-2 rounded-2xl border border-emerald/35 bg-[var(--emerald-soft)] px-3 py-2">
+              <Trophy className="h-4 w-4 text-emerald" />
+              <div>
+                <span className="block font-mono text-sm font-bold leading-none tabular-nums text-ink">
+                  {summary.completedUnitsCount}/{summary.totalUnitsCount}
+                </span>
+                <span className="font-sans text-[10px] text-ink-muted">Yeşil Ünite</span>
+              </div>
             </div>
-            <span className="block text-[10px] font-medium text-ink-muted">
-              Yeşil Ünite
-            </span>
-          </div>
 
-          <div className="rounded-xl border border-border bg-bg/70 px-2.5 py-2 text-center">
-            <div className="inline-flex items-center justify-center gap-1 text-ink">
-              <Sparkles className="h-3.5 w-3.5 text-terracotta" />
-              <span className="font-mono text-base font-bold tabular-nums">
-                {summary.currentUnit?.code ?? '—'}
-              </span>
-            </div>
-            <span className="block text-[10px] font-medium text-ink-muted">
-              {summary.currentUnit
-                ? `${summary.currentUnit.knownCount}/${summary.currentUnit.totalCount} kelime`
-                : 'Tamam'}
-            </span>
+            {summary.currentUnit && (
+              <button
+                type="button"
+                onClick={() => onStartUnitReview(summary.currentUnit!)}
+                className="inline-flex flex-1 items-center justify-center gap-1.5 rounded-2xl border-b-[3px] border-[#8F2E1D] bg-terracotta px-4 py-2.5 text-xs font-semibold text-[#FFFDF8] shadow-sm transition-all hover:brightness-105 active:translate-y-0.5 active:border-b-0 sm:flex-initial sm:text-sm"
+              >
+                <Play className="h-3.5 w-3.5 fill-current" />
+                <span>{summary.currentUnit.code} Başlat</span>
+              </button>
+            )}
           </div>
         </div>
       </section>
 
       {/* Level Selector Pills */}
-      <div className="-mx-3.5 flex gap-1.5 overflow-x-auto px-3.5 pb-1 sm:mx-0 sm:flex-wrap sm:px-0 [scrollbar-width:none] [&::-webkit-scrollbar]:hidden">
+      <div className="-mx-3.5 flex gap-2 overflow-x-auto px-3.5 pb-1 sm:mx-0 sm:flex-wrap sm:px-0 [scrollbar-width:none] [&::-webkit-scrollbar]:hidden">
         {WORD_LEVELS.map((level) => {
           const units = summary.unitsByLevel[level];
           if (units.length === 0) return null;
           const completedInLevel = units.filter((u) => u.completed).length;
           const allDone = completedInLevel === units.length;
-          const active = selectedLevel === level;
+          const active = resolvedLevel === level;
           const meta = LEVEL_META[level];
           return (
             <button
               key={level}
               type="button"
               onClick={() => handleSelectLevel(level)}
-              className={`inline-flex shrink-0 items-center gap-1.5 rounded-full border px-3 py-1.5 font-mono text-xs font-semibold transition-all active:scale-95 ${
+              className={`inline-flex shrink-0 items-center gap-1.5 rounded-full border px-3.5 py-1.5 font-mono text-xs font-semibold transition-all active:scale-95 ${
                 active
                   ? 'border-ink bg-ink text-surface shadow-sm'
                   : allDone
@@ -185,187 +211,255 @@ export function StudyUnitsPath({
         })}
       </div>
 
-      {/* Unit Path Node Grid */}
-      <section className="paper-card rounded-2xl p-4 sm:p-5 space-y-3">
-        <div className="flex flex-wrap items-center justify-between gap-2">
-          <div>
-            <h3 className="font-serif text-lg font-semibold text-ink">
-              {selectedLevel} · {LEVEL_META[selectedLevel].title} Üniteleri
-            </h3>
-            <p className="text-xs text-ink-muted">
-              Çalışmak istediğin küçük gruba dokun — kartlar hemen aşağıda açılır.
-            </p>
+      {/* Main Split: Winding Path + Selected Unit Cards */}
+      <div className="grid grid-cols-1 items-start gap-4 lg:grid-cols-12 lg:gap-5">
+        {/* Path Column */}
+        <section className="paper-card rounded-3xl p-4 sm:p-5 lg:col-span-5">
+          <div className="mb-4 flex items-center justify-between gap-2 border-b border-border/70 pb-3">
+            <div>
+              <h3 className="font-serif text-lg font-semibold text-ink">
+                {resolvedLevel} Ünite Yolu
+              </h3>
+              <p className="text-[11px] text-ink-muted">
+                Üniteye dokunup kelimelerini aç veya hemen tekrar et
+              </p>
+            </div>
+            <span className="rounded-full border border-border bg-surface-elevated px-2.5 py-0.5 font-mono text-[10.5px] font-semibold text-ink-muted">
+              {levelUnits.length} ünite
+            </span>
           </div>
-          <span className="rounded-full border border-border bg-surface-elevated px-2.5 py-0.5 font-mono text-[11px] font-semibold text-ink-muted">
-            {levelUnits.length} grup
-          </span>
-        </div>
 
-        <div className="grid grid-cols-3 gap-2 sm:grid-cols-4 md:grid-cols-5 lg:grid-cols-6">
-          {levelUnits.map((unit) => {
-            const isSelected = activeUnit?.id === unit.id;
-            const cls = unit.completed
-              ? isSelected
-                ? 'border-2 border-emerald bg-[var(--emerald-soft)] text-emerald shadow-sm ring-2 ring-emerald/25'
-                : 'border border-emerald/75 bg-[var(--emerald-soft)] text-emerald hover:border-emerald'
-              : isSelected
-                ? 'border-2 border-ink bg-surface-elevated text-ink shadow-sm'
-                : unit.state === 'current'
-                  ? 'border border-terracotta/65 bg-[var(--terracotta-soft)]/55 text-ink hover:border-terracotta'
-                  : 'border border-border bg-bg/70 text-ink hover:border-ink/35';
+          {/* Mobile: Winding Zig-Zag Stepping Path | Desktop: Clean Tactile 2-Col Path */}
+          <div className="relative space-y-3 sm:grid sm:grid-cols-2 sm:gap-3 sm:space-y-0">
+            {levelUnits.map((unit, idx) => {
+              const isSelected = activeUnit?.id === unit.id;
+              const dashOffset =
+                RING_CIRCUMFERENCE * (1 - Math.min(1, Math.max(0, unit.percent / 100)));
+              const zigZag = MOBILE_STEP_OFFSETS[idx % MOBILE_STEP_OFFSETS.length];
 
-            return (
-              <button
-                key={unit.id}
-                type="button"
-                onClick={() => {
-                  setSelectedUnitId(unit.id);
-                  setWordFilter('all');
-                }}
-                className={`flex min-w-0 flex-col justify-between gap-1.5 rounded-2xl p-2.5 text-left transition-all active:scale-[0.97] cursor-pointer ${cls}`}
-              >
-                <div className="flex items-center justify-between gap-1">
-                  <span className="font-mono text-xs font-bold tracking-tight">
-                    {unit.code}
-                  </span>
-                  {unit.completed ? (
-                    <CheckCircle2 className="h-3.5 w-3.5 shrink-0 text-emerald" />
-                  ) : unit.state === 'current' ? (
-                    <span className="rounded-full bg-terracotta px-1.5 py-0.5 font-sans text-[9px] font-bold leading-none text-[#FFFDF8]">
-                      Aktif
-                    </span>
-                  ) : null}
+              const cardStyle = unit.completed
+                ? isSelected
+                  ? 'border-emerald border-b-[4px] bg-[var(--emerald-soft)] ring-2 ring-emerald/30'
+                  : 'border-emerald/75 border-b-[3px] bg-[var(--emerald-soft)]/80 hover:border-emerald'
+                : isSelected
+                  ? 'border-ink border-b-[4px] bg-surface-elevated shadow-sm'
+                  : unit.state === 'current'
+                    ? 'border-terracotta border-b-[4px] bg-[var(--terracotta-soft)]/65 hover:brightness-105'
+                    : 'border-border border-b-[3px] bg-bg/75 hover:border-ink/35';
+
+              return (
+                <div
+                  key={unit.id}
+                  className={`flex justify-center sm:block ${zigZag} sm:translate-x-0 transition-transform`}
+                >
+                  <button
+                    type="button"
+                    onClick={() => handleSelectUnit(unit)}
+                    className={`group flex w-full max-w-[270px] sm:max-w-none items-center gap-3 rounded-2xl border px-3 py-2.5 text-left transition-all active:translate-y-0.5 cursor-pointer ${cardStyle}`}
+                  >
+                    {/* Tactile Circular Progress Ring Node */}
+                    <div className="relative flex h-14 w-14 shrink-0 items-center justify-center">
+                      <svg
+                        className="h-14 w-14 -rotate-90"
+                        viewBox="0 0 60 60"
+                        aria-hidden="true"
+                      >
+                        <circle
+                          cx="30"
+                          cy="30"
+                          r={RING_RADIUS}
+                          fill="none"
+                          stroke="currentColor"
+                          strokeWidth="4.5"
+                          className="text-border/75"
+                        />
+                        <circle
+                          cx="30"
+                          cy="30"
+                          r={RING_RADIUS}
+                          fill="none"
+                          stroke="currentColor"
+                          strokeWidth="4.5"
+                          strokeLinecap="round"
+                          strokeDasharray={RING_CIRCUMFERENCE}
+                          strokeDashoffset={dashOffset}
+                          className={
+                            unit.completed
+                              ? 'text-emerald'
+                              : unit.state === 'current'
+                                ? 'text-terracotta'
+                                : 'text-ink/55'
+                          }
+                        />
+                      </svg>
+
+                      <div
+                        className={`absolute inset-1.5 flex items-center justify-center rounded-full shadow-inner ${
+                          unit.completed
+                            ? 'bg-emerald text-surface'
+                            : unit.state === 'current'
+                              ? 'bg-terracotta text-[#FFFDF8]'
+                              : isSelected
+                                ? 'bg-ink text-surface'
+                                : 'bg-surface text-ink'
+                        }`}
+                      >
+                        {unit.completed ? (
+                          <CheckCircle2 className="h-5 w-5" />
+                        ) : unit.state === 'current' ? (
+                          <Sparkles className="h-4.5 w-4.5" />
+                        ) : (
+                          <span className="font-mono text-[11px] font-bold">
+                            {unit.indexInLevel}
+                          </span>
+                        )}
+                      </div>
+                    </div>
+
+                    {/* Unit Meta */}
+                    <div className="min-w-0 flex-1">
+                      <div className="flex items-center justify-between gap-1">
+                        <span className="font-mono text-sm font-bold text-ink">
+                          {unit.code}
+                        </span>
+                        {unit.completed ? (
+                          <span className="rounded-full bg-emerald/15 px-1.5 py-0.5 font-mono text-[9.5px] font-bold text-emerald">
+                            +{unit.xpEarned} XP
+                          </span>
+                        ) : unit.state === 'current' ? (
+                          <span className="rounded-full bg-terracotta px-1.5 py-0.5 font-sans text-[9px] font-bold text-[#FFFDF8]">
+                            Sıradaki
+                          </span>
+                        ) : (
+                          <ChevronRight className="h-3.5 w-3.5 text-ink-muted opacity-60 group-hover:translate-x-0.5 transition-transform" />
+                        )}
+                      </div>
+
+                      <p className="mt-0.5 font-mono text-[11px] tabular-nums text-ink-muted">
+                        {unit.knownCount}/{unit.totalCount} kelime · %{unit.percent}
+                      </p>
+
+                      {!unit.completed && unit.xpEarned > 0 && (
+                        <p className="mt-0.5 font-mono text-[10px] font-semibold text-amber">
+                          +{unit.xpEarned} XP
+                        </p>
+                      )}
+                    </div>
+                  </button>
+                </div>
+              );
+            })}
+          </div>
+        </section>
+
+        {/* Selected Unit Cards Column */}
+        {activeUnit && (
+          <section ref={detailRef} className="space-y-3.5 lg:col-span-7">
+            <div
+              className={`rounded-3xl border p-4 sm:p-5 space-y-3 ${
+                activeUnit.completed
+                  ? 'border-emerald/60 bg-[var(--emerald-soft)]/55'
+                  : 'paper-card'
+              }`}
+            >
+              <div className="flex flex-wrap items-center justify-between gap-3">
+                <div className="min-w-0">
+                  <div className="flex flex-wrap items-center gap-2">
+                    <h3 className="font-serif text-xl font-semibold text-ink">
+                      {activeUnit.code} Grubu
+                    </h3>
+                    {activeUnit.completed ? (
+                      <span className="inline-flex items-center gap-1 rounded-full bg-emerald px-2.5 py-0.5 text-[11px] font-semibold text-surface">
+                        <CheckCircle2 className="h-3 w-3" />
+                        Tamamlandı
+                      </span>
+                    ) : activeUnit.state === 'current' ? (
+                      <span className="rounded-full border border-terracotta/40 bg-[var(--terracotta-soft)] px-2.5 py-0.5 text-[11px] font-semibold text-terracotta">
+                        Aktif Ünite
+                      </span>
+                    ) : null}
+                  </div>
+                  <p className="mt-0.5 text-xs text-ink-muted">
+                    <strong className="font-mono text-ink">
+                      {activeUnit.knownCount}/{activeUnit.totalCount}
+                    </strong>{' '}
+                    kelime öğrenildi (%{activeUnit.percent}) · Skor:{' '}
+                    <strong className="font-mono text-amber">
+                      +{activeUnit.xpEarned} / {activeUnit.xpMax} XP
+                    </strong>
+                  </p>
                 </div>
 
-                <div className="h-1.5 w-full overflow-hidden rounded-full bg-surface/80">
-                  <div
-                    className={`h-full rounded-full transition-all duration-300 ${
-                      unit.completed
-                        ? 'bg-emerald'
-                        : unit.state === 'current'
-                          ? 'bg-terracotta'
-                          : 'bg-ink/40'
-                    }`}
-                    style={{ width: `${unit.percent}%` }}
-                  />
-                </div>
-
-                <div className="flex items-center justify-between gap-1 font-mono text-[10px] leading-none tabular-nums">
-                  <span className={unit.completed ? 'text-emerald font-semibold' : 'text-ink-muted'}>
-                    {unit.knownCount}/{unit.totalCount}
-                  </span>
-                  <span className={unit.completed ? 'text-emerald font-semibold' : 'text-amber'}>
-                    +{unit.xpEarned}
-                  </span>
-                </div>
-              </button>
-            );
-          })}
-        </div>
-      </section>
-
-      {/* Selected Unit Cards */}
-      {activeUnit && (
-        <section className="space-y-3.5">
-          <div
-            className={`rounded-2xl border p-4 sm:p-5 space-y-3 ${
-              activeUnit.completed
-                ? 'border-emerald/60 bg-[var(--emerald-soft)]/55'
-                : 'paper-card'
-            }`}
-          >
-            <div className="flex flex-wrap items-center justify-between gap-3">
-              <div className="min-w-0">
-                <div className="flex flex-wrap items-center gap-2">
-                  <h3 className="font-serif text-xl font-semibold text-ink">
-                    {activeUnit.code} Grubu
-                  </h3>
-                  {activeUnit.completed ? (
-                    <span className="inline-flex items-center gap-1 rounded-full bg-emerald px-2.5 py-0.5 text-[11px] font-semibold text-surface">
-                      <CheckCircle2 className="h-3 w-3" />
-                      Tamamlandı
-                    </span>
-                  ) : activeUnit.state === 'current' ? (
-                    <span className="rounded-full border border-terracotta/40 bg-[var(--terracotta-soft)] px-2.5 py-0.5 text-[11px] font-semibold text-terracotta">
-                      Aktif Ünite
-                    </span>
-                  ) : null}
-                </div>
-                <p className="mt-0.5 text-xs text-ink-muted">
-                  <strong className="font-mono text-ink">{activeUnit.knownCount}/{activeUnit.totalCount}</strong> kelime öğrenildi (%{activeUnit.percent}) · Skor:{' '}
-                  <strong className="font-mono text-amber">+{activeUnit.xpEarned} / {activeUnit.xpMax} XP</strong>
-                </p>
-              </div>
-
-              <button
-                type="button"
-                onClick={() => onStartUnitReview(activeUnit)}
-                className={`inline-flex shrink-0 items-center gap-1.5 rounded-full px-4 py-2 text-xs font-semibold shadow-sm transition-all active:scale-95 ${
-                  activeUnit.completed
-                    ? 'bg-emerald text-surface'
-                    : 'bg-ink text-surface'
-                }`}
-              >
-                <Play className="h-3 w-3 fill-current" />
-                Bu Grubu Tekrar Et ({activeUnit.code})
-              </button>
-            </div>
-
-            <div className="h-2 w-full overflow-hidden rounded-full bg-surface-elevated">
-              <div
-                className={`h-full rounded-full transition-all duration-300 ${
-                  activeUnit.completed ? 'bg-emerald' : 'bg-terracotta'
-                }`}
-                style={{ width: `${activeUnit.percent}%` }}
-              />
-            </div>
-
-            <div className="flex flex-wrap gap-1.5">
-              {(
-                [
-                  { id: 'all', label: 'Tümü', count: activeUnit.totalCount },
-                  { id: 'learning', label: 'Öğrenilecek', count: activeUnit.remainingCount },
-                  { id: 'known', label: 'Öğrenilen', count: activeUnit.knownCount },
-                ] as const
-              ).map((chip) => (
                 <button
-                  key={chip.id}
                   type="button"
-                  onClick={() => setWordFilter(chip.id)}
-                  className={`inline-flex items-center gap-1.5 rounded-full border px-3 py-1 text-[11px] font-semibold transition-colors ${
-                    wordFilter === chip.id
-                      ? 'border-ink bg-ink text-surface'
-                      : 'border-border bg-surface text-ink-muted hover:text-ink'
+                  onClick={() => onStartUnitReview(activeUnit)}
+                  className={`inline-flex shrink-0 items-center gap-1.5 rounded-full px-4 py-2 text-xs font-semibold shadow-sm transition-all active:scale-95 ${
+                    activeUnit.completed
+                      ? 'bg-emerald text-surface'
+                      : 'bg-ink text-surface'
                   }`}
                 >
-                  <span>{chip.label}</span>
-                  <span className="font-mono text-[10px] opacity-80">{chip.count}</span>
+                  <Play className="h-3 w-3 fill-current" />
+                  Bu Grubu Tekrar Et ({activeUnit.code})
                 </button>
-              ))}
-            </div>
-          </div>
+              </div>
 
-          {visibleUnitWords.length === 0 ? (
-            <div className="paper-card rounded-2xl p-6 text-center text-xs text-ink-muted">
-              Bu filtrede gösterilecek kelime yok.
-            </div>
-          ) : (
-            <div className="grid grid-cols-1 items-start gap-3.5 md:grid-cols-2 md:gap-4">
-              {visibleUnitWords.map((word, index) => (
-                <FlashCard3D
-                  key={word.id}
-                  word={word}
-                  onEdit={onEditWord}
-                  onDelete={onDeleteWord}
-                  onToggleNotebook={onToggleNotebook}
-                  onToggleKnown={onToggleKnown}
-                  showFlipHint={index === 0}
+              <div className="h-2 w-full overflow-hidden rounded-full bg-surface-elevated">
+                <div
+                  className={`h-full rounded-full transition-all duration-300 ${
+                    activeUnit.completed ? 'bg-emerald' : 'bg-terracotta'
+                  }`}
+                  style={{ width: `${activeUnit.percent}%` }}
                 />
-              ))}
+              </div>
+
+              <div className="flex flex-wrap gap-1.5">
+                {(
+                  [
+                    { id: 'all', label: 'Tümü', count: activeUnit.totalCount },
+                    { id: 'learning', label: 'Öğrenilecek', count: activeUnit.remainingCount },
+                    { id: 'known', label: 'Öğrenilen', count: activeUnit.knownCount },
+                  ] as const
+                ).map((chip) => (
+                  <button
+                    key={chip.id}
+                    type="button"
+                    onClick={() => setWordFilter(chip.id)}
+                    className={`inline-flex items-center gap-1.5 rounded-full border px-3 py-1 text-[11px] font-semibold transition-colors ${
+                      wordFilter === chip.id
+                        ? 'border-ink bg-ink text-surface'
+                        : 'border-border bg-surface text-ink-muted hover:text-ink'
+                    }`}
+                  >
+                    <span>{chip.label}</span>
+                    <span className="font-mono text-[10px] opacity-80">{chip.count}</span>
+                  </button>
+                ))}
+              </div>
             </div>
-          )}
-        </section>
-      )}
+
+            {visibleUnitWords.length === 0 ? (
+              <div className="paper-card rounded-2xl p-6 text-center text-xs text-ink-muted">
+                Bu filtrede gösterilecek kelime yok.
+              </div>
+            ) : (
+              <div className="grid grid-cols-1 items-start gap-3.5 md:grid-cols-2 md:gap-4">
+                {visibleUnitWords.map((word, index) => (
+                  <FlashCard3D
+                    key={word.id}
+                    word={word}
+                    onEdit={onEditWord}
+                    onDelete={onDeleteWord}
+                    onToggleNotebook={onToggleNotebook}
+                    onToggleKnown={onToggleKnown}
+                    showFlipHint={index === 0}
+                  />
+                ))}
+              </div>
+            )}
+          </section>
+        )}
+      </div>
     </div>
   );
 }
