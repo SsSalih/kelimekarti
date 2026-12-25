@@ -43,7 +43,9 @@ db.exec(`
     updated_at TEXT NOT NULL,
     deleted_at TEXT,
     in_notebook INTEGER NOT NULL DEFAULT 0,
-    notebook_added_at TEXT
+    notebook_added_at TEXT,
+    mastery_count INTEGER NOT NULL DEFAULT 0,
+    last_mastery_at TEXT
   );
 
   CREATE TABLE IF NOT EXISTS review_logs (
@@ -92,6 +94,16 @@ try {
 } catch {
   // Column already exists
 }
+try {
+  db.exec('ALTER TABLE words ADD COLUMN mastery_count INTEGER NOT NULL DEFAULT 0;');
+} catch {
+  // Column already exists
+}
+try {
+  db.exec('ALTER TABLE words ADD COLUMN last_mastery_at TEXT;');
+} catch {
+  // Column already exists
+}
 
 const selectAllWordsStmt = db.prepare('SELECT * FROM words ORDER BY created_at DESC');
 const selectAllLogsStmt = db.prepare('SELECT * FROM review_logs ORDER BY reviewed_at DESC');
@@ -103,11 +115,11 @@ const upsertWordStmt = db.prepare(`
   INSERT INTO words (
     id, english, turkish, phonetic, example_sentence, example_translation,
     mnemonic, level, word_type, image_url, visual_motif, tags, status, strength, correct_count, wrong_count, streak,
-    last_reviewed_at, next_review_at, created_at, updated_at, deleted_at, in_notebook, notebook_added_at
+    last_reviewed_at, next_review_at, created_at, updated_at, deleted_at, in_notebook, notebook_added_at, mastery_count, last_mastery_at
   ) VALUES (
     ?, ?, ?, ?, ?, ?,
     ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?,
-    ?, ?, ?, ?, ?, ?, ?
+    ?, ?, ?, ?, ?, ?, ?, ?, ?
   )
   ON CONFLICT(id) DO UPDATE SET
     english = excluded.english,
@@ -132,7 +144,9 @@ const upsertWordStmt = db.prepare(`
     updated_at = excluded.updated_at,
     deleted_at = excluded.deleted_at,
     in_notebook = excluded.in_notebook,
-    notebook_added_at = excluded.notebook_added_at
+    notebook_added_at = excluded.notebook_added_at,
+    mastery_count = excluded.mastery_count,
+    last_mastery_at = excluded.last_mastery_at
 `);
 
 const insertLogStmt = db.prepare(`
@@ -197,6 +211,8 @@ function rowToWord(row) {
     deletedAt: row.deleted_at ?? null,
     inNotebook: Boolean(row.in_notebook),
     notebookAddedAt: row.notebook_added_at ?? null,
+    masteryCount: Number.isFinite(Number(row.mastery_count)) ? Math.max(0, Number(row.mastery_count)) : 0,
+    lastMasteryAt: row.last_mastery_at ?? null,
   };
 }
 
@@ -653,6 +669,8 @@ const server = http.createServer(async (req, res) => {
               typeof w.deletedAt === 'string' ? w.deletedAt : null,
               w.inNotebook ? 1 : 0,
               typeof w.notebookAddedAt === 'string' ? w.notebookAddedAt : null,
+              Number.isFinite(Number(w.masteryCount)) ? Math.max(0, Math.round(Number(w.masteryCount))) : 0,
+              typeof w.lastMasteryAt === 'string' ? w.lastMasteryAt : null,
             );
           }
         }

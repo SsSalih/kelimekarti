@@ -32,6 +32,8 @@ create table if not exists public.words (
   deleted_at timestamptz,
   in_notebook boolean not null default false,
   notebook_added_at timestamptz,
+  mastery_count integer not null default 0,
+  last_mastery_at timestamptz,
   primary key (user_id, id)
 );
 
@@ -42,6 +44,8 @@ alter table public.words add column if not exists image_url text;
 alter table public.words add column if not exists visual_motif text;
 alter table public.words add column if not exists in_notebook boolean not null default false;
 alter table public.words add column if not exists notebook_added_at timestamptz;
+alter table public.words add column if not exists mastery_count integer not null default 0;
+alter table public.words add column if not exists last_mastery_at timestamptz;
 
 create table if not exists public.review_logs (
   id text not null,

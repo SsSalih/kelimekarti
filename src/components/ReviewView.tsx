@@ -14,6 +14,8 @@ import {
   SkipForward,
   Sparkles,
   ArrowLeft,
+  Compass,
+  Flame,
   Image as ImageIcon,
   ImageOff,
 } from 'lucide-react';
@@ -29,8 +31,17 @@ import {
   buildReviewQueue,
   insertStickyRetry,
   computeSprintScore,
+  isReviewableWord,
   type ReviewDeckFilter,
 } from '../lib/sessionEngine';
+import { MASTERY_TARGET_COUNT } from '../lib/mastery';
+import {
+  DAILY_GOAL_OPTIONS,
+  DEFAULT_DAILY_GOAL,
+  buildStructuredLearningQueue,
+  computeLearningRoadmap,
+} from '../lib/roadmap';
+import type { RecordReviewOutcome } from '../types/contracts';
 import { speakEnglish } from '../lib/tts';
 import {
   playCardFlip,
@@ -75,7 +86,7 @@ const DECK_FILTERS: Array<{ id: ReviewDeckFilter; label: string }> = [
   { id: 'all', label: 'Tümü' },
   { id: 'notebook', label: 'Kelime Defterim' },
   { id: 'learning', label: 'Öğrenilecekler' },
-  { id: 'known', label: 'Bilinenler' },
+  { id: 'known', label: 'Öğrenilenler' },
   { id: 'decay', label: 'Solanlar' },
   { id: 'new', label: 'Yeni' },
 ];
@@ -105,15 +116,17 @@ export function ReviewView({
   onAddClick,
   onToast,
 }: ReviewViewProps) {
-  const { words, settings, recordReview, promoteWordToKnown } = useVocab();
+  const { words, reviewLogs, settings, recordReview, promoteWordToKnown, updateSettings } =
+    useVocab();
 
+  const dailyGoal = settings.dailyGoalWords ?? DEFAULT_DAILY_GOAL;
   const [uiMode, setUiMode] = useState<UiMode>(
     initialFilter === 'decay' ? 'decay_refresh' : 'classic'
   );
   const [selectedFilter, setSelectedFilter] = useState<ReviewDeckFilter>(initialFilter);
   const [selectedLevel, setSelectedLevel] = useState<WordLevel | 'all'>(initialLevel);
   const [selectedWordType, setSelectedWordType] = useState<WordType | 'all'>(initialWordType);
-  const [sessionLimit, setSessionLimit] = useState<number>(15);
+  const [sessionLimit, setSessionLimit] = useState<number>(dailyGoal);
   const [showImageCue, setShowImageCue] = useState(true);
 
   // Sync mode/filter/level/wordType when parent navigates with specific initial props
@@ -143,6 +156,7 @@ export function ReviewView({
   const [inputValue, setInputValue] = useState('');
   const [hintStep, setHintStep] = useState(0);
   const [verdict, setVerdict] = useState<EvaluationOutcome | null>(null);
+  const [lastReviewMeta, setLastReviewMeta] = useState<RecordReviewOutcome | null>(null);
   const [stickyScheduled, setStickyScheduled] = useState(false);
   const [promotedCurrent, setPromotedCurrent] = useState(false);
   const [summary, setSummary] = useState<SessionSummary>({
@@ -192,8 +206,18 @@ export function ReviewView({
     [settings.decayHalfLifeDays]
   );
 
+  const reviewableWords = useMemo(
+    () => words.filter((w) => isReviewableWord(w)),
+    [words]
+  );
+
+  const roadmap = useMemo(
+    () => computeLearningRoadmap(words, reviewLogs, dailyGoal),
+    [words, reviewLogs, dailyGoal]
+  );
+
   const filterCounts = useMemo(() => {
-    const scoped = words.filter((w) => {
+    const scoped = reviewableWords.filter((w) => {
       if (selectedLevel !== 'all' && w.level !== selectedLevel) return false;
       if (selectedWordType !== 'all' && w.wordType !== selectedWordType) return false;
       return true;
@@ -221,7 +245,7 @@ export function ReviewView({
       decay,
       new: freshNew,
     };
-  }, [words, selectedLevel, selectedWordType, settings.decayHalfLifeDays]);
+  }, [reviewableWords, selectedLevel, selectedWordType, settings.decayHalfLifeDays]);
 
   const levelCounts = useMemo(() => {
     const targetFilter: ReviewDeckFilter = uiMode === 'decay_refresh' ? 'decay' : selectedFilter;
@@ -234,14 +258,14 @@ export function ReviewView({
       C1: 0,
       C2: 0,
     };
-    for (const w of words) {
+    for (const w of reviewableWords) {
       if (!matchesFilter(w, targetFilter)) continue;
       if (selectedWordType !== 'all' && w.wordType !== selectedWordType) continue;
       map.all += 1;
       if (w.level) map[w.level] += 1;
     }
     return map;
-  }, [words, uiMode, selectedFilter, selectedWordType, matchesFilter]);
+  }, [reviewableWords, uiMode, selectedFilter, selectedWordType, matchesFilter]);
 
   const wordTypeCounts = useMemo(() => {
     const targetFilter: ReviewDeckFilter = uiMode === 'decay_refresh' ? 'decay' : selectedFilter;
@@ -251,14 +275,14 @@ export function ReviewView({
       adjective: 0,
       verb: 0,
     };
-    for (const w of words) {
+    for (const w of reviewableWords) {
       if (!matchesFilter(w, targetFilter)) continue;
       if (selectedLevel !== 'all' && w.level !== selectedLevel) continue;
       map.all += 1;
       if (w.wordType) map[w.wordType] += 1;
     }
     return map;
-  }, [words, uiMode, selectedFilter, selectedLevel, matchesFilter]);
+  }, [reviewableWords, uiMode, selectedFilter, selectedLevel, matchesFilter]);
 
   const currentWord = sessionPhase === 'active' ? wordMap.get(queue[currentIndex]) ?? null : null;
   const currentIsSticky = Boolean(stickyFlags[currentIndex]);
@@ -283,16 +307,14 @@ export function ReviewView({
         overrideFilter ?? (uiMode === 'decay_refresh' ? 'decay' : selectedFilter);
       const rawIds =
         customIds ??
-        buildReviewQueue(
-          words,
-          targetFilter,
-          settings.decayHalfLifeDays,
-          Date.now(),
-          selectedLevel,
-          selectedWordType
-        );
-      const ids =
-        !customIds && sessionLimit > 0 ? rawIds.slice(0, sessionLimit) : rawIds;
+        buildStructuredLearningQueue(reviewableWords, {
+          filter: targetFilter,
+          level: selectedLevel,
+          wordType: selectedWordType,
+          baseHalfLifeDays: settings.decayHalfLifeDays,
+          limit: sessionLimit > 0 ? sessionLimit : undefined,
+        });
+      const ids = rawIds;
       if (ids.length === 0) {
         onToast('Bu filtrede çalışılacak kelime bulunamadı');
         return;
@@ -304,6 +326,7 @@ export function ReviewView({
       setInputValue('');
       setHintStep(0);
       setVerdict(null);
+      setLastReviewMeta(null);
       setStickyScheduled(false);
       setPromotedCurrent(false);
       setSummary({
@@ -323,11 +346,32 @@ export function ReviewView({
       selectedLevel,
       selectedWordType,
       sessionLimit,
-      words,
+      reviewableWords,
       settings.decayHalfLifeDays,
       onToast,
     ]
   );
+
+  const startStructuredDailySession = useCallback(() => {
+    const targetLevelNode = roadmap.levels.find((n) => n.level === roadmap.currentLevel);
+    const available = targetLevelNode?.remainingWords ?? 0;
+    const batchCount = roadmap.daily.goalMet
+      ? Math.min(roadmap.daily.dailyGoal, Math.max(0, available))
+      : Math.min(roadmap.daily.remainingToday, Math.max(0, available));
+
+    if (batchCount === 0) {
+      onToast(`${roadmap.currentLevel} seviyesinde tamamlanmamış kelime kalmadı!`);
+      return;
+    }
+
+    const ids = buildStructuredLearningQueue(reviewableWords, {
+      filter: 'learning',
+      level: roadmap.currentLevel,
+      baseHalfLifeDays: settings.decayHalfLifeDays,
+      limit: batchCount,
+    });
+    startSession(ids, 'learning');
+  }, [roadmap, reviewableWords, settings.decayHalfLifeDays, startSession, onToast]);
 
   // Auto-play TTS & focus input on new active card
   useEffect(() => {
@@ -355,6 +399,7 @@ export function ReviewView({
     setInputValue('');
     setHintStep(0);
     setVerdict(null);
+    setLastReviewMeta(null);
     setStickyScheduled(false);
     setPromotedCurrent(false);
   }, [currentIndex, queue.length, settings.soundEffects]);
@@ -406,7 +451,7 @@ export function ReviewView({
       const modeForLog =
         uiMode === 'decay_refresh' ? 'decay_refresh' : currentIsSticky ? 'sticky' : 'classic';
 
-      await recordReview({
+      const outcomeMeta = await recordReview({
         wordId: currentWord.id,
         mode: modeForLog,
         userAnswer: forceSkip ? '' : rawAnswer.trim(),
@@ -415,6 +460,7 @@ export function ReviewView({
         responseMs,
         isStickyRetry: currentIsSticky,
       });
+      setLastReviewMeta(outcomeMeta);
 
       let scheduled = false;
       if (!isCorrect && settings.stickyRetryEnabled) {
@@ -443,7 +489,7 @@ export function ReviewView({
         exact: prev.exact + (outcome.result === 'exact' ? 1 : 0),
         close: prev.close + (outcome.result === 'close' ? 1 : 0),
         wrong: prev.wrong + (isCorrect ? 0 : 1),
-        movedToKnown: prev.movedToKnown + (isCorrect && !currentIsSticky ? 1 : 0),
+        movedToKnown: prev.movedToKnown + (outcomeMeta.movedToKnown ? 1 : 0),
         movedToLearning: prev.movedToLearning + (isCorrect ? 0 : 1),
         wrongWordIds:
           !isCorrect && !prev.wrongWordIds.includes(currentWord.id)
@@ -480,7 +526,7 @@ export function ReviewView({
     setPromotedCurrent(true);
     setSummary((prev) => ({ ...prev, movedToKnown: prev.movedToKnown + 1 }));
     playStampCorrect(settings.soundEffects);
-    onToast(`"${currentWord.english}" Bilinenlere taşındı`);
+    onToast(`“${currentWord.english}” Öğrenilenlere aktarıldı`);
   };
 
   // --- Sprint Logic ---
@@ -503,7 +549,7 @@ export function ReviewView({
   }, []);
 
   const startSprint = () => {
-    const ids = buildReviewQueue(words, 'all', settings.decayHalfLifeDays);
+    const ids = buildReviewQueue(reviewableWords, 'all', settings.decayHalfLifeDays);
     if (ids.length === 0) {
       onToast('Sprint için önce en az bir kelime ekle');
       return;
@@ -692,7 +738,7 @@ export function ReviewView({
       <div className="grid grid-cols-3 gap-1 rounded-2xl border border-border bg-surface-elevated p-1">
         {(
           [
-            { id: 'classic', label: 'Karışık Yazım', icon: Shuffle },
+            { id: 'classic', label: 'Sıralı Eğitim', icon: Compass },
             { id: 'sprint', label: '60 sn Sprint', icon: Zap },
             { id: 'decay_refresh', label: 'Mürekkep Tazele', icon: Droplets },
           ] as const
@@ -731,14 +777,180 @@ export function ReviewView({
 
       {/* ================== CLASSIC & DECAY REFRESH ================== */}
       {uiMode !== 'sprint' && sessionPhase === 'idle' && (
+        <div className="space-y-4">
+        {uiMode === 'classic' && (
+          <section className="paper-card rounded-2xl p-4 sm:p-5 space-y-4">
+            {/* Daily Goal Header & Progress */}
+            <div className="space-y-2.5">
+              <div className="flex flex-wrap items-center justify-between gap-2">
+                <div>
+                  <p className="font-mono text-[10px] font-medium uppercase tracking-[0.16em] text-terracotta">
+                    Öğrenme Yol Haritası
+                  </p>
+                  <h2 className="font-serif text-xl font-semibold text-ink">
+                    Bugünkü Hedef: {roadmap.daily.todayCompleted} / {roadmap.daily.dailyGoal} kelime
+                  </h2>
+                </div>
+                {roadmap.daily.streakDays > 0 && (
+                  <span className="inline-flex items-center gap-1 rounded-full border border-amber/40 bg-[var(--amber-soft)] px-2.5 py-1 font-mono text-xs font-semibold text-amber">
+                    <Flame className="h-3.5 w-3.5" />
+                    {roadmap.daily.streakDays} gün
+                  </span>
+                )}
+              </div>
+
+              <div className="h-2 w-full overflow-hidden rounded-full bg-surface-elevated">
+                <div
+                  className="h-full rounded-full bg-emerald transition-all duration-300"
+                  style={{ width: `${roadmap.daily.percent}%` }}
+                />
+              </div>
+
+              <div className="flex flex-wrap items-center justify-between gap-2">
+                <span className="text-[11px] text-ink-muted">
+                  {roadmap.daily.goalMet
+                    ? 'Harika! Günlük hedefini tamamladın — istersen ekstra çalışabilirsin.'
+                    : `Hedefini tamamlamak için ${roadmap.daily.remainingToday} kelime kaldı.`}
+                </span>
+                <div className="flex flex-wrap items-center gap-1">
+                  <span className="mr-1 font-mono text-[10px] uppercase tracking-wider text-ink-muted">
+                    Hedef:
+                  </span>
+                  {DAILY_GOAL_OPTIONS.map((goal) => {
+                    const active = dailyGoal === goal;
+                    return (
+                      <button
+                        key={goal}
+                        type="button"
+                        onClick={() => {
+                          void updateSettings({ dailyGoalWords: goal });
+                          setSessionLimit(goal);
+                        }}
+                        className={[
+                          'rounded-full border px-2 py-0.5 font-mono text-[10.5px] font-semibold transition-colors cursor-pointer',
+                          active
+                            ? 'border-ink bg-ink text-surface'
+                            : 'border-border bg-surface-elevated text-ink-muted hover:text-ink',
+                        ].join(' ')}
+                      >
+                        {goal}
+                      </button>
+                    );
+                  })}
+                </div>
+              </div>
+            </div>
+
+            {/* A1 -> C2 Roadmap Grid */}
+            <div className="border-t border-border/70 pt-3.5 space-y-2">
+              <div className="flex items-center justify-between gap-2">
+                <p className="font-mono text-[10px] font-medium uppercase tracking-[0.14em] text-ink-muted">
+                  A1 → C2 Öğrenme Eğrisi
+                </p>
+                <span className="font-mono text-[10.5px] text-ink-muted tabular-nums">
+                  {roadmap.totalKnown} / {roadmap.totalWords} (%{roadmap.overallPercent})
+                </span>
+              </div>
+              <div className="grid grid-cols-2 gap-2 sm:grid-cols-3">
+                {roadmap.levels.map((node) => {
+                  const meta = LEVEL_META[node.level];
+                  const isSelected = selectedLevel === node.level;
+                  const stateLabel =
+                    node.state === 'completed'
+                      ? 'Tamamlandı ✓'
+                      : node.state === 'current'
+                        ? 'Aktif'
+                        : 'Sıradaki';
+                  const stateClass =
+                    node.state === 'completed'
+                      ? 'text-emerald'
+                      : node.state === 'current'
+                        ? 'text-terracotta'
+                        : 'text-ink-muted';
+
+                  return (
+                    <button
+                      key={node.level}
+                      type="button"
+                      onClick={() => {
+                        setSelectedLevel(node.level);
+                        setSelectedFilter('learning');
+                      }}
+                      className={[
+                        'flex flex-col gap-1.5 rounded-xl border p-2.5 text-left transition-all active:scale-[0.98] cursor-pointer',
+                        isSelected
+                          ? 'border-ink bg-surface-elevated shadow-sm'
+                          : node.state === 'current'
+                            ? 'border-terracotta/45 bg-[var(--terracotta-soft)]/50 hover:border-terracotta/70'
+                            : node.state === 'completed'
+                              ? 'border-emerald/40 bg-[var(--emerald-soft)]/45 hover:border-emerald/70'
+                              : 'border-border bg-bg/60 hover:border-ink/30',
+                      ].join(' ')}
+                    >
+                      <div className="flex items-center justify-between gap-1">
+                        <span className="inline-flex items-center gap-1 font-mono text-xs font-semibold text-ink">
+                          <span className={`h-1.5 w-1.5 rounded-full ${meta.dotClass}`} />
+                          {node.level}
+                        </span>
+                        <span className={`font-sans text-[10px] font-semibold ${stateClass}`}>
+                          {stateLabel}
+                        </span>
+                      </div>
+                      <div className="h-1.5 w-full overflow-hidden rounded-full bg-surface-elevated">
+                        <div
+                          className={`h-full rounded-full transition-all duration-300 ${
+                            node.state === 'completed' ? 'bg-emerald' : meta.dotClass
+                          }`}
+                          style={{ width: `${node.percent}%` }}
+                        />
+                      </div>
+                      <span className="font-mono text-[10px] tabular-nums text-ink-muted">
+                        {node.knownWords}/{node.totalWords}
+                        {node.inProgressWords > 0 ? ` · ${node.inProgressWords} sürüyor` : ''}
+                      </span>
+                    </button>
+                  );
+                })}
+              </div>
+            </div>
+
+            {/* Primary Daily Study CTA */}
+            {(() => {
+              const currentNode = roadmap.levels.find((n) => n.level === roadmap.currentLevel);
+              const remainingInLevel = currentNode?.remainingWords ?? 0;
+              const batchCount = roadmap.daily.goalMet
+                ? Math.min(roadmap.daily.dailyGoal, remainingInLevel)
+                : Math.min(roadmap.daily.remainingToday, remainingInLevel);
+              return (
+                <button
+                  type="button"
+                  disabled={batchCount === 0}
+                  onClick={startStructuredDailySession}
+                  className="inline-flex w-full items-center justify-center gap-2 rounded-xl bg-terracotta px-4 py-3 text-sm font-semibold text-[#FFFDF8] shadow-sm transition-all hover:brightness-105 active:scale-[0.99] disabled:cursor-not-allowed disabled:opacity-45"
+                >
+                  <Compass className="h-4 w-4" />
+                  <span>
+                    {batchCount === 0
+                      ? 'Tüm seviyeler tamamlandı!'
+                      : roadmap.daily.goalMet
+                        ? `Ekstra Çalış (${roadmap.currentLevel} · ${batchCount} kelime)`
+                        : `Günlük Hedefe Başla (${roadmap.currentLevel} · ${batchCount} kelime)`}
+                  </span>
+                </button>
+              );
+            })()}
+          </section>
+        )}
+
         <section className="paper-card rounded-2xl p-5">
           {uiMode === 'classic' ? (
             <>
-              <h2 className="font-serif text-xl font-semibold text-ink">
-                Hangi desteyi karıştıralım?
+              <h2 className="font-serif text-lg font-semibold text-ink">
+                Sıralı Pratik &amp; Özel Filtreler
               </h2>
               <p className="mt-1 text-xs leading-relaxed text-ink-muted">
-                Türkçe karşılığını yazarak pekiştir. Akıllı tolerans{' '}
+                Kelimeler A1→C2 sırasıyla, yarım kalanlar öncelikli ve yeni eklenenler aktif
+                seviyenin sonunda gelecek şekilde gelir. Akıllı tolerans{' '}
                 {settings.fuzzyTolerance ? 'açık' : 'kapalı'}, yapışkan tekrar{' '}
                 {settings.stickyRetryEnabled ? 'açık' : 'kapalı'}.
               </p>
@@ -888,12 +1100,15 @@ export function ReviewView({
                 <p className="font-mono text-[10px] font-medium uppercase tracking-[0.14em] text-ink-muted">
                   Seans Uzunluğu
                 </p>
-                <div className="flex gap-1.5">
+                <div className="flex flex-wrap gap-1.5">
                   {[
+                    { value: dailyGoal, label: `Günlük (${dailyGoal})` },
                     { value: 15, label: '15 kart' },
                     { value: 30, label: '30 kart' },
                     { value: 0, label: 'Tümü' },
-                  ].map((opt) => (
+                  ]
+                    .filter((opt, idx, arr) => arr.findIndex((o) => o.value === opt.value) === idx)
+                    .map((opt) => (
                     <button
                       key={opt.value}
                       type="button"
@@ -957,9 +1172,9 @@ export function ReviewView({
             onClick={() => startSession()}
             className="mt-5 inline-flex w-full items-center justify-center gap-2 rounded-xl bg-ink px-4 py-3 text-sm font-semibold text-surface transition-all active:scale-[0.99] disabled:cursor-not-allowed disabled:opacity-45"
           >
-            <Shuffle className="h-4 w-4" />
+            <Compass className="h-4 w-4" />
             {activeDeckCount > 0
-              ? `Karışık Başlat (${
+              ? `Sıralı Başlat (${
                   sessionLimit > 0 ? Math.min(activeDeckCount, sessionLimit) : activeDeckCount
                 })`
               : uiMode === 'decay_refresh'
@@ -967,6 +1182,7 @@ export function ReviewView({
                 : 'Bu filtrede kelime yok'}
           </button>
         </section>
+        </div>
       )}
 
       {uiMode !== 'sprint' && sessionPhase === 'active' && currentWord && currentDecay && currentVitalityStyle && (
@@ -1207,19 +1423,62 @@ export function ReviewView({
                     {/* Stamp Verdict */}
                     {verdict && (
                       <div className="mb-4 flex flex-col items-center gap-2 overflow-hidden px-2 py-3 text-center">
-                        {verdict.result === 'exact' && (
-                          <div className="animate-stamp-pop inline-flex max-w-full flex-wrap items-center justify-center gap-1.5 rounded-xl border-2 border-emerald bg-[var(--emerald-soft)] px-3.5 py-1.5 text-center font-mono text-xs font-bold leading-snug tracking-[0.08em] text-emerald">
-                            <Check className="h-4 w-4 shrink-0" />
-                            <span>BİLİNENLERE EKLENDİ</span>
-                          </div>
-                        )}
-                        {verdict.result === 'close' && (
+                        {(verdict.result === 'exact' || verdict.result === 'close') && (
                           <>
-                            <div className="animate-stamp-pop inline-flex max-w-[92%] flex-wrap items-center justify-center gap-1.5 rounded-xl border-2 border-amber bg-[var(--amber-soft)] px-3 py-1.5 text-center font-mono text-[11px] font-bold leading-snug tracking-[0.05em] text-amber">
-                              <Check className="h-3.5 w-3.5 shrink-0" />
-                              <span>YAKIN DOĞRU — BİLİNENLERE EKLENDİ</span>
-                            </div>
-                            {verdict.note && (
+                            {lastReviewMeta?.movedToKnown ? (
+                              <div className="animate-stamp-pop inline-flex max-w-full flex-wrap items-center justify-center gap-1.5 rounded-xl border-2 border-emerald bg-[var(--emerald-soft)] px-3.5 py-1.5 text-center font-mono text-xs font-bold leading-snug tracking-[0.06em] text-emerald">
+                                <Check className="h-4 w-4 shrink-0" />
+                                <span>
+                                  {verdict.result === 'close' ? 'YAKIN DOĞRU · ' : ''}
+                                  {MASTERY_TARGET_COUNT}/{MASTERY_TARGET_COUNT} — ÖĞRENİLENLERE AKTARILDI
+                                </span>
+                              </div>
+                            ) : lastReviewMeta?.nextStatus === 'known' ? (
+                              <div className="animate-stamp-pop inline-flex max-w-full flex-wrap items-center justify-center gap-1.5 rounded-xl border-2 border-emerald bg-[var(--emerald-soft)] px-3.5 py-1.5 text-center font-mono text-xs font-bold leading-snug tracking-[0.06em] text-emerald">
+                                <Check className="h-4 w-4 shrink-0" />
+                                <span>
+                                  {verdict.result === 'close' ? 'YAKIN DOĞRU' : 'DOĞRU'} — MÜREKKEP TAZELENDİ
+                                </span>
+                              </div>
+                            ) : (
+                              <>
+                                <div
+                                  className={`animate-stamp-pop inline-flex max-w-full flex-wrap items-center justify-center gap-1.5 rounded-xl border-2 px-3.5 py-1.5 text-center font-mono text-xs font-bold leading-snug tracking-[0.06em] ${
+                                    verdict.result === 'close'
+                                      ? 'border-amber bg-[var(--amber-soft)] text-amber'
+                                      : 'border-emerald bg-[var(--emerald-soft)] text-emerald'
+                                  }`}
+                                >
+                                  <Check className="h-4 w-4 shrink-0" />
+                                  <span>
+                                    {verdict.result === 'close' ? 'YAKIN DOĞRU' : 'DOĞRU'} ·{' '}
+                                    {Math.min(MASTERY_TARGET_COUNT, lastReviewMeta?.masteryCount ?? 0)}/
+                                    {MASTERY_TARGET_COUNT}
+                                  </span>
+                                </div>
+                                <span className="max-w-xs text-[11px] font-medium leading-snug text-ink-muted">
+                                  {currentIsSticky
+                                    ? 'Seans içi pekiştirme — farklı zamanda doğru cevapladığında 3/3 sayacı ilerler.'
+                                    : lastReviewMeta && !lastReviewMeta.countedDistinctTime
+                                      ? 'Aynı zaman diliminde tekrarlandı — ilerlemek için en az 1 saat sonra tekrar et.'
+                                      : `Öğrenilenlere geçmek için ${Math.max(
+                                          1,
+                                          MASTERY_TARGET_COUNT - (lastReviewMeta?.masteryCount ?? 0)
+                                        )} farklı zamanlı doğru cevap daha.`}
+                                </span>
+                                <button
+                                  type="button"
+                                  disabled={promotedCurrent}
+                                  onClick={() => void handlePromote()}
+                                  className="mt-0.5 rounded-full bg-emerald px-3 py-1 text-[11px] font-semibold text-surface transition-opacity disabled:opacity-60"
+                                >
+                                  {promotedCurrent
+                                    ? 'Öğrenilenlerde ✓'
+                                    : 'Hemen Öğrenilenlere Aktar'}
+                                </button>
+                              </>
+                            )}
+                            {verdict.result === 'close' && verdict.note && (
                               <span className="text-[11px] font-medium text-ink-muted">
                                 {verdict.note}
                               </span>
@@ -1239,24 +1498,6 @@ export function ReviewView({
                             )}
                           </>
                         )}
-
-                        {/* Sticky retry success reinforcement pill + promote action */}
-                        {currentIsSticky &&
-                          (verdict.result === 'exact' || verdict.result === 'close') && (
-                            <div className="mt-1 flex flex-wrap items-center justify-center gap-2">
-                              <span className="rounded-full border border-emerald/35 bg-[var(--emerald-soft)] px-2.5 py-0.5 text-[11px] font-semibold text-emerald">
-                                Seans İçi Pekiştirildi
-                              </span>
-                              <button
-                                type="button"
-                                disabled={promotedCurrent}
-                                onClick={() => void handlePromote()}
-                                className="rounded-full bg-emerald px-3 py-1 text-[11px] font-semibold text-white transition-opacity disabled:opacity-60"
-                              >
-                                {promotedCurrent ? 'Bilinenlerde ✓' : 'Bilinenlere Taşı'}
-                              </button>
-                            </div>
-                          )}
                       </div>
                     )}
 
@@ -1316,22 +1557,9 @@ export function ReviewView({
                       )}
                     </div>
 
-                    {/* Example & Mnemonic */}
-                    <div className="mt-4 space-y-2.5">
-                      {currentWord.exampleSentence && (
-                        <div className="rounded-xl border border-border bg-surface-elevated/70 p-3 text-left">
-                          <p className="font-serif text-sm italic text-ink">
-                            “{currentWord.exampleSentence}”
-                          </p>
-                          {currentWord.exampleTranslation && (
-                            <p className="mt-1 text-xs text-ink-muted">
-                              {currentWord.exampleTranslation}
-                            </p>
-                          )}
-                        </div>
-                      )}
-
-                      {currentWord.mnemonic && (
+                    {/* Mnemonic only (sentences removed from Review view) */}
+                    {currentWord.mnemonic && (
+                      <div className="mt-4">
                         <div className="rounded-xl border border-amber/30 bg-[var(--amber-soft)] p-3 text-left">
                           <p className="text-[11px] font-semibold uppercase tracking-wide text-amber">
                             Çağrışım İpucu
@@ -1340,8 +1568,8 @@ export function ReviewView({
                             {currentWord.mnemonic}
                           </p>
                         </div>
-                      )}
-                    </div>
+                      </div>
+                    )}
                   </div>
 
                   <button
@@ -1394,7 +1622,7 @@ export function ReviewView({
 
           <div className="mt-3 flex items-center justify-between rounded-xl border border-border bg-surface-elevated px-3.5 py-2.5 text-xs">
             <span className="text-ink-muted">
-              Bilinenlere: <strong className="font-mono text-emerald">+{summary.movedToKnown}</strong>
+              Öğrenilenlere: <strong className="font-mono text-emerald">+{summary.movedToKnown}</strong>
             </span>
             <span className="text-ink-muted">
               Öğrenileceklere:{' '}

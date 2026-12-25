@@ -35,6 +35,8 @@ export interface VocabWord {
   deletedAt?: string | null;
   inNotebook?: boolean;
   notebookAddedAt?: string | null;
+  masteryCount?: number;
+  lastMasteryAt?: string | null;
 }
 
 export interface ReviewLog {
@@ -57,6 +59,7 @@ export interface AppSettings {
   decayHalfLifeDays: number;
   stickyRetryEnabled: boolean;
   soundEffects: boolean;
+  dailyGoalWords?: number;
 }
 
 export interface ServerConfig {

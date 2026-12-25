@@ -39,6 +39,8 @@ export interface RemoteWordRow {
   deleted_at: string | null;
   in_notebook?: boolean;
   notebook_added_at?: string | null;
+  mastery_count?: number;
+  last_mastery_at?: string | null;
 }
 
 export interface RemoteReviewLogRow {
@@ -80,6 +82,8 @@ export function wordToRemoteRow(word: VocabWord, userId: string): RemoteWordRow 
     deleted_at: word.deletedAt ?? null,
     in_notebook: Boolean(word.inNotebook),
     notebook_added_at: word.notebookAddedAt ?? null,
+    mastery_count: Math.max(0, Math.round(word.masteryCount ?? 0)),
+    last_mastery_at: word.lastMasteryAt ?? null,
   };
 }
 
@@ -120,6 +124,11 @@ export function remoteRowToWord(row: RemoteWordRow): VocabWord {
     deletedAt: row.deleted_at ?? null,
     inNotebook: Boolean(row.in_notebook),
     notebookAddedAt: row.notebook_added_at ?? null,
+    masteryCount:
+      typeof row.mastery_count === 'number' && Number.isFinite(row.mastery_count)
+        ? Math.max(0, Math.round(row.mastery_count))
+        : 0,
+    lastMasteryAt: row.last_mastery_at ?? null,
   };
 }
 
@@ -553,6 +562,18 @@ function normalizeImportedWord(raw: unknown): VocabWord | null {
         ? obj.notebookAddedAt
         : typeof obj.notebook_added_at === 'string'
           ? obj.notebook_added_at
+          : null,
+    masteryCount:
+      typeof obj.masteryCount === 'number' && Number.isFinite(obj.masteryCount)
+        ? Math.max(0, Math.round(obj.masteryCount))
+        : typeof obj.mastery_count === 'number' && Number.isFinite(obj.mastery_count)
+          ? Math.max(0, Math.round(obj.mastery_count))
+          : 0,
+    lastMasteryAt:
+      typeof obj.lastMasteryAt === 'string'
+        ? obj.lastMasteryAt
+        : typeof obj.last_mastery_at === 'string'
+          ? obj.last_mastery_at
           : null,
   };
 }

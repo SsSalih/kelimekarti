@@ -2,6 +2,8 @@ import { useEffect, useState } from 'react';
 import {
   Bookmark,
   BookmarkCheck,
+  Check,
+  CheckCircle2,
   Lightbulb,
   Pencil,
   RotateCw,
@@ -22,6 +24,7 @@ export interface FlashCard3DProps {
   onEdit?: (word: VocabWord) => void;
   onDelete?: (id: string) => void;
   onToggleNotebook?: (word: VocabWord) => void;
+  onToggleKnown?: (word: VocabWord) => void;
   defaultFlipped?: boolean;
   compact?: boolean;
   showFlipHint?: boolean;
@@ -32,6 +35,7 @@ export function FlashCard3D({
   onEdit,
   onDelete,
   onToggleNotebook,
+  onToggleKnown,
   defaultFlipped = false,
   compact = false,
   showFlipHint = false,
@@ -106,11 +110,18 @@ export function FlashCard3D({
     onToggleNotebook?.(word);
   };
 
+  const handleToggleKnownClick = (e: React.MouseEvent) => {
+    e.stopPropagation();
+    onToggleKnown?.(word);
+  };
+
+  const masteryCount = Math.min(3, Math.max(0, word.masteryCount ?? 0));
+
   const cardPadding = compact ? 'p-4' : 'p-5';
   const minHeight = compact ? 'min-h-[156px]' : 'min-h-[188px]';
 
   return (
-    <div className="perspective-1200 group w-full">
+    <div className="perspective-1200 group w-full min-w-0">
       <div
         role="button"
         tabIndex={0}
@@ -122,13 +133,13 @@ export function FlashCard3D({
             : `${word.english} ön yüzü — çevirmek için dokun`
         }
         aria-pressed={flipped}
-        className={`preserve-3d relative grid w-full cursor-pointer select-none rounded-2xl text-left outline-none transition-transform duration-500 ease-[cubic-bezier(0.22,1,0.36,1)] focus-visible:ring-2 focus-visible:ring-ink/30 focus-visible:ring-offset-2 focus-visible:ring-offset-bg ${
+        className={`preserve-3d relative grid w-full min-w-0 grid-cols-[minmax(0,1fr)] cursor-pointer select-none rounded-2xl text-left outline-none transition-transform duration-500 ease-[cubic-bezier(0.22,1,0.36,1)] focus-visible:ring-2 focus-visible:ring-ink/30 focus-visible:ring-offset-2 focus-visible:ring-offset-bg ${
           flipped ? 'rotate-y-180' : ''
         }`}
       >
         {/* Front Face */}
         <div
-          className={`paper-card backface-hidden relative flex flex-col justify-between rounded-2xl [grid-area:1/1] ${cardPadding} ${minHeight} ${
+          className={`paper-card backface-hidden relative flex min-w-0 flex-col justify-between overflow-hidden rounded-2xl [grid-area:1/1] ${cardPadding} ${minHeight} ${
             flipped ? 'pointer-events-none' : ''
           }`}
         >
@@ -139,6 +150,14 @@ export function FlashCard3D({
                 status={word.status}
                 decayState={word.status === 'known' ? decay.state : undefined}
               />
+              {word.status !== 'known' && masteryCount > 0 && (
+                <span
+                  title="Farklı zamanlarda doğru cevap ilerlemesi"
+                  className="inline-flex shrink-0 items-center rounded-full border border-emerald/35 bg-[var(--emerald-soft)] px-1.5 py-0.5 font-mono text-[9.5px] font-semibold leading-none tabular-nums text-emerald"
+                >
+                  {masteryCount}/3
+                </span>
+              )}
               {word.level && <LevelBadge level={word.level} size="sm" />}
               {word.wordType && <WordTypeBadge wordType={word.wordType} size="sm" />}
             </div>
@@ -231,33 +250,67 @@ export function FlashCard3D({
               </div>
             )}
 
-            <div className="flex items-center justify-between gap-3 border-t border-border/70 pt-2.5">
-              {word.lastReviewedAt ? (
+            <div className="flex flex-col gap-2 border-t border-border/70 pt-2.5">
+              {word.lastReviewedAt && (
                 <VitalityBar
                   vitality={decay.vitality}
                   state={decay.state}
-                  className="max-w-[140px] flex-1"
+                  className="w-full"
                 />
-              ) : (
-                <span className="font-mono text-[10px] uppercase tracking-wider text-ink-muted/80">
-                  Henüz tekrar edilmedi
-                </span>
               )}
-              <span
-                className={`inline-flex shrink-0 items-center gap-1 font-sans text-[11px] font-medium ${
-                  showFlipHint ? 'text-terracotta' : 'text-ink-muted'
-                }`}
-              >
-                <RotateCw className="h-3 w-3" />
-                <span>Çevirmek için dokun</span>
-              </span>
+              <div className="flex flex-wrap items-center justify-between gap-2">
+                {onToggleKnown ? (
+                  <button
+                    type="button"
+                    onClick={handleToggleKnownClick}
+                    aria-pressed={word.status === 'known'}
+                    aria-label={
+                      word.status === 'known'
+                        ? `${word.english} kelimesini öğrenileceklere geri al`
+                        : `${word.english} kelimesini biliyorum olarak işaretle`
+                    }
+                    className={`inline-flex shrink-0 items-center gap-1 rounded-full border px-2.5 py-1 font-sans text-[11px] font-semibold transition-all active:scale-95 ${
+                      word.status === 'known'
+                        ? 'border-emerald bg-emerald text-surface hover:opacity-90'
+                        : 'border-emerald/40 bg-[var(--emerald-soft)] text-emerald hover:border-emerald/70'
+                    }`}
+                  >
+                    {word.status === 'known' ? (
+                      <>
+                        <CheckCircle2 className="h-3 w-3 shrink-0" />
+                        <span>Öğrenildi</span>
+                      </>
+                    ) : (
+                      <>
+                        <Check className="h-3 w-3 shrink-0" />
+                        <span>Biliyorum</span>
+                      </>
+                    )}
+                  </button>
+                ) : !word.lastReviewedAt ? (
+                  <span className="font-mono text-[10px] uppercase tracking-wider text-ink-muted/80">
+                    Henüz tekrar edilmedi
+                  </span>
+                ) : (
+                  <span />
+                )}
+                <span
+                  className={`inline-flex shrink-0 items-center gap-1 whitespace-nowrap font-sans text-[10.5px] font-medium ${
+                    showFlipHint ? 'text-terracotta' : 'text-ink-muted'
+                  }`}
+                >
+                  <RotateCw className="h-3 w-3 shrink-0" />
+                  <span className="min-[390px]:hidden">Çevir</span>
+                  <span className="hidden min-[390px]:inline">Çevirmek için dokun</span>
+                </span>
+              </div>
             </div>
           </div>
         </div>
 
         {/* Back Face */}
         <div
-          className={`paper-card-elevated backface-hidden rotate-y-180 relative flex flex-col justify-between rounded-2xl border-t-[3px] border-t-ink/15 [grid-area:1/1] ${cardPadding} ${minHeight} ${
+          className={`paper-card-elevated backface-hidden rotate-y-180 relative flex min-w-0 flex-col justify-between overflow-hidden rounded-2xl border-t-[3px] border-t-ink/15 [grid-area:1/1] ${cardPadding} ${minHeight} ${
             !flipped ? 'pointer-events-none' : ''
           }`}
         >
@@ -272,6 +325,11 @@ export function FlashCard3D({
                 decayState={word.status === 'known' ? decay.state : undefined}
                 size="sm"
               />
+              {word.status !== 'known' && masteryCount > 0 && (
+                <span className="inline-flex shrink-0 items-center rounded-full border border-emerald/35 bg-[var(--emerald-soft)] px-1.5 py-0.5 font-mono text-[9.5px] font-semibold leading-none tabular-nums text-emerald">
+                  {masteryCount}/3
+                </span>
+              )}
               {word.level && <LevelBadge level={word.level} size="sm" />}
               {word.wordType && <WordTypeBadge wordType={word.wordType} size="sm" />}
             </div>
@@ -359,8 +417,8 @@ export function FlashCard3D({
           </div>
 
           {/* Footer: Stats + Actions */}
-          <div className="flex items-center justify-between gap-2 border-t border-border/70 pt-2.5">
-            <div className="flex items-center gap-2.5 font-mono text-[10.5px] tabular-nums text-ink-muted">
+          <div className="flex flex-wrap items-center justify-between gap-2 border-t border-border/70 pt-2.5">
+            <div className="flex flex-wrap items-center gap-x-2 gap-y-0.5 font-mono text-[10px] tabular-nums text-ink-muted">
               <span>
                 Doğru <strong className="font-semibold text-emerald">{word.correctCount}</strong>
               </span>
@@ -374,8 +432,37 @@ export function FlashCard3D({
               </span>
             </div>
 
-            {(onEdit || onDelete) && (
-              <div className="flex items-center gap-1">
+            {(onToggleKnown || onEdit || onDelete) && (
+              <div className="flex shrink-0 items-center gap-1">
+                {onToggleKnown && !confirmingDelete && (
+                  <button
+                    type="button"
+                    onClick={handleToggleKnownClick}
+                    aria-pressed={word.status === 'known'}
+                    aria-label={
+                      word.status === 'known'
+                        ? `${word.english} kelimesini öğrenileceklere geri al`
+                        : `${word.english} kelimesini biliyorum olarak işaretle`
+                    }
+                    className={`inline-flex h-7 shrink-0 items-center gap-1 rounded-full border px-2 font-sans text-[10.5px] font-semibold transition-all active:scale-95 ${
+                      word.status === 'known'
+                        ? 'border-emerald bg-emerald text-surface hover:opacity-90'
+                        : 'border-emerald/40 bg-[var(--emerald-soft)] text-emerald hover:border-emerald/70'
+                    }`}
+                  >
+                    {word.status === 'known' ? (
+                      <>
+                        <CheckCircle2 className="h-3 w-3 shrink-0" />
+                        <span>Öğrenildi</span>
+                      </>
+                    ) : (
+                      <>
+                        <Check className="h-3 w-3 shrink-0" />
+                        <span>Biliyorum</span>
+                      </>
+                    )}
+                  </button>
+                )}
                 {onEdit && !confirmingDelete && (
                   <button
                     type="button"

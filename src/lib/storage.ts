@@ -407,6 +407,11 @@ export function sanitizeSettings(raw: unknown): AppSettings {
       ? Math.min(60, Math.max(1, Math.round(input.decayHalfLifeDays)))
       : DEFAULT_SETTINGS.decayHalfLifeDays;
 
+  const dailyGoalWords =
+    typeof input.dailyGoalWords === 'number' && Number.isFinite(input.dailyGoalWords)
+      ? Math.min(100, Math.max(3, Math.round(input.dailyGoalWords)))
+      : (DEFAULT_SETTINGS.dailyGoalWords ?? 10);
+
   return {
     theme,
     fuzzyTolerance:
@@ -428,6 +433,7 @@ export function sanitizeSettings(raw: unknown): AppSettings {
       typeof input.soundEffects === 'boolean'
         ? input.soundEffects
         : DEFAULT_SETTINGS.soundEffects,
+    dailyGoalWords,
   };
 }
 

@@ -1,0 +1,311 @@
+import type { ReviewLog, VocabWord, WordLevel, WordType } from '../types/vocab';
+import { isNeedsRefresh } from './decay';
+import { WORD_LEVELS, getLevelOrder } from './levels';
+import { isReviewableWord, type ReviewDeckFilter } from './sessionEngine';
+import { parseTimestamp } from './sync';
+
+export const DEFAULT_DAILY_GOAL = 10;
+export const DAILY_GOAL_OPTIONS = [5, 10, 15, 20, 30] as const;
+
+export interface LevelRoadmapNode {
+  level: WordLevel;
+  totalWords: number;
+  knownWords: number;
+  inProgressWords: number;
+  remainingWords: number;
+  percent: number;
+  state: 'completed' | 'current' | 'upcoming';
+}
+
+export interface DailyProgressInfo {
+  todayCompleted: number;
+  dailyGoal: number;
+  remainingToday: number;
+  percent: number;
+  goalMet: boolean;
+  streakDays: number;
+}
+
+export interface LearningRoadmap {
+  currentLevel: WordLevel;
+  levels: LevelRoadmapNode[];
+  totalWords: number;
+  totalKnown: number;
+  overallPercent: number;
+  daily: DailyProgressInfo;
+}
+
+export function toLocalDateKey(date: Date): string {
+  const y = date.getFullYear();
+  const m = String(date.getMonth() + 1).padStart(2, '0');
+  const d = String(date.getDate()).padStart(2, '0');
+  return `${y}-${m}-${d}`;
+}
+
+/**
+ * Deterministic curriculum order (no shuffle):
+ * A1 -> A2 -> B1 -> B2 -> C1 -> C2 (unleveled last),
+ * then ascending createdAt so newly added words always sit at the END of their level.
+ */
+export function sortWordsInCurriculumOrder(
+  words: readonly VocabWord[],
+): VocabWord[] {
+  return [...words].sort((a, b) => {
+    const levelDiff = getLevelOrder(a.level) - getLevelOrder(b.level);
+    if (levelDiff !== 0) return levelDiff;
+
+    const createdDiff = parseTimestamp(a.createdAt) - parseTimestamp(b.createdAt);
+    if (createdDiff !== 0) return createdDiff;
+
+    return a.id.localeCompare(b.id);
+  });
+}
+
+function normalizeDailyGoal(dailyGoal?: number): number {
+  if (typeof dailyGoal !== 'number' || !Number.isFinite(dailyGoal)) {
+    return DEFAULT_DAILY_GOAL;
+  }
+  return Math.min(100, Math.max(3, Math.round(dailyGoal)));
+}
+
+function computeStreakDays(activeDayKeys: ReadonlySet<string>, now: Date): number {
+  if (activeDayKeys.size === 0) return 0;
+
+  const cursor = new Date(now);
+  cursor.setHours(0, 0, 0, 0);
+
+  if (!activeDayKeys.has(toLocalDateKey(cursor))) {
+    cursor.setDate(cursor.getDate() - 1);
+    if (!activeDayKeys.has(toLocalDateKey(cursor))) {
+      return 0;
+    }
+  }
+
+  let streak = 0;
+  while (activeDayKeys.has(toLocalDateKey(cursor))) {
+    streak += 1;
+    cursor.setDate(cursor.getDate() - 1);
+  }
+  return streak;
+}
+
+export function computeLearningRoadmap(
+  words: readonly VocabWord[],
+  reviewLogs: readonly ReviewLog[],
+  dailyGoal = DEFAULT_DAILY_GOAL,
+  now: Date = new Date(),
+): LearningRoadmap {
+  const safeGoal = normalizeDailyGoal(dailyGoal);
+  const reviewable = words.filter((w) => isReviewableWord(w));
+
+  const levelTotals = new Map<
+    WordLevel,
+    { total: number; known: number; inProgress: number }
+  >();
+  for (const lvl of WORD_LEVELS) {
+    levelTotals.set(lvl, { total: 0, known: 0, inProgress: 0 });
+  }
+
+  const todayKey = toLocalDateKey(now);
+  const todayStudiedWordIds = new Set<string>();
+  const activeDayKeys = new Set<string>();
+
+  for (const word of reviewable) {
+    if (word.level && levelTotals.has(word.level)) {
+      const bucket = levelTotals.get(word.level)!;
+      bucket.total += 1;
+      if (word.status === 'known') {
+        bucket.known += 1;
+      } else if ((word.masteryCount ?? 0) > 0) {
+        bucket.inProgress += 1;
+      }
+    }
+
+    if (word.lastMasteryAt) {
+      const masteredDate = new Date(word.lastMasteryAt);
+      if (!Number.isNaN(masteredDate.getTime())) {
+        const key = toLocalDateKey(masteredDate);
+        activeDayKeys.add(key);
+        if (key === todayKey) {
+          todayStudiedWordIds.add(word.id);
+        }
+      }
+    }
+  }
+
+  for (const log of reviewLogs) {
+    if (log.result !== 'exact' && log.result !== 'close') continue;
+    const reviewedDate = new Date(log.reviewedAt);
+    if (Number.isNaN(reviewedDate.getTime())) continue;
+    const key = toLocalDateKey(reviewedDate);
+    activeDayKeys.add(key);
+    if (key === todayKey) {
+      todayStudiedWordIds.add(log.wordId);
+    }
+  }
+
+  let totalWords = 0;
+  let totalKnown = 0;
+  const rawLevels = WORD_LEVELS.map((level) => {
+    const bucket = levelTotals.get(level)!;
+    const remainingWords = Math.max(0, bucket.total - bucket.known);
+    const percent =
+      bucket.total > 0 ? Math.round((bucket.known / bucket.total) * 100) : 0;
+    totalWords += bucket.total;
+    totalKnown += bucket.known;
+    return {
+      level,
+      totalWords: bucket.total,
+      knownWords: bucket.known,
+      inProgressWords: bucket.inProgress,
+      remainingWords,
+      percent,
+    };
+  });
+
+  // Earliest CEFR level with remaining words; defaults to A1 when empty, C2 when all mastered.
+  let currentLevel: WordLevel = 'A1';
+  if (totalWords > 0) {
+    const firstWithRemaining = rawLevels.find((n) => n.remainingWords > 0);
+    if (firstWithRemaining) {
+      currentLevel = firstWithRemaining.level;
+    } else {
+      currentLevel = 'C2';
+    }
+  }
+
+  const currentIdx = WORD_LEVELS.indexOf(currentLevel);
+  const levels: LevelRoadmapNode[] = rawLevels.map((node, idx) => {
+    const isCompleted = node.totalWords > 0 && node.remainingWords === 0;
+    let state: LevelRoadmapNode['state'];
+    if (isCompleted) {
+      state = 'completed';
+    } else if (node.level === currentLevel) {
+      state = 'current';
+    } else if (idx < currentIdx) {
+      state = 'completed';
+    } else {
+      state = 'upcoming';
+    }
+    return {
+      ...node,
+      state,
+    };
+  });
+
+  const overallPercent =
+    totalWords > 0 ? Math.round((totalKnown / totalWords) * 100) : 0;
+  const todayCompleted = todayStudiedWordIds.size;
+  const remainingToday = Math.max(0, safeGoal - todayCompleted);
+  const dailyPercent = Math.min(100, Math.round((todayCompleted / safeGoal) * 100));
+  const goalMet = todayCompleted >= safeGoal;
+  const streakDays = computeStreakDays(activeDayKeys, now);
+
+  return {
+    currentLevel,
+    levels,
+    totalWords,
+    totalKnown,
+    overallPercent,
+    daily: {
+      todayCompleted,
+      dailyGoal: safeGoal,
+      remainingToday,
+      percent: dailyPercent,
+      goalMet,
+      streakDays,
+    },
+  };
+}
+
+export interface StructuredQueueOptions {
+  filter?: ReviewDeckFilter;
+  level?: WordLevel | 'all';
+  wordType?: WordType | 'all';
+  baseHalfLifeDays: number;
+  limit?: number;
+  now?: number;
+}
+
+/**
+ * Deterministic structured learning queue (A1 -> C2, NO random shuffle):
+ * - Excludes deleted and sentence/proverb entries.
+ * - For 'learning' / 'all' / 'notebook': unmastered words come before known,
+ *   in-progress words (masteryCount 2 -> 1) come before untouched (0),
+ *   and within each group words follow ascending createdAt so newly added words
+ *   appear strictly at the END of their level.
+ */
+export function buildStructuredLearningQueue(
+  words: readonly VocabWord[],
+  options: StructuredQueueOptions,
+): string[] {
+  const filter = options.filter ?? 'all';
+  const level = options.level ?? 'all';
+  const wordType = options.wordType ?? 'all';
+  const now = options.now ?? Date.now();
+
+  let active = words.filter((word) => isReviewableWord(word));
+  if (level !== 'all') {
+    active = active.filter((word) => word.level === level);
+  }
+  if (wordType !== 'all') {
+    active = active.filter((word) => word.wordType === wordType);
+  }
+
+  let filtered: VocabWord[];
+  switch (filter) {
+    case 'notebook':
+      filtered = active.filter((w) => Boolean(w.inNotebook));
+      break;
+    case 'new':
+      filtered = active.filter((w) => w.status === 'new');
+      break;
+    case 'learning':
+      filtered = active.filter((w) => w.status !== 'known');
+      break;
+    case 'known':
+      filtered = active.filter((w) => w.status === 'known');
+      break;
+    case 'decay':
+      filtered = active.filter((w) =>
+        isNeedsRefresh(w, options.baseHalfLifeDays, now),
+      );
+      break;
+    case 'all':
+    default:
+      filtered = active;
+      break;
+  }
+
+  const prioritizeUnmastered =
+    filter === 'learning' || filter === 'all' || filter === 'notebook';
+
+  const sorted = [...filtered].sort((a, b) => {
+    const levelDiff = getLevelOrder(a.level) - getLevelOrder(b.level);
+    if (levelDiff !== 0) return levelDiff;
+
+    if (prioritizeUnmastered) {
+      const aKnown = a.status === 'known' ? 1 : 0;
+      const bKnown = b.status === 'known' ? 1 : 0;
+      if (aKnown !== bKnown) return aKnown - bKnown;
+
+      if (aKnown === 0) {
+        const aProgress = Math.max(0, a.masteryCount ?? 0);
+        const bProgress = Math.max(0, b.masteryCount ?? 0);
+        if (aProgress !== bProgress) return bProgress - aProgress;
+      }
+    }
+
+    const createdDiff = parseTimestamp(a.createdAt) - parseTimestamp(b.createdAt);
+    if (createdDiff !== 0) return createdDiff;
+
+    return a.id.localeCompare(b.id);
+  });
+
+  const limited =
+    options.limit && options.limit > 0
+      ? sorted.slice(0, options.limit)
+      : sorted;
+
+  return limited.map((w) => w.id);
+}

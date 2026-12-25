@@ -79,7 +79,7 @@ export function InsightsView({ onStartDecayRefresh }: InsightsViewProps) {
       <div className="grid grid-cols-2 gap-2.5 sm:grid-cols-4">
         <div className="paper-card rounded-2xl p-3.5">
           <div className="flex items-center justify-between text-emerald">
-            <span className="text-xs font-medium text-ink-muted">Bilinenler</span>
+            <span className="text-xs font-medium text-ink-muted">Öğrenilenler</span>
             <BookCheck className="h-4 w-4" />
           </div>
           <p className="mt-1.5 font-serif text-3xl font-semibold text-ink">
@@ -126,7 +126,7 @@ export function InsightsView({ onStartDecayRefresh }: InsightsViewProps) {
               Bozunum Dağılımı
             </h2>
             <p className="text-xs text-ink-muted">
-              Yarı ömür: {settings.decayHalfLifeDays} gün · Bilinen kelimelerin mürekkep canlılığı
+              Yarı ömür: {settings.decayHalfLifeDays} gün · Öğrenilen kelimelerin mürekkep canlılığı
             </p>
           </div>
           {stats.needsRefresh > 0 && (
@@ -184,7 +184,7 @@ export function InsightsView({ onStartDecayRefresh }: InsightsViewProps) {
           </>
         ) : (
           <p className="mt-3 rounded-xl border border-dashed border-border bg-surface-elevated/60 px-3 py-3 text-xs text-ink-muted">
-            Bilinenlere eklenen kelimelerin zamanla nasıl solduğunu burada takip edebilirsin.
+            Öğrenilenlere eklenen kelimelerin zamanla nasıl solduğunu burada takip edebilirsin.
           </p>
         )}
       </section>

@@ -39,7 +39,7 @@ export function NotebookView({
   onBrowseAll,
   onToast,
 }: NotebookViewProps) {
-  const { words, settings, deleteWord, toggleNotebook } = useVocab();
+  const { words, settings, deleteWord, toggleNotebook, toggleWordKnown } = useVocab();
   const [searchQuery, setSearchQuery] = useState('');
   const [activeFilter, setActiveFilter] = useState<NotebookChipFilter>('all');
   const [levelFilter, setLevelFilter] = useState<LevelFilter>('all');
@@ -161,6 +161,16 @@ export function NotebookView({
     }
   };
 
+  const handleToggleKnown = async (word: VocabWord) => {
+    const updated = await toggleWordKnown(word.id);
+    if (!updated) return;
+    if (updated.status === 'known') {
+      onToast(`“${word.english}” Öğrenilenlere aktarıldı`);
+    } else {
+      onToast(`“${word.english}” Öğrenileceklere alındı`);
+    }
+  };
+
   const handleDelete = async (id: string) => {
     await deleteWord(id);
     onToast('Kelime silindi');
@@ -185,7 +195,7 @@ export function NotebookView({
       count: counts.learning,
       tone: 'terracotta',
     },
-    { key: 'known', label: 'Bilinenler', count: counts.known, tone: 'emerald' },
+    { key: 'known', label: 'Öğrenilenler', count: counts.known, tone: 'emerald' },
     { key: 'decay', label: 'Solanlar', count: counts.decay, tone: 'amber' },
   ];
 
@@ -236,7 +246,7 @@ export function NotebookView({
               <span className="block font-mono text-base font-semibold tabular-nums text-emerald">
                 {counts.known}
               </span>
-              <span className="font-sans text-[10px] text-ink-muted">Bilinen</span>
+              <span className="font-sans text-[10px] text-ink-muted">Öğrenilen</span>
             </div>
             <div className="px-2 text-center">
               <span className="block font-mono text-base font-semibold tabular-nums text-terracotta">
@@ -447,6 +457,7 @@ export function NotebookView({
                   onEdit={onEditWord}
                   onDelete={(id) => void handleDelete(id)}
                   onToggleNotebook={(w) => void handleToggleNotebook(w)}
+                  onToggleKnown={(w) => void handleToggleKnown(w)}
                   showFlipHint={index === 0}
                 />
               ))}

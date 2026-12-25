@@ -28,6 +28,7 @@ import { playHintClick } from '../lib/audio';
 import { isNativeCapacitor } from '../lib/serverSync';
 import { APP_VERSION, GITHUB_REPO, checkForAppUpdate, type AppUpdateInfo } from '../lib/appUpdater';
 import { SEED_WORDS } from '../lib/seedData';
+import { DAILY_GOAL_OPTIONS, DEFAULT_DAILY_GOAL } from '../lib/roadmap';
 import type { AppSettings, SyncStatus } from '../types/vocab';
 
 interface SettingsViewProps {
@@ -350,7 +351,7 @@ export function SettingsView({ onToast }: SettingsViewProps) {
   };
 
   const handleLoadSeeds = async () => {
-    const added = await loadSeedDeck(undefined, { status: 'learning', shuffle: true });
+    const added = await loadSeedDeck(undefined, { status: 'learning', shuffle: false });
     if (added > 0) {
       onToast(`${added} resimli örnek kelime desteye eklendi`);
     } else {
@@ -796,6 +797,41 @@ export function SettingsView({ onToast }: SettingsViewProps) {
             checked={settings.stickyRetryEnabled}
             onChange={(stickyRetryEnabled) => updateSettings({ stickyRetryEnabled })}
           />
+
+          {/* Daily Goal selector */}
+          <div className="py-3.5">
+            <div className="flex items-center justify-between gap-2">
+              <div>
+                <p className="text-sm font-medium text-ink">Günlük Hedef Kelime</p>
+                <p className="text-xs text-ink-muted">
+                  A1→C2 öğrenme yol haritanda her gün çalışmayı hedeflediğin kelime sayısı.
+                </p>
+              </div>
+              <span className="shrink-0 rounded-full border border-border bg-surface-elevated px-2.5 py-0.5 font-mono text-xs font-semibold text-ink">
+                {settings.dailyGoalWords ?? DEFAULT_DAILY_GOAL} kelime
+              </span>
+            </div>
+            <div className="mt-2.5 flex flex-wrap gap-1.5">
+              {DAILY_GOAL_OPTIONS.map((goal) => {
+                const active = (settings.dailyGoalWords ?? DEFAULT_DAILY_GOAL) === goal;
+                return (
+                  <button
+                    key={goal}
+                    type="button"
+                    onClick={() => updateSettings({ dailyGoalWords: goal })}
+                    className={[
+                      'rounded-full border px-3 py-1.5 font-mono text-xs font-semibold transition-colors cursor-pointer',
+                      active
+                        ? 'border-ink bg-ink text-surface shadow-sm'
+                        : 'border-border bg-surface-elevated text-ink-muted hover:border-ink/40 hover:text-ink',
+                    ].join(' ')}
+                  >
+                    {goal}
+                  </button>
+                );
+              })}
+            </div>
+          </div>
 
           {/* Decay half-life slider */}
           <div className="py-3.5">

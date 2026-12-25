@@ -103,7 +103,7 @@ function getStampConfig(status: WordStatus, decayState?: DecayState): StampConfi
   switch (status) {
     case 'known':
       return {
-        label: 'BİLİNEN',
+        label: 'ÖĞRENİLDİ',
         classes: 'border-emerald/70 bg-[var(--emerald-soft)] text-emerald',
       };
     case 'learning':

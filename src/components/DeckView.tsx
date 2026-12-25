@@ -23,6 +23,8 @@ import {
   WORD_TYPE_META,
 } from '../lib/levels';
 import { SEED_WORDS, getSeedWordsByLevel } from '../lib/seedData';
+import { computeLearningRoadmap } from '../lib/roadmap';
+import { parseTimestamp } from '../lib/sync';
 import { useVocab } from '../context/VocabContext';
 import { isNeedsRefresh } from '../lib/decay';
 import { FlashCard3D } from './FlashCard3D';
@@ -60,8 +62,21 @@ export function DeckView({
   onStartReview,
   onToast,
 }: DeckViewProps) {
-  const { words, settings, isLoading, deleteWord, toggleNotebook, loadSeedDeck } =
-    useVocab();
+  const {
+    words,
+    reviewLogs,
+    settings,
+    isLoading,
+    deleteWord,
+    toggleNotebook,
+    toggleWordKnown,
+    loadSeedDeck,
+  } = useVocab();
+
+  const roadmap = useMemo(
+    () => computeLearningRoadmap(words, reviewLogs, settings.dailyGoalWords),
+    [words, reviewLogs, settings.dailyGoalWords],
+  );
   const [searchQuery, setSearchQuery] = useState('');
   const [activeFilter, setActiveFilter] = useState<DeckChipFilter>('all');
   const [levelFilter, setLevelFilter] = useState<LevelFilter>('all');
@@ -299,7 +314,11 @@ export function DeckView({
                   const rb = orderMap.get(b.id) ?? Number.MAX_SAFE_INTEGER;
                   return ra - rb;
                 })
-              : items;
+              : [...items].sort(
+                  (a, b) =>
+                    parseTimestamp(a.createdAt) - parseTimestamp(b.createdAt) ||
+                    a.id.localeCompare(b.id),
+                );
             return {
               key: sgKey,
               wordType: tKey,
@@ -337,13 +356,13 @@ export function DeckView({
       const added = await loadSeedDeck(undefined, {
         level,
         status: 'learning',
-        shuffle: true,
+        shuffle: false,
       });
       if (added > 0) {
         onToast(
           level
             ? `${level} (${LEVEL_META[level].title}) paketinden ${added} kelime eklendi`
-            : `Tüm seviyelerden ${added} kelime karışık eklendi`,
+            : `Tüm seviyelerden ${added} kelime sıralı eklendi`,
         );
       } else {
         onToast(
@@ -393,6 +412,16 @@ export function DeckView({
     }
   };
 
+  const handleToggleKnown = async (word: VocabWord) => {
+    const updated = await toggleWordKnown(word.id);
+    if (!updated) return;
+    if (updated.status === 'known') {
+      onToast(`“${word.english}” Öğrenilenlere aktarıldı`);
+    } else {
+      onToast(`“${word.english}” Öğrenileceklere alındı`);
+    }
+  };
+
   const handleDelete = async (id: string) => {
     await deleteWord(id);
     onToast('Kelime silindi');
@@ -431,7 +460,7 @@ export function DeckView({
       count: counts.learning,
       tone: 'terracotta',
     },
-    { key: 'known', label: 'Bilinenler', count: counts.known, tone: 'emerald' },
+    { key: 'known', label: 'Öğrenilenler', count: counts.known, tone: 'emerald' },
     { key: 'decay', label: 'Solanlar', count: counts.decay, tone: 'amber' },
   ];
 
@@ -489,7 +518,7 @@ export function DeckView({
           <Sparkles className="h-3.5 w-3.5 text-amber" />
           {seedingTarget === 'ALL'
             ? 'Ekleniyor...'
-            : `Tüm Seviyeleri Karışık Ekle (${seedCoverageByLevel.totalSeeds})`}
+            : `Tüm Seviyeleri Sıralı Ekle (${seedCoverageByLevel.totalSeeds})`}
         </button>
       </div>
 
@@ -603,7 +632,7 @@ export function DeckView({
             <span className="block font-mono text-base font-semibold tabular-nums text-emerald">
               {counts.known}
             </span>
-            <span className="font-sans text-[10px] text-ink-muted">Bilinen</span>
+            <span className="font-sans text-[10px] text-ink-muted">Öğrenilen</span>
           </div>
           <div className="px-2 text-center">
             <span className="block font-mono text-base font-semibold tabular-nums text-terracotta">
@@ -621,6 +650,43 @@ export function DeckView({
           </div>
         </div>
       </section>
+
+      {/* Compact Roadmap & Daily Goal Strip */}
+      {words.length > 0 && (
+        <section className="paper-card rounded-2xl px-4 py-3 sm:px-5 flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
+          <div className="min-w-0 flex-1 space-y-1.5">
+            <div className="flex flex-wrap items-center gap-2">
+              <span className="font-mono text-[10px] font-medium uppercase tracking-[0.14em] text-ink-muted">
+                Öğrenme Yol Haritası
+              </span>
+              <LevelBadge level={roadmap.currentLevel} showTitle size="sm" />
+              <span className="font-mono text-[11px] font-semibold tabular-nums text-ink">
+                Günlük Hedef: {roadmap.daily.todayCompleted}/{roadmap.daily.dailyGoal}
+              </span>
+              {roadmap.daily.goalMet && (
+                <span className="rounded-full border border-emerald/40 bg-[var(--emerald-soft)] px-2 py-0.5 font-mono text-[10px] font-semibold text-emerald">
+                  Tamamlandı ✓
+                </span>
+              )}
+            </div>
+            <div className="h-1.5 w-full overflow-hidden rounded-full bg-surface-elevated">
+              <div
+                className="h-full rounded-full bg-emerald transition-all duration-300"
+                style={{ width: `${roadmap.daily.percent}%` }}
+              />
+            </div>
+          </div>
+
+          <button
+            type="button"
+            onClick={() => onStartReview('learning', roadmap.currentLevel, 'all')}
+            className="inline-flex shrink-0 items-center justify-center gap-1.5 rounded-full bg-ink px-4 py-2 font-sans text-xs font-semibold text-surface shadow-sm transition-all hover:opacity-95 active:scale-95"
+          >
+            <Play className="h-3 w-3 fill-current" />
+            <span>Günlük Hedefe Başla</span>
+          </button>
+        </section>
+      )}
 
       {/* Deck Empty State */}
       {words.length === 0 ? (
@@ -1105,6 +1171,7 @@ export function DeckView({
                                   onEdit={onEditWord}
                                   onDelete={(id) => void handleDelete(id)}
                                   onToggleNotebook={(w) => void handleToggleNotebook(w)}
+                                  onToggleKnown={(w) => void handleToggleKnown(w)}
                                   showFlipHint={
                                     section.key === groupedSections[0]?.key &&
                                     sg.key === section.subgroups[0]?.key &&
@@ -1152,6 +1219,7 @@ export function DeckView({
                     onEdit={onEditWord}
                     onDelete={(id) => void handleDelete(id)}
                     onToggleNotebook={(w) => void handleToggleNotebook(w)}
+                    onToggleKnown={(w) => void handleToggleKnown(w)}
                     showFlipHint={index === 0}
                   />
                 ))}

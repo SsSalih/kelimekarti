@@ -11,11 +11,16 @@ import {
 import {
   DEFAULT_SETTINGS,
   type LoadSeedDeckOptions,
+  type RecordReviewOutcome,
   type RecordReviewParams,
   type SeedWordInput,
   type ServerHealthResult,
   type VocabContextValue,
 } from '../types/contracts';
+import {
+  MASTERY_TARGET_COUNT,
+  evaluateMasteryProgression,
+} from '../lib/mastery';
 import type {
   AppSettings,
   ReviewLog,
@@ -28,6 +33,7 @@ import type {
 import type { GrammarProgress, RecordGrammarPracticeParams } from '../types/grammar';
 import { SEED_WORDS } from '../lib/seedData';
 import { shuffleArray } from '../lib/sessionEngine';
+import { computeLearningRoadmap } from '../lib/roadmap';
 import {
   computeNextGrammarProgress,
   createDefaultGrammarProgress,
@@ -250,6 +256,11 @@ function createVocabWordFromInput(
     deletedAt: null,
     inNotebook: Boolean(input.inNotebook),
     notebookAddedAt: input.inNotebook ? (input.notebookAddedAt ?? now) : null,
+    masteryCount:
+      status === 'known'
+        ? MASTERY_TARGET_COUNT
+        : Math.max(0, input.masteryCount ?? 0),
+    lastMasteryAt: input.lastMasteryAt ?? null,
   };
 }
 
@@ -319,11 +330,11 @@ export function VocabProvider({ children }: { children: ReactNode }) {
 
         if (storedWords.length === 0 && !isSeedDismissed()) {
           const baseMs = Date.now();
-          const shuffledSeeds = shuffleArray(SEED_WORDS);
-          const autoSeeded = shuffledSeeds.map((input, idx) =>
+          const orderedSeeds = SEED_WORDS;
+          const autoSeeded = orderedSeeds.map((input, idx) =>
             createVocabWordFromInput(
               input,
-              new Date(baseMs - idx).toISOString(),
+              new Date(baseMs - (orderedSeeds.length - idx)).toISOString(),
               'learning',
             ),
           );
@@ -351,17 +362,15 @@ export function VocabProvider({ children }: { children: ReactNode }) {
           const toAddMissing: VocabWord[] = [];
           if (!isSeedDismissed() && !isQuizletPackImported()) {
             const baseMs = Date.now();
-            const missing = shuffleArray(
-              SEED_WORDS.filter((item) => {
-                const key = normalizeWordKey(item.english);
-                return Boolean(key) && !existingKeys.has(key);
-              }),
-            );
+            const missing = SEED_WORDS.filter((item) => {
+              const key = normalizeWordKey(item.english);
+              return Boolean(key) && !existingKeys.has(key);
+            });
             missing.forEach((input, idx) => {
               toAddMissing.push(
                 createVocabWordFromInput(
                   input,
-                  new Date(baseMs - idx).toISOString(),
+                  new Date(baseMs - (missing.length - idx)).toISOString(),
                   'learning',
                 ),
               );
@@ -744,7 +753,14 @@ export function VocabProvider({ children }: { children: ReactNode }) {
   const addWord = useCallback(
     async (input: SeedWordInput): Promise<VocabWord> => {
       const now = new Date().toISOString();
-      const created = createVocabWordFromInput(input, now);
+      const activeWords = allWordsRef.current.filter((w) => !w.deletedAt);
+      const resolvedLevel =
+        input.level ??
+        computeLearningRoadmap(activeWords, reviewLogsRef.current).currentLevel;
+      const created = createVocabWordFromInput(
+        { ...input, level: resolvedLevel },
+        now,
+      );
 
       await putWord(created);
       setAllWords((prev) => sortWordsNewestFirst([created, ...prev]));
@@ -878,7 +894,7 @@ export function VocabProvider({ children }: { children: ReactNode }) {
   );
 
   const recordReview = useCallback(
-    async (params: RecordReviewParams): Promise<void> => {
+    async (params: RecordReviewParams): Promise<RecordReviewOutcome> => {
       const { wordId, mode, userAnswer, result, hintCount, responseMs, isStickyRetry } = params;
       const now = new Date().toISOString();
 
@@ -898,54 +914,26 @@ export function VocabProvider({ children }: { children: ReactNode }) {
         await putLog(log);
         setReviewLogs((prev) => [log, ...prev]);
         scheduleAutoSync();
-        return;
-      }
-
-      let updated: VocabWord;
-
-      if (result === 'exact' || result === 'close') {
-        if (!isStickyRetry) {
-          updated = {
-            ...existing,
-            status: 'known',
-            streak: existing.streak + 1,
-            correctCount: existing.correctCount + 1,
-            strength: 100,
-            lastReviewedAt: now,
-            updatedAt: now,
-          };
-        } else {
-          updated = {
-            ...existing,
-            status: 'learning',
-            strength: Math.min(60, existing.strength + 20),
-            lastReviewedAt: now,
-            updatedAt: now,
-          };
-        }
-      } else if (result === 'wrong') {
-        updated = {
-          ...existing,
-          status: 'learning',
-          streak: 0,
-          wrongCount: existing.wrongCount + 1,
-          strength: Math.max(15, existing.strength - 35),
-          lastReviewedAt: now,
-          updatedAt: now,
-        };
-      } else {
-        // skipped
-        updated = {
-          ...existing,
-          lastReviewedAt: now,
-          updatedAt: now,
+        return {
+          nextStatus: result === 'wrong' ? 'learning' : 'new',
+          masteryCount: 0,
+          countedDistinctTime: false,
+          movedToKnown: false,
         };
       }
+
+      const { nextWord: updated, outcome } = evaluateMasteryProgression(
+        existing,
+        result,
+        now,
+        isStickyRetry,
+      );
 
       await Promise.all([putWord(updated), putLog(log)]);
       setAllWords((prev) => prev.map((w) => (w.id === wordId ? updated : w)));
       setReviewLogs((prev) => sortLogsNewestFirst([log, ...prev]));
       scheduleAutoSync();
+      return outcome;
     },
     [scheduleAutoSync],
   );
@@ -961,12 +949,73 @@ export function VocabProvider({ children }: { children: ReactNode }) {
         status: 'known',
         strength: 100,
         streak: Math.max(1, existing.streak),
+        masteryCount: Math.max(MASTERY_TARGET_COUNT, existing.masteryCount ?? 0),
+        lastMasteryAt: now,
+        lastReviewedAt: now,
         updatedAt: now,
       };
 
       await putWord(updated);
       setAllWords((prev) => prev.map((w) => (w.id === id ? updated : w)));
       scheduleAutoSync();
+    },
+    [scheduleAutoSync],
+  );
+
+  const demoteWordToLearning = useCallback(
+    async (id: string): Promise<void> => {
+      const existing = allWordsRef.current.find((w) => w.id === id && !w.deletedAt);
+      if (!existing) return;
+
+      const now = new Date().toISOString();
+      const updated: VocabWord = {
+        ...existing,
+        status: 'learning',
+        masteryCount: 0,
+        lastMasteryAt: null,
+        updatedAt: now,
+      };
+
+      await putWord(updated);
+      setAllWords((prev) => prev.map((w) => (w.id === id ? updated : w)));
+      scheduleAutoSync();
+    },
+    [scheduleAutoSync],
+  );
+
+  const toggleWordKnown = useCallback(
+    async (id: string): Promise<VocabWord | null> => {
+      const existing = allWordsRef.current.find((w) => w.id === id && !w.deletedAt);
+      if (!existing) return null;
+
+      const now = new Date().toISOString();
+      const updated: VocabWord =
+        existing.status === 'known'
+          ? {
+              ...existing,
+              status: 'learning',
+              masteryCount: 0,
+              lastMasteryAt: null,
+              updatedAt: now,
+            }
+          : {
+              ...existing,
+              status: 'known',
+              strength: 100,
+              streak: Math.max(1, existing.streak),
+              masteryCount: Math.max(
+                MASTERY_TARGET_COUNT,
+                existing.masteryCount ?? 0,
+              ),
+              lastMasteryAt: now,
+              lastReviewedAt: now,
+              updatedAt: now,
+            };
+
+      await putWord(updated);
+      setAllWords((prev) => prev.map((w) => (w.id === id ? updated : w)));
+      scheduleAutoSync();
+      return updated;
     },
     [scheduleAutoSync],
   );
@@ -1026,7 +1075,7 @@ export function VocabProvider({ children }: { children: ReactNode }) {
       setSeedDismissed(false);
 
       const status: WordStatus = options?.status ?? 'learning';
-      const shouldShuffle = options?.shuffle ?? true;
+      const shouldShuffle = options?.shuffle ?? false;
       const baseSource = customWords
         ? customWords
         : SEED_WORDS.filter((word) => {
@@ -1070,8 +1119,8 @@ export function VocabProvider({ children }: { children: ReactNode }) {
         if (seenNewKeys.has(key)) continue;
         seenNewKeys.add(key);
 
-        // Slightly stagger timestamps so initial deck order is deterministic
-        const createdIso = new Date(baseMs - i).toISOString();
+        // Ascending timestamps preserve A1->C2 curriculum order so new user words land at the end
+        const createdIso = new Date(baseMs - (source.length - i)).toISOString();
         toAdd.push(createVocabWordFromInput(input, createdIso, status));
       }
 
@@ -1332,6 +1381,8 @@ export function VocabProvider({ children }: { children: ReactNode }) {
       toggleNotebook,
       recordReview,
       promoteWordToKnown,
+      demoteWordToLearning,
+      toggleWordKnown,
       markGrammarLessonRead,
       recordGrammarPractice,
       resetGrammarRule,
@@ -1365,6 +1416,8 @@ export function VocabProvider({ children }: { children: ReactNode }) {
       toggleNotebook,
       recordReview,
       promoteWordToKnown,
+      demoteWordToLearning,
+      toggleWordKnown,
       markGrammarLessonRead,
       recordGrammarPractice,
       resetGrammarRule,

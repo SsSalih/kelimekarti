@@ -19,6 +19,7 @@ import { useVocab } from '../context/VocabContext';
 import { playCardFlip, playHintClick } from '../lib/audio';
 import { LEVEL_META, WORD_LEVELS, WORD_TYPES, WORD_TYPE_META } from '../lib/levels';
 import { speakEnglish } from '../lib/tts';
+import { computeLearningRoadmap } from '../lib/roadmap';
 import { findExactExistingWord, findMatchingWords } from '../lib/wordSearch';
 import { LevelBadge, StatusStamp, TagBadge, WordTypeBadge } from './TagBadge';
 import { WordIllustration } from './WordIllustration';
@@ -101,8 +102,15 @@ export function AddWordSheet({
   onClose,
   onSaved,
 }: AddWordSheetProps) {
-  const { words, addWord, updateWord, addToNotebook, settings } = useVocab();
+  const { words, reviewLogs, addWord, updateWord, addToNotebook, settings } = useVocab();
   const isEditing = Boolean(editingWord);
+
+  const currentLevel = useMemo(
+    () =>
+      computeLearningRoadmap(words, reviewLogs, settings.dailyGoalWords)
+        .currentLevel,
+    [words, reviewLogs, settings.dailyGoalWords],
+  );
 
   const [selectedExisting, setSelectedExisting] = useState<VocabWord | null>(null);
   const [speakingExisting, setSpeakingExisting] = useState(false);
@@ -162,7 +170,7 @@ export function AddWordSheet({
     } else {
       setEnglish('');
       setTurkish('');
-      setLevel(undefined);
+      setLevel(currentLevel);
       setWordType(undefined);
       setImageUrl('');
       setPhonetic('');
@@ -189,7 +197,7 @@ export function AddWordSheet({
     return () => {
       window.clearTimeout(focusTimer);
     };
-  }, [open, editingWord]);
+  }, [open, editingWord, currentLevel]);
 
   useEffect(() => {
     if (!open) return;
@@ -238,7 +246,7 @@ export function AddWordSheet({
     setSpeakingExisting(false);
     setEnglish('');
     setTurkish('');
-    setLevel(undefined);
+    setLevel(currentLevel);
     setWordType(undefined);
     setImageUrl('');
     setImageError(false);
@@ -902,7 +910,11 @@ export function AddWordSheet({
                 <p className="mt-1 font-sans text-[11px] leading-snug text-ink-muted">
                   <span className="font-medium text-ink">{LEVEL_META[level].title}</span>
                   {' · '}
-                  {LEVEL_META[level].subtitle}
+                  {!isEditing
+                    ? level === currentLevel
+                      ? `Aktif seviyen (${currentLevel}) seçildi — yeni kelime ${currentLevel} seviyesinin sonuna eklenecek.`
+                      : `Yeni kelime ${level} seviyesinin sonuna eklenecek.`
+                    : LEVEL_META[level].subtitle}
                 </p>
               )}
             </div>

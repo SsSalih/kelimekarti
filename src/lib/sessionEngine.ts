@@ -10,6 +10,30 @@ export type ReviewDeckFilter =
   | 'new';
 
 /**
+ * Identifies sentence/proverb/clause entries (as opposed to single words or
+ * short 2-word vocabulary/phrasal verbs) so they are excluded from Review.
+ */
+export function isSentenceEntry(english: string): boolean {
+  const s = english.trim();
+  if (!s) return false;
+  if (/[.?!]/.test(s)) return true;
+  const tokens = s.split(/\s+/).filter(Boolean);
+  if (tokens.length >= 3) return true;
+  if (s.includes('/') && tokens.length >= 2) return true;
+  return false;
+}
+
+/**
+ * Returns true if the word is active (not soft-deleted) and is a word/short
+ * phrase rather than a sentence/proverb.
+ */
+export function isReviewableWord(
+  word: Pick<VocabWord, 'english' | 'deletedAt'>,
+): boolean {
+  return !word.deletedAt && !isSentenceEntry(word.english);
+}
+
+/**
  * Non-mutating Fisher-Yates shuffle.
  */
 export function shuffleArray<T>(arr: readonly T[]): T[] {
@@ -35,7 +59,7 @@ export function buildReviewQueue(
   levelFilter: WordLevel | 'all' = 'all',
   wordTypeFilter: WordType | 'all' = 'all',
 ): string[] {
-  let active = words.filter((word) => !word.deletedAt);
+  let active = words.filter((word) => isReviewableWord(word));
   if (levelFilter !== 'all') {
     active = active.filter((word) => word.level === levelFilter);
   }

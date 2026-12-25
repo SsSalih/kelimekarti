@@ -45,6 +45,7 @@ export const DEFAULT_SETTINGS: AppSettings = {
   decayHalfLifeDays: 7,
   stickyRetryEnabled: true,
   soundEffects: true,
+  dailyGoalWords: 10,
 };
 
 export interface RecordReviewParams {
@@ -55,6 +56,13 @@ export interface RecordReviewParams {
   hintCount: number;
   responseMs: number;
   isStickyRetry?: boolean;
+}
+
+export interface RecordReviewOutcome {
+  nextStatus: WordStatus;
+  masteryCount: number;
+  countedDistinctTime: boolean;
+  movedToKnown: boolean;
 }
 
 export interface ServerHealthResult {
@@ -87,8 +95,10 @@ export interface VocabContextValue {
   addToNotebook: (id: string) => Promise<VocabWord | null>;
   removeFromNotebook: (id: string) => Promise<VocabWord | null>;
   toggleNotebook: (id: string) => Promise<VocabWord | null>;
-  recordReview: (params: RecordReviewParams) => Promise<void>;
+  recordReview: (params: RecordReviewParams) => Promise<RecordReviewOutcome>;
   promoteWordToKnown: (id: string) => Promise<void>;
+  demoteWordToLearning: (id: string) => Promise<void>;
+  toggleWordKnown: (id: string) => Promise<VocabWord | null>;
   markGrammarLessonRead: (ruleId: string) => Promise<void>;
   recordGrammarPractice: (params: RecordGrammarPracticeParams) => Promise<void>;
   resetGrammarRule: (ruleId: string) => Promise<void>;
