@@ -19,6 +19,7 @@ import {
   LogOut,
   LogIn,
   UserPlus,
+  Server,
 } from 'lucide-react';
 import { useVocab } from '../context/VocabContext';
 import { speakEnglish } from '../lib/tts';
@@ -131,9 +132,12 @@ export function SettingsView({ onToast }: SettingsViewProps) {
   const {
     settings,
     syncStatus,
+    serverConfig,
     syncConfig,
     words,
     updateSettings,
+    saveServerConfig,
+    testServerConnection,
     saveSyncConfig,
     signInSupabase,
     signUpSupabase,
@@ -145,6 +149,13 @@ export function SettingsView({ onToast }: SettingsViewProps) {
     resetAllData,
   } = useVocab();
 
+  const [serverUrl, setServerUrl] = useState(serverConfig.serverUrl);
+  const [serverApiKey, setServerApiKey] = useState(serverConfig.apiKey ?? '');
+  const [serverEnabled, setServerEnabled] = useState(serverConfig.enabled);
+  const [serverBusy, setServerBusy] = useState(false);
+  const [serverError, setServerError] = useState<string | null>(null);
+  const [supabaseOpen, setSupabaseOpen] = useState(false);
+
   const [supabaseUrl, setSupabaseUrl] = useState(syncConfig?.supabaseUrl ?? '');
   const [supabaseAnonKey, setSupabaseAnonKey] = useState(syncConfig?.supabaseAnonKey ?? '');
   const [email, setEmail] = useState('');
@@ -155,8 +166,68 @@ export function SettingsView({ onToast }: SettingsViewProps) {
   const [confirmReset, setConfirmReset] = useState(false);
   const fileInputRef = useRef<HTMLInputElement>(null);
 
-  const badge = SYNC_BADGE_META[syncStatus.state];
+  const badge =
+    syncStatus.mode === 'server' && syncStatus.state === 'idle'
+      ? { ...SYNC_BADGE_META.idle, label: 'Sunucuya Bağlı' }
+      : syncStatus.mode === 'server' && syncStatus.state === 'error'
+        ? { ...SYNC_BADGE_META.error, label: 'Sunucuya Ulaşılamıyor' }
+        : SYNC_BADGE_META[syncStatus.state];
   const hasConfig = Boolean(syncConfig?.supabaseUrl && syncConfig?.supabaseAnonKey);
+
+  const handleSaveServerConfig = async (e: React.FormEvent) => {
+    e.preventDefault();
+    setServerError(null);
+    const trimmedUrl = serverUrl.trim().replace(/\/+$/, '');
+    const trimmedKey = serverApiKey.trim();
+
+    if (!serverEnabled) {
+      await saveServerConfig({
+        serverUrl: trimmedUrl,
+        apiKey: trimmedKey,
+        enabled: false,
+      });
+      onToast('Sunucu senkronizasyonu kapatıldı');
+      return;
+    }
+
+    if (!trimmedUrl) {
+      setServerError('Lütfen sunucu adresini gir (ör. http://192.168.0.153:8080).');
+      return;
+    }
+
+    setServerBusy(true);
+    try {
+      const check = await testServerConnection({
+        serverUrl: trimmedUrl,
+        apiKey: trimmedKey,
+        enabled: true,
+      });
+      if (!check.ok) {
+        setServerError(check.error || 'Sunucuya ulaşılamadı.');
+        onToast(check.error || 'Sunucuya ulaşılamadı');
+        return;
+      }
+      await saveServerConfig({
+        serverUrl: trimmedUrl,
+        apiKey: trimmedKey,
+        enabled: true,
+      });
+      onToast(`Sunucuya bağlandı (${check.wordsCount ?? 0} kelime)`);
+    } finally {
+      setServerBusy(false);
+    }
+  };
+
+  const handleToggleServerEnabled = async (next: boolean) => {
+    setServerEnabled(next);
+    setServerError(null);
+    await saveServerConfig({
+      serverUrl: serverUrl.trim().replace(/\/+$/, ''),
+      apiKey: serverApiKey.trim(),
+      enabled: next,
+    });
+    onToast(next ? 'Sunucu senkronizasyonu açıldı' : 'Sunucu senkronizasyonu kapatıldı');
+  };
 
   const handleSaveConfig = async (e: React.FormEvent) => {
     e.preventDefault();
@@ -283,16 +354,16 @@ export function SettingsView({ onToast }: SettingsViewProps) {
         </h1>
       </header>
 
-      {/* 1. Bulut Senkronizasyonu (Supabase) */}
+      {/* 1. Linux Sunucu Bağlantısı (Kendi Sunucun) */}
       <section className="paper-card rounded-2xl p-4 sm:p-5">
         <div className="flex flex-wrap items-start justify-between gap-2">
           <div className="flex items-center gap-2">
-            <Cloud className="h-5 w-5 text-ink" />
+            <Server className="h-5 w-5 text-ink" />
             <div>
               <h2 className="font-serif text-lg font-semibold leading-tight text-ink">
-                Bulut Senkronizasyonu
+                Sunucu Bağlantısı
               </h2>
-              <p className="text-xs text-ink-muted">Supabase ile cihazlar arası eşitleme</p>
+              <p className="text-xs text-ink-muted">Kendi Linux sunucunda SQLite senkronizasyonu</p>
             </div>
           </div>
 
@@ -314,11 +385,109 @@ export function SettingsView({ onToast }: SettingsViewProps) {
           )}
         </div>
 
-        {syncStatus.errorMessage && (
+        <div className="mt-1 divide-y divide-border">
+          <ToggleRow
+            label="Sunucu Senkronizasyonu Aktif"
+            description="Eklediğin kelimeler ve tekrarlar otomatik olarak Linux sunucuna kaydedilir ve telefonla eşitlenir."
+            checked={serverEnabled}
+            onChange={(next) => {
+              void handleToggleServerEnabled(next);
+            }}
+          />
+        </div>
+
+        {(serverError || syncStatus.errorMessage) && (
           <p className="mt-2 rounded-xl border border-terracotta/30 bg-[var(--terracotta-soft)] px-3 py-2 text-xs text-terracotta">
-            {syncStatus.errorMessage}
+            {serverError || syncStatus.errorMessage}
           </p>
         )}
+
+        <form onSubmit={handleSaveServerConfig} className="mt-3 space-y-2.5">
+          <div>
+            <label className="mb-1 block text-xs font-medium text-ink-muted" htmlFor="server-url">
+              Sunucu Adresi
+            </label>
+            <input
+              id="server-url"
+              type="url"
+              value={serverUrl}
+              onChange={(e) => setServerUrl(e.target.value)}
+              placeholder="http://192.168.0.153:8080"
+              className="w-full rounded-xl border border-border bg-surface px-3 py-2 font-mono text-xs text-ink placeholder:text-ink-muted/60 focus:border-ink focus:outline-none"
+            />
+            <p className="mt-1 text-[11px] text-ink-muted">
+              İleride Tailscale veya Cloudflare Tunnel HTTPS adresini APK derlemeden buraya yazabilirsin.
+            </p>
+          </div>
+
+          <div>
+            <label className="mb-1 block text-xs font-medium text-ink-muted" htmlFor="server-key">
+              API Anahtarı (İsteğe Bağlı)
+            </label>
+            <input
+              id="server-key"
+              type="password"
+              value={serverApiKey}
+              onChange={(e) => setServerApiKey(e.target.value)}
+              placeholder="Sunucuda MUREKKEP_API_KEY tanımlıysa gir"
+              className="w-full rounded-xl border border-border bg-surface px-3 py-2 font-mono text-xs text-ink placeholder:text-ink-muted/60 focus:border-ink focus:outline-none"
+            />
+          </div>
+
+          <div className="grid grid-cols-2 gap-2">
+            <button
+              type="submit"
+              disabled={serverBusy}
+              className="inline-flex items-center justify-center gap-1.5 rounded-xl bg-ink px-3 py-2.5 text-xs font-semibold text-surface transition-opacity disabled:opacity-60"
+            >
+              {serverBusy ? 'Bağlanıyor…' : 'Kaydet & Bağlan'}
+            </button>
+            <button
+              type="button"
+              disabled={authBusy || serverBusy || !serverEnabled || syncStatus.state === 'syncing'}
+              onClick={handleManualSync}
+              className="inline-flex items-center justify-center gap-1.5 rounded-xl border border-border bg-surface-elevated px-3 py-2.5 text-xs font-semibold text-ink transition-colors hover:border-ink/40 disabled:opacity-50"
+            >
+              <RefreshCw
+                className={`h-3.5 w-3.5 ${syncStatus.state === 'syncing' ? 'animate-spin' : ''}`}
+              />
+              Şimdi Eşitle
+            </button>
+          </div>
+        </form>
+      </section>
+
+      {/* Alternatif: Bulut Senkronizasyonu (Supabase) */}
+      <section className="paper-card rounded-2xl p-4 sm:p-5">
+        <button
+          type="button"
+          onClick={() => setSupabaseOpen((v) => !v)}
+          className="flex w-full items-center justify-between gap-2 text-left"
+        >
+          <div className="flex items-center gap-2">
+            <Cloud className="h-5 w-5 text-ink-muted" />
+            <div>
+              <h2 className="font-serif text-base font-semibold leading-tight text-ink">
+                Alternatif: Supabase Bulut Senkronizasyonu
+              </h2>
+              <p className="text-xs text-ink-muted">Kendi sunucun yerine Supabase kullanmak istersen</p>
+            </div>
+          </div>
+          {supabaseOpen ? (
+            <ChevronUp className="h-4 w-4 shrink-0 text-ink-muted" />
+          ) : (
+            <ChevronDown className="h-4 w-4 shrink-0 text-ink-muted" />
+          )}
+        </button>
+
+        {supabaseOpen && (
+        <div className="mt-4 border-t border-border pt-4">
+        <div className="flex flex-wrap items-center justify-between gap-2 rounded-xl border border-border bg-surface-elevated/70 px-3 py-2 text-xs text-ink-muted">
+          <span>Son eşitleme: {formatSyncTime(syncStatus.lastSyncedAt)}</span>
+          {syncStatus.pendingCount > 0 && (
+            <span className="font-mono text-amber">{syncStatus.pendingCount} bekleyen</span>
+          )}
+        </div>
 
         {/* Supabase credentials */}
         <form onSubmit={handleSaveConfig} className="mt-3 space-y-2.5">
@@ -490,6 +659,8 @@ export function SettingsView({ onToast }: SettingsViewProps) {
             </div>
           )}
         </div>
+        </div>
+        )}
       </section>
 
       {/* 2. Öğrenme & Deneysel Ayarlar */}

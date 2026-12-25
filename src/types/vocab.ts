@@ -49,6 +49,12 @@ export interface AppSettings {
   soundEffects: boolean;
 }
 
+export interface ServerConfig {
+  serverUrl: string;
+  apiKey?: string;
+  enabled: boolean;
+}
+
 export interface SyncConfig {
   supabaseUrl: string;
   supabaseAnonKey: string;
@@ -56,6 +62,7 @@ export interface SyncConfig {
 
 export interface SyncStatus {
   state: 'local_only' | 'idle' | 'syncing' | 'error' | 'offline';
+  mode?: 'server' | 'supabase' | 'local';
   lastSyncedAt: string | null;
   pendingCount: number;
   userEmail: string | null;

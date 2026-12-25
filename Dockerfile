@@ -7,19 +7,27 @@ RUN npm install --no-audit --no-fund
 
 COPY . .
 
-ARG VITE_SUPABASE_URL=""
-ARG VITE_SUPABASE_ANON_KEY=""
-ENV VITE_SUPABASE_URL=$VITE_SUPABASE_URL
-ENV VITE_SUPABASE_ANON_KEY=$VITE_SUPABASE_ANON_KEY
-
 RUN npm run build
 
-FROM nginx:1.27-alpine
+FROM node:22-bookworm-slim
 
-COPY nginx.conf /etc/nginx/conf.d/default.conf
-COPY --from=builder /app/dist /usr/share/nginx/html
+WORKDIR /app
 
-EXPOSE 80
+ENV NODE_ENV=production
+ENV PORT=8080
+ENV DB_PATH=/app/data/murekkep.db
+ENV DIST_DIR=/app/dist
+
+COPY --from=builder /app/dist ./dist
+COPY server ./server
+
+RUN mkdir -p /app/data
+
+VOLUME ["/app/data"]
+
+EXPOSE 8080
 
 HEALTHCHECK --interval=30s --timeout=3s --start-period=5s --retries=3 \
-    CMD wget -qO- http://127.0.0.1/ >/dev/null 2>&1 || exit 1
+    CMD node -e "fetch('http://127.0.0.1:8080/api/health').then(r=>process.exit(r.ok?0:1)).catch(()=>process.exit(1))"
+
+CMD ["node", "server/index.mjs"]

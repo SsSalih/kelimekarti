@@ -1,11 +1,13 @@
 services:
   murekkep:
-    build:
-      context: .
-      args:
-        VITE_SUPABASE_URL: ${VITE_SUPABASE_URL:-}
-        VITE_SUPABASE_ANON_KEY: ${VITE_SUPABASE_ANON_KEY:-}
+    build: .
     container_name: murekkep
     restart: unless-stopped
     ports:
-      - "8080:80"
+      - "8080:8080"
+    volumes:
+      - ./data:/app/data
+    environment:
+      PORT: "8080"
+      DB_PATH: "/app/data/murekkep.db"
+      MUREKKEP_API_KEY: "${MUREKKEP_API_KEY:-}"

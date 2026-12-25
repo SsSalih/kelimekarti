@@ -3,6 +3,7 @@ import type {
   EvalResult,
   ReviewLog,
   ReviewMode,
+  ServerConfig,
   SyncConfig,
   SyncStatus,
   VocabWord,
@@ -46,11 +47,20 @@ export interface RecordReviewParams {
   isStickyRetry?: boolean;
 }
 
+export interface ServerHealthResult {
+  ok: boolean;
+  wordsCount?: number;
+  logsCount?: number;
+  authRequired?: boolean;
+  error?: string;
+}
+
 export interface VocabContextValue {
   words: VocabWord[];
   reviewLogs: ReviewLog[];
   settings: AppSettings;
   syncStatus: SyncStatus;
+  serverConfig: ServerConfig;
   syncConfig: SyncConfig | null;
   isLoading: boolean;
   addWord: (input: SeedWordInput) => Promise<VocabWord>;
@@ -63,6 +73,8 @@ export interface VocabContextValue {
   exportBackupJson: () => string;
   importBackupJson: (json: string) => Promise<{ wordsImported: number; logsImported: number }>;
   resetAllData: () => Promise<void>;
+  saveServerConfig: (config: ServerConfig) => Promise<void>;
+  testServerConnection: (config: ServerConfig) => Promise<ServerHealthResult>;
   saveSyncConfig: (config: SyncConfig | null) => Promise<void>;
   signInSupabase: (email: string, password: string) => Promise<{ error?: string }>;
   signUpSupabase: (email: string, password: string) => Promise<{ error?: string }>;

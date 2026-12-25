@@ -1,0 +1,7 @@
+<?xml version='1.0' encoding='utf-8'?>
+<resources>
+    <string name="app_name">Mürekkep</string>
+    <string name="title_activity_main">Mürekkep</string>
+    <string name="package_name">com.salih.murekkep</string>
+    <string name="custom_url_scheme">com.salih.murekkep</string>
+</resources>

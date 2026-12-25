@@ -12,11 +12,13 @@ import {
   DEFAULT_SETTINGS,
   type RecordReviewParams,
   type SeedWordInput,
+  type ServerHealthResult,
   type VocabContextValue,
 } from '../types/contracts';
 import type {
   AppSettings,
   ReviewLog,
+  ServerConfig,
   SyncConfig,
   SyncStatus,
   VocabWord,
@@ -49,10 +51,20 @@ import {
   parseTimestamp,
   syncWithSupabase,
 } from '../lib/sync';
+import {
+  checkServerHealth,
+  isNativeCapacitor,
+  loadServerConfig,
+  normalizeServerUrl,
+  resetSelfHostedServer,
+  saveServerConfigStorage,
+  ServerSyncUnavailableError,
+  syncWithSelfHostedServer,
+} from '../lib/serverSync';
 
 const VocabContext = createContext<VocabContextValue | null>(null);
 
-const AUTO_SYNC_DEBOUNCE_MS = 1500;
+const AUTO_SYNC_DEBOUNCE_MS = 600;
 const THEME_COLOR_LIGHT = '#F7F3EB';
 const THEME_COLOR_DARK = '#161412';
 
@@ -133,20 +145,24 @@ export function VocabProvider({ children }: { children: ReactNode }) {
   const [allWords, setAllWords] = useState<VocabWord[]>([]);
   const [reviewLogs, setReviewLogs] = useState<ReviewLog[]>([]);
   const [settings, setSettings] = useState<AppSettings>(() => loadSettings());
+  const [serverConfig, setServerConfig] = useState<ServerConfig>(() => loadServerConfig());
   const [syncConfig, setSyncConfig] = useState<SyncConfig | null>(() => loadSyncConfig());
   const [lastSyncedAt, setLastSyncedAt] = useState<string | null>(() => loadLastSyncedAt());
   const [isLoading, setIsLoading] = useState(true);
+  const [hasHydrated, setHasHydrated] = useState(false);
   const [isOnline, setIsOnline] = useState<boolean>(() => getIsOnline());
   const [userId, setUserId] = useState<string | null>(null);
   const [userEmail, setUserEmail] = useState<string | null>(null);
   const [syncState, setSyncState] = useState<SyncStatus['state']>(() =>
     getIsOnline() ? 'local_only' : 'offline',
   );
+  const [syncMode, setSyncMode] = useState<SyncStatus['mode']>('local');
   const [syncError, setSyncError] = useState<string | undefined>(undefined);
 
   // Refs for latest state inside async callbacks / debounced sync
   const allWordsRef = useRef<VocabWord[]>(allWords);
   const reviewLogsRef = useRef<ReviewLog[]>(reviewLogs);
+  const serverConfigRef = useRef<ServerConfig>(serverConfig);
   const syncConfigRef = useRef<SyncConfig | null>(syncConfig);
   const lastSyncedAtRef = useRef<string | null>(lastSyncedAt);
   const userIdRef = useRef<string | null>(userId);
@@ -156,6 +172,7 @@ export function VocabProvider({ children }: { children: ReactNode }) {
 
   allWordsRef.current = allWords;
   reviewLogsRef.current = reviewLogs;
+  serverConfigRef.current = serverConfig;
   syncConfigRef.current = syncConfig;
   lastSyncedAtRef.current = lastSyncedAt;
   userIdRef.current = userId;
@@ -176,7 +193,10 @@ export function VocabProvider({ children }: { children: ReactNode }) {
         setAllWords(sortWordsNewestFirst(storedWords));
         setReviewLogs(sortLogsNewestFirst(storedLogs));
       } finally {
-        if (active) setIsLoading(false);
+        if (active) {
+          setIsLoading(false);
+          setHasHydrated(true);
+        }
       }
     }
 
@@ -333,20 +353,75 @@ export function VocabProvider({ children }: { children: ReactNode }) {
   const triggerSync = useCallback(async () => {
     if (isSyncingRef.current) return;
 
+    const srv = serverConfigRef.current;
+    const useSelfHosted = srv.enabled && Boolean(normalizeServerUrl(srv.serverUrl));
+
+    if (useSelfHosted) {
+      if (!isOnlineRef.current) {
+        setSyncMode('server');
+        setSyncState('offline');
+        return;
+      }
+
+      isSyncingRef.current = true;
+      setSyncMode('server');
+      setSyncState('syncing');
+      setSyncError(undefined);
+
+      try {
+        const result = await syncWithSelfHostedServer({
+          config: srv,
+          localWords: allWordsRef.current,
+          localLogs: reviewLogsRef.current,
+        });
+
+        await Promise.all([
+          putWords(result.mergedWords),
+          putLogs(result.mergedLogs),
+        ]);
+
+        setAllWords(result.mergedWords);
+        setReviewLogs(result.mergedLogs);
+        setLastSyncedAt(result.syncedAt);
+        saveLastSyncedAt(result.syncedAt);
+        setSyncState('idle');
+      } catch (err) {
+        if (err instanceof ServerSyncUnavailableError && !isNativeCapacitor()) {
+          // Running on a static host/dev server without /api/sync
+          setSyncMode('local');
+          setSyncError(undefined);
+          setSyncState(isOnlineRef.current ? 'local_only' : 'offline');
+        } else {
+          const message =
+            err instanceof Error
+              ? err.message
+              : 'Sunucuya ulaşılamadı — ev ağı veya sunucu adresini kontrol et.';
+          setSyncError(message);
+          setSyncState(isOnlineRef.current ? 'error' : 'offline');
+        }
+      } finally {
+        isSyncingRef.current = false;
+      }
+      return;
+    }
+
     const client = getSupabaseClient(syncConfigRef.current);
     const activeUserId = userIdRef.current;
 
     if (!client || !activeUserId) {
+      setSyncMode('local');
       setSyncState(isOnlineRef.current ? 'local_only' : 'offline');
       return;
     }
 
     if (!isOnlineRef.current) {
+      setSyncMode('supabase');
       setSyncState('offline');
       return;
     }
 
     isSyncingRef.current = true;
+    setSyncMode('supabase');
     setSyncState('syncing');
     setSyncError(undefined);
 
@@ -384,17 +459,61 @@ export function VocabProvider({ children }: { children: ReactNode }) {
       clearTimeout(debounceTimerRef.current);
     }
 
-    if (!userIdRef.current || !getEffectiveSyncConfig(syncConfigRef.current)) {
+    const srv = serverConfigRef.current;
+    const canSelfHosted = srv.enabled && Boolean(normalizeServerUrl(srv.serverUrl));
+    const canSupabase = Boolean(userIdRef.current && getEffectiveSyncConfig(syncConfigRef.current));
+
+    if (!canSelfHosted && !canSupabase) {
       return;
     }
 
     debounceTimerRef.current = setTimeout(() => {
       debounceTimerRef.current = null;
-      if (isOnlineRef.current && userIdRef.current) {
+      if (isOnlineRef.current) {
         void triggerSync();
       }
     }, AUTO_SYNC_DEBOUNCE_MS);
   }, [triggerSync]);
+
+  // Initial sync after hydration + sync when coming back online or visible
+  useEffect(() => {
+    if (!hasHydrated) return;
+    const srv = serverConfigRef.current;
+    if (srv.enabled && normalizeServerUrl(srv.serverUrl) && isOnlineRef.current) {
+      void triggerSync();
+    }
+  }, [hasHydrated, triggerSync]);
+
+  useEffect(() => {
+    if (!hasHydrated) return;
+
+    const handleVisibility = () => {
+      if (document.visibilityState === 'visible' && isOnlineRef.current) {
+        const srv = serverConfigRef.current;
+        if (srv.enabled && normalizeServerUrl(srv.serverUrl)) {
+          void triggerSync();
+        } else if (userIdRef.current && getEffectiveSyncConfig(syncConfigRef.current)) {
+          void triggerSync();
+        }
+      }
+    };
+
+    const handleOnlineSync = () => {
+      const srv = serverConfigRef.current;
+      if (srv.enabled && normalizeServerUrl(srv.serverUrl)) {
+        void triggerSync();
+      } else if (userIdRef.current && getEffectiveSyncConfig(syncConfigRef.current)) {
+        void triggerSync();
+      }
+    };
+
+    document.addEventListener('visibilitychange', handleVisibility);
+    window.addEventListener('online', handleOnlineSync);
+    return () => {
+      document.removeEventListener('visibilitychange', handleVisibility);
+      window.removeEventListener('online', handleOnlineSync);
+    };
+  }, [hasHydrated, triggerSync]);
 
   // Visible words exclude soft-deleted items and are sorted newest first
   const words = useMemo(
@@ -403,15 +522,34 @@ export function VocabProvider({ children }: { children: ReactNode }) {
   );
 
   const syncStatus: SyncStatus = useMemo(() => {
-    const hasUser = Boolean(userId && getEffectiveSyncConfig(syncConfig));
+    const useSelfHosted =
+      serverConfig.enabled && Boolean(normalizeServerUrl(serverConfig.serverUrl));
+    const hasSupabaseUser = Boolean(userId && getEffectiveSyncConfig(syncConfig));
+    const hasRemote = useSelfHosted || hasSupabaseUser;
     return {
       state: !isOnline ? 'offline' : syncState,
+      mode: syncMode,
       lastSyncedAt,
-      pendingCount: countPendingChanges(allWords, reviewLogs, lastSyncedAt, hasUser),
+      pendingCount:
+        syncState === 'error' || syncState === 'offline'
+          ? countPendingChanges(allWords, reviewLogs, lastSyncedAt, hasRemote)
+          : countPendingChanges(allWords, reviewLogs, lastSyncedAt, hasSupabaseUser),
       userEmail,
       errorMessage: syncError,
     };
-  }, [allWords, isOnline, lastSyncedAt, reviewLogs, syncConfig, syncError, syncState, userEmail, userId]);
+  }, [
+    allWords,
+    isOnline,
+    lastSyncedAt,
+    reviewLogs,
+    serverConfig,
+    syncConfig,
+    syncError,
+    syncMode,
+    syncState,
+    userEmail,
+    userId,
+  ]);
 
   const addWord = useCallback(
     async (input: SeedWordInput): Promise<VocabWord> => {
@@ -686,6 +824,10 @@ export function VocabProvider({ children }: { children: ReactNode }) {
     }
 
     await clearAllStores();
+    const srv = serverConfigRef.current;
+    if (srv.enabled && normalizeServerUrl(srv.serverUrl) && isOnlineRef.current) {
+      await resetSelfHostedServer(srv).catch(() => undefined);
+    }
     saveLastSyncedAt(null);
     saveSettings({ ...DEFAULT_SETTINGS });
 
@@ -695,6 +837,36 @@ export function VocabProvider({ children }: { children: ReactNode }) {
     setSettings({ ...DEFAULT_SETTINGS });
     setSyncError(undefined);
   }, []);
+
+  const testServerConnection = useCallback(
+    async (config: ServerConfig): Promise<ServerHealthResult> => {
+      return checkServerHealth(config);
+    },
+    [],
+  );
+
+  const saveServerConfig = useCallback(
+    async (config: ServerConfig): Promise<void> => {
+      const normalized: ServerConfig = {
+        serverUrl: normalizeServerUrl(config.serverUrl),
+        apiKey: (config.apiKey ?? '').trim(),
+        enabled: Boolean(config.enabled),
+      };
+      saveServerConfigStorage(normalized);
+      serverConfigRef.current = normalized;
+      setServerConfig(normalized);
+      setSyncError(undefined);
+
+      if (normalized.enabled && normalized.serverUrl) {
+        setSyncMode('server');
+        await triggerSync();
+      } else {
+        setSyncMode(userIdRef.current && getEffectiveSyncConfig(syncConfigRef.current) ? 'supabase' : 'local');
+        setSyncState(isOnlineRef.current ? 'local_only' : 'offline');
+      }
+    },
+    [triggerSync],
+  );
 
   const saveSyncConfig = useCallback(async (config: SyncConfig | null): Promise<void> => {
     saveSyncConfigStorage(config);
@@ -779,6 +951,7 @@ export function VocabProvider({ children }: { children: ReactNode }) {
       reviewLogs,
       settings,
       syncStatus,
+      serverConfig,
       syncConfig,
       isLoading,
       addWord,
@@ -791,6 +964,8 @@ export function VocabProvider({ children }: { children: ReactNode }) {
       exportBackupJson,
       importBackupJson,
       resetAllData,
+      saveServerConfig,
+      testServerConnection,
       saveSyncConfig,
       signInSupabase,
       signUpSupabase,
@@ -802,6 +977,7 @@ export function VocabProvider({ children }: { children: ReactNode }) {
       reviewLogs,
       settings,
       syncStatus,
+      serverConfig,
       syncConfig,
       isLoading,
       addWord,
@@ -814,6 +990,8 @@ export function VocabProvider({ children }: { children: ReactNode }) {
       exportBackupJson,
       importBackupJson,
       resetAllData,
+      saveServerConfig,
+      testServerConnection,
       saveSyncConfig,
       signInSupabase,
       signUpSupabase,
