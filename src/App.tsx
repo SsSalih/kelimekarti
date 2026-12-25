@@ -20,7 +20,7 @@ import type { SyncStatus, VocabWord } from './types/vocab';
 import type { ReviewDeckFilter } from './lib/sessionEngine';
 import { isNeedsRefresh } from './lib/decay';
 import { isNativeCapacitor } from './lib/serverSync';
-import { checkForAppUpdate, type AppUpdateInfo } from './lib/appUpdater';
+import { APP_VERSION, checkForAppUpdate, type AppUpdateInfo } from './lib/appUpdater';
 import { useVocab } from './context/VocabContext';
 import { DeckView } from './components/DeckView';
 import { ReviewView } from './components/ReviewView';
@@ -193,6 +193,9 @@ export function App() {
                 className="inline-block w-1.5 h-1.5 rounded-full bg-terracotta mb-0.5 shrink-0"
                 aria-hidden="true"
               />
+              <span className="font-mono text-[10px] text-ink-muted ml-0.5 leading-none">
+                v{APP_VERSION}
+              </span>
             </button>
 
             <div className="flex items-center gap-2">
