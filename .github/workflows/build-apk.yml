@@ -67,8 +67,8 @@ jobs:
         run: |
           APK_NAME="${{ steps.version.outputs.apk_name }}"
           if [ -n "$ANDROID_KEYSTORE_BASE64" ] && [ -n "$ANDROID_KEYSTORE_PASSWORD" ] && [ -n "$ANDROID_KEY_ALIAS" ] && [ -n "$ANDROID_KEY_PASSWORD" ]; then
-            echo "$ANDROID_KEYSTORE_BASE64" | base64 -d > android/app/release.keystore
-            export ANDROID_KEYSTORE_PATH="release.keystore"
+            printf '%s' "$ANDROID_KEYSTORE_BASE64" | tr -d '[:space:]' | base64 -d > "$PWD/android/app/release.keystore"
+            export ANDROID_KEYSTORE_PATH="$PWD/android/app/release.keystore"
             (cd android && ./gradlew assembleRelease --no-daemon)
             cp android/app/build/outputs/apk/release/app-release.apk "$APK_NAME"
             echo "signing_note=Sabit Release İmzalı — eski sürümü silmeden doğrudan üzerine güncellenebilir." >> "$GITHUB_OUTPUT"
