@@ -11,8 +11,8 @@ export interface WordIllustrationProps {
   className?: string;
 }
 
-const INK = '#26201B';
-const SOFT_INK = '#5C5045';
+const INK = '#332820';
+const SOFT_INK = '#6A5B4C';
 
 function renderMotifArt(motif: WordMotif, primary: string, secondary: string) {
   switch (motif) {
@@ -481,6 +481,8 @@ export function WordIllustration({
   const bgId = `bg-${uid}`;
   const washAId = `wa-${uid}`;
   const washBId = `wb-${uid}`;
+  const blurId = `bl-${uid}`;
+  const paperId = `pp-${uid}`;
 
   return (
     <div className={wrapperClass} aria-hidden="true">
@@ -494,47 +496,95 @@ export function WordIllustration({
         }
       >
         <defs>
-          <radialGradient id={bgId} cx="50%" cy="46%" r="72%">
-            <stop offset="0%" stopColor="#FAF6EE" />
-            <stop offset="68%" stopColor="#F3ECE0" />
-            <stop offset="100%" stopColor="#E6DCC8" />
+          <radialGradient id={bgId} cx="50%" cy="46%" r="76%">
+            <stop offset="0%" stopColor="#FCF9F2" />
+            <stop offset="65%" stopColor="#F6EFE2" />
+            <stop offset="100%" stopColor="#E9DEC9" />
           </radialGradient>
           <radialGradient id={washAId} cx="50%" cy="50%" r="50%">
             <stop offset="0%" stopColor={palette.washA} />
+            <stop offset="65%" stopColor={palette.washB} />
             <stop offset="100%" stopColor="rgba(246,241,231,0)" />
           </radialGradient>
           <radialGradient id={washBId} cx="50%" cy="50%" r="50%">
             <stop offset="0%" stopColor={palette.washB} />
             <stop offset="100%" stopColor="rgba(246,241,231,0)" />
           </radialGradient>
+          <filter id={blurId} x="-20%" y="-20%" width="140%" height="140%">
+            <feGaussianBlur stdDeviation="14" />
+          </filter>
+          <filter id={paperId} x="0%" y="0%" width="100%" height="100%">
+            <feTurbulence type="fractalNoise" baseFrequency="0.65" numOctaves="3" result="noise" />
+            <feColorMatrix
+              type="matrix"
+              values="0 0 0 0 0.45  0 0 0 0 0.36  0 0 0 0 0.25  0 0 0 0.045 0"
+            />
+          </filter>
         </defs>
 
-        {/* Cream parchment base */}
+        {/* Cold-press cream parchment base */}
         <rect width="512" height="320" fill={`url(#${bgId})`} />
 
-        {/* Subtle editorial watercolor washes */}
-        <ellipse
-          cx={seedVar % 2 === 0 ? 196 : 316}
-          cy={seedVar < 2 ? 132 : 186}
-          rx="145"
-          ry="92"
-          fill={`url(#${washAId})`}
-        />
-        <ellipse
-          cx={seedVar % 2 === 0 ? 326 : 186}
-          cy={seedVar < 2 ? 194 : 126}
-          rx="128"
-          ry="84"
-          fill={`url(#${washBId})`}
-        />
+        {/* Feathered watercolor pigment pools (bakery/lantern style) */}
+        <g filter={`url(#${blurId})`}>
+          <ellipse
+            cx={seedVar % 2 === 0 ? 186 : 326}
+            cy={seedVar < 2 ? 128 : 184}
+            rx="148"
+            ry="88"
+            fill={`url(#${washAId})`}
+          />
+          <ellipse
+            cx={seedVar % 2 === 0 ? 332 : 178}
+            cy={seedVar < 2 ? 196 : 124}
+            rx="136"
+            ry="82"
+            fill={`url(#${washBId})`}
+          />
+          <ellipse cx="256" cy="242" rx="164" ry="34" fill="rgba(166, 146, 118, 0.20)" />
+        </g>
 
-        {/* Delicate corner sprigs on banners */}
+        {/* Storybook botanical framing & stone-wash accents on banners */}
         {variant === 'banner' && (
-          <g fill="none" stroke="#8C7A65" strokeWidth="1.2" opacity="0.28">
-            <path d="M28 292 Q54 274 74 252" />
-            <path d="M484 28 Q458 46 438 68" />
-            <circle cx="76" cy="250" r="2.2" fill={palette.secondary} stroke="none" />
-            <circle cx="436" cy="70" r="2.2" fill={palette.primary} stroke="none" />
+          <g strokeLinecap="round" strokeLinejoin="round">
+            {/* Soft horizon/stone ground strokes */}
+            <path
+              d="M92 252 Q180 244 256 250 Q334 256 422 246"
+              fill="none"
+              stroke="#9C8A73"
+              strokeWidth="1.6"
+              opacity="0.34"
+            />
+            <path
+              d="M126 266 Q220 260 386 266"
+              fill="none"
+              stroke="#9C8A73"
+              strokeWidth="1.2"
+              strokeDasharray="10 8"
+              opacity="0.28"
+            />
+
+            {/* Left botanical olive/ivy sprig */}
+            <g opacity="0.52">
+              <path d="M26 286 Q56 260 84 226" fill="none" stroke={SOFT_INK} strokeWidth="1.4" />
+              <ellipse cx="48" cy="256" rx="9" ry="4.5" transform="rotate(-38 48 256)" fill="#1F6E4A" fillOpacity="0.35" stroke={SOFT_INK} strokeWidth="1" />
+              <ellipse cx="64" cy="240" rx="8" ry="4" transform="rotate(24 64 240)" fill="#1F6E4A" fillOpacity="0.32" stroke={SOFT_INK} strokeWidth="1" />
+              <ellipse cx="76" cy="224" rx="7" ry="3.5" transform="rotate(-25 76 224)" fill="#B47318" fillOpacity="0.38" stroke={SOFT_INK} strokeWidth="1" />
+            </g>
+
+            {/* Right botanical autumn/fern sprig */}
+            <g opacity="0.52">
+              <path d="M486 34 Q456 60 428 94" fill="none" stroke={SOFT_INK} strokeWidth="1.4" />
+              <ellipse cx="464" cy="64" rx="9" ry="4.5" transform="rotate(-38 464 64)" fill="#1F6E4A" fillOpacity="0.32" stroke={SOFT_INK} strokeWidth="1" />
+              <ellipse cx="448" cy="80" rx="8" ry="4" transform="rotate(24 448 80)" fill="#B47318" fillOpacity="0.36" stroke={SOFT_INK} strokeWidth="1" />
+              <ellipse cx="436" cy="96" rx="7" ry="3.5" transform="rotate(-25 436 96)" fill="#B8422C" fillOpacity="0.32" stroke={SOFT_INK} strokeWidth="1" />
+            </g>
+
+            {/* Subtle watercolor paint flecks */}
+            <circle cx="96" cy="78" r="2.4" fill={palette.secondary} opacity="0.35" />
+            <circle cx="110" cy="66" r="1.4" fill={palette.primary} opacity="0.3" />
+            <circle cx="416" cy="238" r="2.4" fill={palette.primary} opacity="0.35" />
+            <circle cx="402" cy="250" r="1.4" fill={palette.secondary} opacity="0.3" />
           </g>
         )}
 
@@ -542,6 +592,9 @@ export function WordIllustration({
         <g transform={`rotate(${tilt} 256 160)`}>
           {renderMotifArt(motif, palette.primary, palette.secondary)}
         </g>
+
+        {/* Subtle cold-press paper tooth overlay */}
+        <rect width="512" height="320" filter={`url(#${paperId})`} opacity="0.85" />
       </svg>
     </div>
   );
