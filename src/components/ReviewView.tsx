@@ -49,14 +49,30 @@ import {
   previewSrsIntervals,
 } from '../lib/srs';
 import {
-  PRACTICE_EXERCISE_TYPES,
+  PRACTICE_TYPE_GROUPS,
   PRACTICE_TYPE_META,
   buildMcqChoices,
   evaluateEnglishAnswer,
   type McqChoice,
   type PracticeExerciseType,
 } from '../lib/practiceModes';
+import {
+  CHOICE_TYPES,
+  MATCH_TYPES,
+  SENTENCE_TYPES,
+  TILE_TYPES,
+  buildCloze,
+  buildStudiedQueue,
+  evaluateClozeAnswer,
+  evaluateSentenceAnswer,
+  isStudiedWord,
+  planExerciseTypes,
+  repeatQueue,
+  sentenceTiles,
+  shuffleTiles,
+} from '../lib/exercises';
 import { MatchGameBoard } from './MatchGameBoard';
+import { TileComposer } from './TileComposer';
 import { PlacementTestModal } from './PlacementTestModal';
 import {
   evaluateSpokenAttempt,
@@ -110,7 +126,53 @@ interface SprintFlash {
 }
 
 const SPRINT_BEST_KEY = 'murekkep_sprint_best';
-const SPRINT_DURATION_SEC = 60;
+const SPRINT_DURATIONS = [60, 120, 180] as const;
+const DEFAULT_SESSION_LIMIT = 20;
+const SESSION_LIMITS = [10, 20, 30, 50, 100] as const;
+const REPEAT_OPTIONS = [1, 2, 3] as const;
+const MATCH_PAIRS_PER_ROUND = 6;
+const MIN_MATCH_WORDS = 3;
+
+/** One-tap tests over the words the user has already answered correctly. */
+const STUDIED_TESTS: readonly PracticeExerciseType[] = [
+  'match',
+  'match_audio',
+  'dictation',
+  'sentence_dictation',
+  'listen_choice',
+  'mcq_reverse',
+  'cloze',
+  'sentence_order',
+];
+
+/** Exercises where the word may be heard without giving the answer away. */
+const AUDIBLE_TYPES: ReadonlySet<PracticeExerciseType> = new Set([
+  'en_to_tr',
+  'mcq',
+  'speaking',
+  'dictation',
+  'listen_choice',
+]);
+
+const LISTENING_TYPES: ReadonlySet<PracticeExerciseType> = new Set([
+  'dictation',
+  'listen_choice',
+  'sentence_dictation',
+]);
+
+const ENGLISH_ANSWER_TYPES: ReadonlySet<PracticeExerciseType> = new Set([
+  'tr_to_en',
+  'dictation',
+  'speaking',
+  'scramble',
+  'cloze',
+  'cloze_choice',
+  'mcq_reverse',
+]);
+
+function sprintBestKey(durationSec: number): string {
+  return durationSec === 60 ? SPRINT_BEST_KEY : `${SPRINT_BEST_KEY}_${durationSec}`;
+}
 
 const DECK_FILTERS: Array<{ id: ReviewDeckFilter; label: string }> = [
   { id: 'all', label: 'Tümü' },
@@ -123,9 +185,9 @@ const DECK_FILTERS: Array<{ id: ReviewDeckFilter; label: string }> = [
   { id: 'new', label: 'Yeni' },
 ];
 
-function readSprintBest(): number {
+function readSprintBest(durationSec: number): number {
   try {
-    const raw = window.localStorage.getItem(SPRINT_BEST_KEY);
+    const raw = window.localStorage.getItem(sprintBestKey(durationSec));
     const num = raw ? Number(raw) : 0;
     return Number.isFinite(num) && num > 0 ? Math.floor(num) : 0;
   } catch {
@@ -133,9 +195,9 @@ function readSprintBest(): number {
   }
 }
 
-function writeSprintBest(score: number): void {
+function writeSprintBest(score: number, durationSec: number): void {
   try {
-    window.localStorage.setItem(SPRINT_BEST_KEY, String(Math.floor(score)));
+    window.localStorage.setItem(sprintBestKey(durationSec), String(Math.floor(score)));
   } catch {
     // ignore storage errors
   }
@@ -167,10 +229,15 @@ export function ReviewView({
   const [selectedFilter, setSelectedFilter] = useState<ReviewDeckFilter>(initialFilter);
   const [selectedLevel, setSelectedLevel] = useState<WordLevel | 'all'>(initialLevel);
   const [selectedWordType, setSelectedWordType] = useState<WordType | 'all'>(initialWordType);
-  const [practiceType, setPracticeType] = useState<PracticeExerciseType>('en_to_tr');
+  const [selectedType, setSelectedType] = useState<PracticeExerciseType>('en_to_tr');
   const [selectedMcqId, setSelectedMcqId] = useState<string | null>(null);
   const [matchSessionKey, setMatchSessionKey] = useState(0);
-  const [sessionLimit, setSessionLimit] = useState<number>(dailyGoal);
+  const [sessionLimit, setSessionLimit] = useState<number>(
+    Math.max(dailyGoal, DEFAULT_SESSION_LIMIT),
+  );
+  const [repeatCount, setRepeatCount] = useState<number>(1);
+  const [isStudiedSession, setIsStudiedSession] = useState(false);
+  const matchedOnceRef = useRef<Set<string>>(new Set());
   const [unitWordIds, setUnitWordIds] = useState<string[] | null>(
     initialUnitWordIds && initialUnitWordIds.length > 0 ? initialUnitWordIds : null,
   );
@@ -206,6 +273,11 @@ export function ReviewView({
   const [queue, setQueue] = useState<string[]>([]);
   const [stickyFlags, setStickyFlags] = useState<boolean[]>([]);
   const [currentIndex, setCurrentIndex] = useState(0);
+  // The exercise of each card, in step with the queue
+  const [cardTypes, setCardTypes] = useState<PracticeExerciseType[]>([]);
+  const practiceType: PracticeExerciseType =
+    sessionPhase === 'active' ? (cardTypes[currentIndex] ?? selectedType) : selectedType;
+  const [practiceOnly, setPracticeOnly] = useState(false);
   const [retryCounts, setRetryCounts] = useState<Record<string, number>>({});
   const [inputValue, setInputValue] = useState('');
   const [hintStep, setHintStep] = useState(0);
@@ -230,10 +302,13 @@ export function ReviewView({
   const [sprintPhase, setSprintPhase] = useState<'idle' | 'active' | 'summary'>('idle');
   const [sprintQueue, setSprintQueue] = useState<string[]>([]);
   const [sprintIndex, setSprintIndex] = useState(0);
-  const [sprintTimeLeft, setSprintTimeLeft] = useState(SPRINT_DURATION_SEC);
+  const [sprintTimeLeft, setSprintTimeLeft] = useState<number>(SPRINT_DURATIONS[0]);
+  const [sprintDuration, setSprintDuration] = useState<number>(SPRINT_DURATIONS[0]);
+  const [sprintScope, setSprintScope] = useState<'all' | 'studied'>('all');
+  const sprintCorrectIdsRef = useRef<Set<string>>(new Set());
   const [sprintScore, setSprintScore] = useState(0);
   const [sprintStreak, setSprintStreak] = useState(0);
-  const [sprintBest, setSprintBest] = useState<number>(() => readSprintBest());
+  const [sprintBest, setSprintBest] = useState<number>(() => readSprintBest(SPRINT_DURATIONS[0]));
   const [sprintNewRecord, setSprintNewRecord] = useState(false);
   const [sprintInput, setSprintInput] = useState('');
   const [sprintAnswered, setSprintAnswered] = useState(0);
@@ -358,11 +433,41 @@ export function ReviewView({
   const currentWord = sessionPhase === 'active' ? wordMap.get(queue[currentIndex]) ?? null : null;
   const currentIsSticky = Boolean(stickyFlags[currentIndex]);
   const mcqChoices = useMemo<McqChoice[]>(() => {
-    if (practiceType !== 'mcq' || !currentWord) return [];
-    return buildMcqChoices(currentWord, reviewableWords, 4);
+    if (!CHOICE_TYPES.has(practiceType) || !currentWord) return [];
+    const language = practiceType === 'mcq' || practiceType === 'listen_choice' ? 'tr' : 'en';
+    return buildMcqChoices(currentWord, reviewableWords, 4, language);
   }, [practiceType, currentWord, reviewableWords]);
+  const cloze = useMemo(
+    () =>
+      currentWord && (practiceType === 'cloze' || practiceType === 'cloze_choice')
+        ? buildCloze(currentWord)
+        : null,
+    [practiceType, currentWord],
+  );
+  const currentEnglish = currentWord?.english ?? '';
+  const currentSentence = currentWord?.exampleSentence ?? '';
+  const tiles = useMemo<string[]>(() => {
+    if (practiceType === 'scramble') return shuffleTiles([...currentEnglish.trim().toLowerCase()]);
+    if (practiceType === 'sentence_order') return shuffleTiles(sentenceTiles(currentSentence));
+    return [];
+  }, [practiceType, currentEnglish, currentSentence]);
+  const promptAudio =
+    practiceType === 'sentence_dictation'
+      ? currentSentence
+      : AUDIBLE_TYPES.has(practiceType)
+        ? currentEnglish
+        : '';
+  const maxHintStep =
+    CHOICE_TYPES.has(practiceType) || TILE_TYPES.has(practiceType)
+      ? 0
+      : practiceType === 'sentence_dictation'
+        ? 1
+        : currentWord?.mnemonic
+          ? 4
+          : 3;
+  const studiedCount = useMemo(() => words.filter(isStudiedWord).length, [words]);
   const matchWords = useMemo<VocabWord[]>(() => {
-    if (practiceType !== 'match') return [];
+    if (!MATCH_TYPES.has(practiceType)) return [];
     return queue
       .map((id) => wordMap.get(id))
       .filter((w): w is VocabWord => Boolean(w));
@@ -383,7 +488,18 @@ export function ReviewView({
 
   // Start a classic or decay_refresh session
   const startSession = useCallback(
-    (customIds?: string[], overrideFilter?: ReviewDeckFilter) => {
+    (
+      customIds?: string[],
+      overrideFilter?: ReviewDeckFilter,
+      overrideType?: PracticeExerciseType,
+    ) => {
+      const type = overrideType ?? selectedType;
+      const isMatch = MATCH_TYPES.has(type);
+      // Fill whole matching rounds instead of leaving a last round with one or two pairs
+      const limit =
+        isMatch && sessionLimit > 0
+          ? Math.ceil(sessionLimit / MATCH_PAIRS_PER_ROUND) * MATCH_PAIRS_PER_ROUND
+          : sessionLimit;
       const targetFilter =
         overrideFilter ?? (uiMode === 'decay_refresh' ? 'decay' : selectedFilter);
       const rawIds =
@@ -395,13 +511,22 @@ export function ReviewView({
               level: selectedLevel,
               wordType: selectedWordType,
               baseHalfLifeDays: settings.decayHalfLifeDays,
-              limit: sessionLimit > 0 ? sessionLimit : undefined,
+              limit: limit > 0 ? limit : undefined,
             }));
-      const ids = rawIds;
-      if (ids.length === 0) {
+      if (rawIds.length === 0) {
         onToast('Bu filtrede çalışılacak kelime bulunamadı');
         return;
       }
+      // The matching board repeats its own rounds
+      const ids = isMatch ? rawIds : repeatQueue(rawIds, repeatCount);
+      const queueWords = ids
+        .map((id) => wordMap.get(id))
+        .filter((w): w is VocabWord => Boolean(w));
+      setSelectedType(type);
+      setCardTypes(planExerciseTypes(queueWords, type));
+      setIsStudiedSession(false);
+      setPracticeOnly(false);
+      matchedOnceRef.current = new Set();
       setQueue(ids);
       setStickyFlags(ids.map(() => false));
       setCurrentIndex(0);
@@ -433,6 +558,8 @@ export function ReviewView({
       selectedLevel,
       selectedWordType,
       sessionLimit,
+      selectedType,
+      repeatCount,
       unitWordIds,
       wordMap,
       reviewableWords,
@@ -440,6 +567,25 @@ export function ReviewView({
       onToast,
     ]
   );
+
+  const startStudiedSession = (type: PracticeExerciseType) => {
+    const ids = buildStudiedQueue(words, sessionLimit);
+    if (MATCH_TYPES.has(type) && ids.length < MIN_MATCH_WORDS) {
+      onToast(`Eşleştirme için en az ${MIN_MATCH_WORDS} çalışılmış kelime gerekli`);
+      return;
+    }
+    if (ids.length === 0) {
+      onToast('Önce birkaç kelimeyi doğru yanıtla, sonra burada test et');
+      return;
+    }
+    startSession(ids, 'all', type);
+    setIsStudiedSession(true);
+  };
+
+  const restartSession = () => {
+    if (isStudiedSession) startStudiedSession(selectedType);
+    else startSession();
+  };
 
   const startStructuredDailySession = useCallback(() => {
     const targetLevelNode = roadmap.levels.find((n) => n.level === roadmap.currentLevel);
@@ -464,17 +610,17 @@ export function ReviewView({
 
   // Auto-play TTS & focus input on new active card
   useEffect(() => {
-    if (sessionPhase !== 'active' || !currentWord || verdict !== null || practiceType === 'match') {
+    if (sessionPhase !== 'active' || !currentWord || verdict !== null || MATCH_TYPES.has(practiceType)) {
       return;
     }
     cardStartTimeRef.current = Date.now();
-    if (settings.ttsAutoPlay || practiceType === 'dictation') {
-      speakEnglish(currentWord.english, {
+    if (promptAudio && (settings.ttsAutoPlay || LISTENING_TYPES.has(practiceType))) {
+      speakEnglish(promptAudio, {
         rate: settings.ttsRate,
         accent: settings.ttsAccent,
       });
     }
-    if (practiceType !== 'mcq') {
+    if (!CHOICE_TYPES.has(practiceType) && !TILE_TYPES.has(practiceType)) {
       const timer = window.setTimeout(() => {
         inputRef.current?.focus();
       }, 60);
@@ -486,6 +632,7 @@ export function ReviewView({
     currentWord,
     verdict,
     practiceType,
+    promptAudio,
     settings.ttsAutoPlay,
     settings.ttsRate,
     settings.ttsAccent,
@@ -511,6 +658,7 @@ export function ReviewView({
     setSelectedSrsRating(null);
     setSelectedMcqId(null);
     setStickyScheduled(false);
+    setPracticeOnly(false);
     setPromotedCurrent(false);
   }, [currentIndex, queue.length, settings.soundEffects]);
 
@@ -533,10 +681,8 @@ export function ReviewView({
     async (rawAnswer: string, forceSkip = false, mcqChoice?: McqChoice) => {
       if (!currentWord || verdict !== null) return;
       const responseMs = Math.max(0, Date.now() - cardStartTimeRef.current);
-      const isEnglishTarget =
-        practiceType === 'tr_to_en' ||
-        practiceType === 'dictation' ||
-        practiceType === 'speaking';
+      const isEnglishTarget = ENGLISH_ANSWER_TYPES.has(practiceType);
+      const isSentenceTarget = SENTENCE_TYPES.has(practiceType);
 
       const outcome: EvaluationOutcome = forceSkip
         ? {
@@ -554,6 +700,19 @@ export function ReviewView({
               acceptedMeanings: parseAcceptedMeanings(currentWord.turkish),
               distance: mcqChoice.isCorrect ? 0 : 1,
             }
+          : isSentenceTarget
+            ? evaluateSentenceAnswer(
+                rawAnswer,
+                currentWord.exampleSentence ?? '',
+                practiceType === 'sentence_dictation' && settings.fuzzyTolerance,
+              )
+          : cloze
+            ? evaluateClozeAnswer(
+                rawAnswer,
+                cloze,
+                currentWord.english,
+                settings.fuzzyTolerance,
+              )
           : practiceType === 'speaking'
             ? evaluateSpokenAttempt(
                 rawAnswer,
@@ -564,7 +723,8 @@ export function ReviewView({
               ? evaluateEnglishAnswer(
                   rawAnswer,
                   currentWord.english,
-                  settings.fuzzyTolerance,
+                  // All letters are given in a scramble, so a swapped pair is a real mistake
+                  settings.fuzzyTolerance && practiceType !== 'scramble',
                 )
               : evaluateTurkishAnswer(
                   rawAnswer,
@@ -579,6 +739,7 @@ export function ReviewView({
       }
       if (mcqChoice) {
         setSelectedMcqId(mcqChoice.id);
+        setInputValue(mcqChoice.label);
       }
 
       const isCorrect = outcome.result === 'exact' || outcome.result === 'close';
@@ -589,6 +750,25 @@ export function ReviewView({
         playStampCorrect(settings.soundEffects);
       } else {
         playStampWrong(settings.soundEffects);
+      }
+
+      // Repeats within a session must not stretch the review interval again, and a slip in a
+      // whole sentence must not send a learned word back to the start.
+      const isRepeat = !currentIsSticky && queue.indexOf(currentWord.id) < currentIndex;
+      const countsAsPractice = isCorrect ? isRepeat : isSentenceTarget;
+      setPracticeOnly(countsAsPractice);
+      if (countsAsPractice) {
+        setSummary((prev) => ({
+          ...prev,
+          exact: prev.exact + (outcome.result === 'exact' ? 1 : 0),
+          close: prev.close + (outcome.result === 'close' ? 1 : 0),
+          wrong: prev.wrong + (isCorrect ? 0 : 1),
+          wrongWordIds:
+            !isCorrect && !prev.wrongWordIds.includes(currentWord.id)
+              ? [...prev.wrongWordIds, currentWord.id]
+              : prev.wrongWordIds,
+        }));
+        return;
       }
 
       const modeForLog =
@@ -639,6 +819,11 @@ export function ReviewView({
           const nextFlags = [...stickyFlags];
           nextFlags.splice(insertedAt, 0, true);
           setQueue(nextQueue);
+          setCardTypes((prev) => {
+            const next = [...prev];
+            next.splice(insertedAt, 0, planExerciseTypes([currentWord], selectedType)[0]);
+            return next;
+          });
           setStickyFlags(nextFlags);
           setRetryCounts((prev) => ({ ...prev, [currentWord.id]: prevRetries + 1 }));
           scheduled = true;
@@ -665,6 +850,8 @@ export function ReviewView({
       settings.soundEffects,
       settings.stickyRetryEnabled,
       practiceType,
+      selectedType,
+      cloze,
       uiMode,
       currentIsSticky,
       recordReview,
@@ -681,7 +868,7 @@ export function ReviewView({
     if (
       sessionPhase !== 'active' ||
       verdict !== null ||
-      practiceType === 'match' ||
+      MATCH_TYPES.has(practiceType) ||
       !currentWord
     ) {
       return;
@@ -694,19 +881,20 @@ export function ReviewView({
       const lower = e.key.toLowerCase();
       if (lower === 'r') {
         e.preventDefault();
-        speakEnglish(currentWord.english, {
+        if (!promptAudio) return;
+        speakEnglish(promptAudio, {
           rate: settings.ttsRate,
           accent: settings.ttsAccent,
         });
         return;
       }
-      if (lower === 'h' && practiceType !== 'mcq') {
+      if (lower === 'h' && maxHintStep > 0) {
         e.preventDefault();
         playHintClick(settings.soundEffects);
-        setHintStep((prev) => Math.min(currentWord.mnemonic ? 4 : 3, prev + 1));
+        setHintStep((prev) => Math.min(maxHintStep, prev + 1));
         return;
       }
-      if (practiceType === 'mcq' && mcqChoices.length > 0) {
+      if (mcqChoices.length > 0) {
         const idx = Number.parseInt(e.key, 10) - 1;
         if (idx >= 0 && idx < mcqChoices.length) {
           e.preventDefault();
@@ -722,6 +910,8 @@ export function ReviewView({
     practiceType,
     mcqChoices,
     currentWord,
+    promptAudio,
+    maxHintStep,
     settings.ttsRate,
     settings.ttsAccent,
     settings.soundEffects,
@@ -762,7 +952,7 @@ export function ReviewView({
   const handleRevealHint = () => {
     if (!currentWord) return;
     playHintClick(settings.soundEffects);
-    setHintStep((prev) => Math.min(4, prev + 1));
+    setHintStep((prev) => Math.min(maxHintStep, prev + 1));
   };
 
   const handlePromote = async () => {
@@ -801,14 +991,22 @@ export function ReviewView({
   }, []);
 
   const startSprint = () => {
-    const ids = buildReviewQueue(reviewableWords, 'all', settings.decayHalfLifeDays);
+    const ids =
+      sprintScope === 'studied'
+        ? buildStudiedQueue(words, 0)
+        : buildReviewQueue(reviewableWords, 'all', settings.decayHalfLifeDays);
     if (ids.length === 0) {
-      onToast('Sprint için önce en az bir kelime ekle');
+      onToast(
+        sprintScope === 'studied'
+          ? 'Henüz çalıştığın kelime yok, tüm kelimelerle dene'
+          : 'Sprint için önce en az bir kelime ekle',
+      );
       return;
     }
     setSprintQueue(ids);
     setSprintIndex(0);
-    setSprintTimeLeft(SPRINT_DURATION_SEC);
+    setSprintTimeLeft(sprintDuration);
+    sprintCorrectIdsRef.current = new Set();
     setSprintScore(0);
     setSprintStreak(0);
     setSprintNewRecord(false);
@@ -848,10 +1046,10 @@ export function ReviewView({
     if (sprintScore > sprintBest) {
       setSprintBest(sprintScore);
       setSprintNewRecord(true);
-      writeSprintBest(sprintScore);
+      writeSprintBest(sprintScore, sprintDuration);
       playStampCorrect(settings.soundEffects);
     }
-  }, [sprintTimeLeft, sprintPhase, sprintScore, sprintBest, settings.soundEffects]);
+  }, [sprintTimeLeft, sprintPhase, sprintScore, sprintBest, sprintDuration, settings.soundEffects]);
 
   const handleSprintSubmit = async (isPass = false) => {
     if (!currentSprintWord || sprintPhase !== 'active') return;
@@ -885,6 +1083,12 @@ export function ReviewView({
         text: `+${points}`,
         sub: multiplier > 1 ? `Kombo x${multiplier}` : currentSprintWord.turkish,
       });
+      // A short list comes round again within one sprint; count each word once
+      if (sprintCorrectIdsRef.current.has(currentSprintWord.id)) {
+        sprintInputRef.current?.focus();
+        return;
+      }
+      sprintCorrectIdsRef.current.add(currentSprintWord.id);
       await recordReview({
         wordId: currentSprintWord.id,
         mode: 'sprint',
@@ -968,7 +1172,7 @@ export function ReviewView({
   const activeDeckCount = filterCounts[activeDeckFilter];
   const progressPct = queue.length > 0 ? Math.round(((currentIndex + 1) / queue.length) * 100) : 0;
   const sprintCombo = Math.min(5, 1 + Math.floor(sprintStreak / 2));
-  const sprintProgressPct = (sprintTimeLeft / SPRINT_DURATION_SEC) * 100;
+  const sprintProgressPct = (sprintTimeLeft / sprintDuration) * 100;
   const sessionTotal = summary.exact + summary.close + summary.wrong;
   const sessionAccuracy =
     sessionTotal > 0 ? Math.round(((summary.exact + summary.close) / sessionTotal) * 100) : 0;
@@ -991,7 +1195,7 @@ export function ReviewView({
         {(
           [
             { id: 'classic', label: 'Sıralı Eğitim', icon: Compass },
-            { id: 'sprint', label: '60 sn Sprint', icon: Zap },
+            { id: 'sprint', label: 'Hız Sprinti', icon: Zap },
             { id: 'decay_refresh', label: 'Mürekkep Tazele', icon: Droplets },
           ] as const
         ).map((tab) => {
@@ -1063,6 +1267,62 @@ export function ReviewView({
           </section>
         )}
         {uiMode === 'classic' && (
+          <section className="paper-card rounded-2xl p-4 sm:p-5 space-y-3">
+            <div>
+              <h2 className="font-serif text-xl font-semibold text-ink">Öğrendiklerini Test Et</h2>
+              <p className="mt-0.5 text-xs leading-relaxed text-ink-muted">
+                {studiedCount > 0
+                  ? `En az bir kez doğru bildiğin ${studiedCount} kelimeden, en uzun süredir görmediklerin önce gelir.`
+                  : 'Kelimeleri doğru yanıtladıkça burada test edebilirsin.'}
+              </p>
+            </div>
+            <button
+              type="button"
+              disabled={studiedCount === 0}
+              onClick={() => startStudiedSession('mixed')}
+              className="inline-flex w-full items-center justify-center gap-2 rounded-xl bg-emerald px-4 py-3 text-sm font-semibold text-surface shadow-sm transition-all hover:opacity-95 active:scale-[0.99] disabled:cursor-not-allowed disabled:opacity-45"
+            >
+              <Shuffle className="h-4 w-4" />
+              Karışık Test Başlat
+            </button>
+            <div className="grid grid-cols-2 gap-1.5 sm:grid-cols-4">
+              {STUDIED_TESTS.map((typeId) => (
+                <button
+                  key={typeId}
+                  type="button"
+                  disabled={studiedCount === 0}
+                  title={PRACTICE_TYPE_META[typeId].description}
+                  onClick={() => startStudiedSession(typeId)}
+                  className="min-h-11 rounded-xl border border-border bg-surface-elevated px-2 py-2 text-xs font-semibold text-ink transition-colors hover:border-ink/40 disabled:cursor-not-allowed disabled:opacity-45"
+                >
+                  {PRACTICE_TYPE_META[typeId].shortLabel}
+                </button>
+              ))}
+            </div>
+            <div className="flex flex-wrap items-center justify-between gap-2 border-t border-border/70 pt-3">
+              <span className="text-xs text-ink-muted">Her kelime kaç kez sorulsun?</span>
+              <div className="flex gap-1.5" role="group" aria-label="Kelime başına tekrar">
+                {REPEAT_OPTIONS.map((times) => (
+                  <button
+                    key={times}
+                    type="button"
+                    aria-pressed={repeatCount === times}
+                    onClick={() => setRepeatCount(times)}
+                    className={[
+                          'rounded-full border px-3 py-1.5 text-xs font-semibold transition-all active:scale-95 cursor-pointer',
+                          repeatCount === times
+                            ? 'border-ink bg-ink text-surface shadow-sm'
+                            : 'border-border bg-surface-elevated text-ink-muted hover:border-ink/35 hover:text-ink',
+                        ].join(' ')}
+                  >
+                    {times} kez
+                  </button>
+                ))}
+              </div>
+            </div>
+          </section>
+        )}
+        {uiMode === 'classic' && (
           <section className="paper-card rounded-2xl p-4 sm:p-5 space-y-4">
             {/* Daily Goal Header & Progress */}
             <div className="space-y-2.5">
@@ -1118,7 +1378,7 @@ export function ReviewView({
                         type="button"
                         onClick={() => {
                           void updateSettings({ dailyGoalWords: goal });
-                          setSessionLimit(goal);
+                          setSessionLimit(Math.max(goal, DEFAULT_SESSION_LIMIT));
                         }}
                         className={[
                           'rounded-full border px-2 py-0.5 font-mono text-[10.5px] font-semibold transition-colors cursor-pointer',
@@ -1213,29 +1473,33 @@ export function ReviewView({
               <p className="font-mono text-[10px] font-medium uppercase tracking-[0.14em] text-ink-muted">
                 Alıştırma Türü
               </p>
-              <div className="flex flex-wrap gap-1.5" role="group" aria-label="Alıştırma türü seç">
-                {PRACTICE_EXERCISE_TYPES.map((typeId) => {
-                  const active = practiceType === typeId;
-                  return (
-                    <button
-                      key={typeId}
-                      type="button"
-                      aria-pressed={active}
-                      onClick={() => setPracticeType(typeId)}
-                      className={[
-                        'rounded-full border px-3 py-1.5 text-xs font-semibold transition-all active:scale-95 cursor-pointer',
-                        active
-                          ? 'border-ink bg-ink text-surface shadow-sm'
-                          : 'border-border bg-surface-elevated text-ink-muted hover:border-ink/35 hover:text-ink',
-                      ].join(' ')}
-                    >
-                      {PRACTICE_TYPE_META[typeId].shortLabel}
-                    </button>
-                  );
-                })}
+              <div className="space-y-2" role="group" aria-label="Alıştırma türü seç">
+                {PRACTICE_TYPE_GROUPS.map((group) => (
+                  <div key={group.title} className="flex items-start gap-2">
+                    <span className="w-20 shrink-0 pt-2 text-[11px] text-ink-muted">{group.title}</span>
+                    <div className="flex min-w-0 flex-wrap gap-1.5">
+                      {group.types.map((typeId) => (
+                        <button
+                          key={typeId}
+                          type="button"
+                          aria-pressed={selectedType === typeId}
+                          onClick={() => setSelectedType(typeId)}
+                          className={[
+                          'rounded-full border px-3 py-1.5 text-xs font-semibold transition-all active:scale-95 cursor-pointer',
+                          selectedType === typeId
+                            ? 'border-ink bg-ink text-surface shadow-sm'
+                            : 'border-border bg-surface-elevated text-ink-muted hover:border-ink/35 hover:text-ink',
+                        ].join(' ')}
+                        >
+                          {PRACTICE_TYPE_META[typeId].shortLabel}
+                        </button>
+                      ))}
+                    </div>
+                  </div>
+                ))}
               </div>
               <p className="text-[11px] text-ink-muted">
-                {PRACTICE_TYPE_META[practiceType].description}
+                {PRACTICE_TYPE_META[selectedType].description}
               </p>
             </div>
 
@@ -1442,12 +1706,9 @@ export function ReviewView({
                 </p>
                 <div className="flex flex-wrap gap-1.5">
                   {[
-                    { value: dailyGoal, label: `Günlük (${dailyGoal})` },
-                    { value: 15, label: '15 kart' },
-                    { value: 30, label: '30 kart' },
+                    ...SESSION_LIMITS.map((value) => ({ value, label: `${value} kelime` })),
                     { value: 0, label: 'Tümü' },
                   ]
-                    .filter((opt, idx, arr) => arr.findIndex((o) => o.value === opt.value) === idx)
                     .map((opt) => (
                     <button
                       key={opt.value}
@@ -1516,7 +1777,7 @@ export function ReviewView({
             {activeDeckCount > 0
               ? `Sıralı Başlat (${
                   sessionLimit > 0 ? Math.min(activeDeckCount, sessionLimit) : activeDeckCount
-                })`
+                }${repeatCount > 1 ? ` × ${repeatCount}` : ''})`
               : uiMode === 'decay_refresh'
                 ? 'Solan kelime yok — her şey canlı!'
                 : 'Bu filtrede kelime yok'}
@@ -1525,13 +1786,19 @@ export function ReviewView({
         </div>
       )}
 
-      {uiMode !== 'sprint' && sessionPhase === 'active' && practiceType === 'match' && (
+      {uiMode !== 'sprint' && sessionPhase === 'active' && MATCH_TYPES.has(practiceType) && (
         <MatchGameBoard
           key={matchSessionKey}
           words={matchWords}
+          variant={practiceType === 'match_audio' ? 'audio' : 'text'}
+          passes={repeatCount}
           onExit={() => setSessionPhase('idle')}
-          onReplay={() => startSession()}
+          onReplay={restartSession}
           onRecordMatch={async (wordId, correct, responseMs) => {
+            if (correct) {
+              if (matchedOnceRef.current.has(wordId)) return;
+              matchedOnceRef.current.add(wordId);
+            }
             await recordReview({
               wordId,
               mode: 'classic',
@@ -1546,7 +1813,7 @@ export function ReviewView({
 
       {uiMode !== 'sprint' &&
         sessionPhase === 'active' &&
-        practiceType !== 'match' &&
+        !MATCH_TYPES.has(practiceType) &&
         currentWord &&
         currentDecay &&
         currentVitalityStyle && (
@@ -1650,7 +1917,9 @@ export function ReviewView({
                   </div>
 
                   {/* Visual association cue image (hidden in dictation so audio is tested) */}
-                  {showImageCue && practiceType !== 'dictation' && (
+                  {showImageCue &&
+                    !LISTENING_TYPES.has(practiceType) &&
+                    practiceType !== 'sentence_order' && (
                     <WordIllustration
                       word={currentWord}
                       variant="banner"
@@ -1659,22 +1928,59 @@ export function ReviewView({
                   )}
 
                   {/* Prompt Area based on practiceType */}
-                  {practiceType === 'tr_to_en' ? (
+                  {cloze ? (
+                    <div className="py-5 text-center">
+                      <span className="inline-block rounded-full border border-border bg-surface-elevated px-2.5 py-0.5 text-[11px] font-semibold text-ink-muted">
+                        {practiceType === 'cloze' ? 'Eksik kelimeyi yaz' : 'Boşluğa uyan kelimeyi seç'}
+                      </span>
+                      <p className="mt-3 font-serif text-2xl font-semibold leading-relaxed text-ink">
+                        {cloze.before}
+                        <span
+                          aria-label="boşluk"
+                          className="mx-1 inline-block w-20 border-b-2 border-dashed border-terracotta"
+                        />
+                        {cloze.after}
+                      </p>
+                      <p className="mt-2 text-sm text-ink-muted">{currentWord.exampleTranslation}</p>
+                      <p className="mt-1 text-xs font-semibold text-terracotta">
+                        Kelimenin anlamı: {currentWord.turkish}
+                      </p>
+                    </div>
+                  ) : practiceType === 'sentence_order' ? (
+                    <div className="py-5 text-center">
+                      <span className="inline-block rounded-full border border-border bg-surface-elevated px-2.5 py-0.5 text-[11px] font-semibold text-ink-muted">
+                        İngilizce cümleyi kur
+                      </span>
+                      <p className="mt-3 font-serif text-2xl font-semibold leading-snug text-ink">
+                        {currentWord.exampleTranslation}
+                      </p>
+                    </div>
+                  ) : practiceType === 'tr_to_en' ||
+                    practiceType === 'mcq_reverse' ||
+                    practiceType === 'scramble' ? (
                     <div className={`${showImageCue ? 'py-5' : 'py-7'} text-center`}>
                       <span className="inline-block rounded-full border border-border bg-surface-elevated px-2.5 py-0.5 font-mono text-[10px] font-semibold uppercase tracking-[0.12em] text-ink-muted">
-                        İngilizce karşılığını yaz
+                        {practiceType === 'mcq_reverse'
+                          ? 'İngilizce karşılığını seç'
+                          : practiceType === 'scramble'
+                            ? 'Harfleri sıraya koy'
+                            : 'İngilizce karşılığını yaz'}
                       </span>
                       <p className="mt-3 font-serif text-3xl font-semibold leading-snug tracking-tight text-ink sm:text-4xl">
                         {currentWord.turkish}
                       </p>
                     </div>
-                  ) : practiceType === 'dictation' ? (
+                  ) : LISTENING_TYPES.has(practiceType) ? (
                     <div className="py-7 text-center">
                       <div className="mx-auto mb-3 flex h-16 w-16 items-center justify-center rounded-2xl border border-amber/35 bg-[var(--amber-soft)] text-amber">
                         <Volume2 className="h-8 w-8" />
                       </div>
                       <p className="font-serif text-xl font-semibold text-ink">
-                        Duyduğun İngilizce kelimeyi yaz
+                        {practiceType === 'listen_choice'
+                          ? 'Duyduğun kelimenin anlamını seç'
+                          : practiceType === 'sentence_dictation'
+                            ? 'Duyduğun İngilizce cümleyi yaz'
+                            : 'Duyduğun İngilizce kelimeyi yaz'}
                       </p>
                       <p className="mt-1 text-xs text-ink-muted">
                         Ses otomatik oynatılır — tekrar dinlemek için aşağıdaki düğmeleri kullan.
@@ -1683,7 +1989,7 @@ export function ReviewView({
                         <button
                           type="button"
                           onClick={() =>
-                            speakEnglish(currentWord.english, {
+                            speakEnglish(promptAudio, {
                               rate: settings.ttsRate,
                               accent: settings.ttsAccent,
                             })
@@ -1696,7 +2002,7 @@ export function ReviewView({
                         <button
                           type="button"
                           onClick={() =>
-                            speakEnglish(currentWord.english, {
+                            speakEnglish(promptAudio, {
                               rate: 0.7,
                               accent: settings.ttsAccent,
                             })
@@ -1752,15 +2058,19 @@ export function ReviewView({
                   )}
 
                   {/* Progressive Hint Display */}
-                  {practiceType !== 'mcq' && hintStep > 0 && (
+                  {hintStep > 0 && (
                     <div className="mb-4 space-y-2 rounded-2xl border border-amber/35 bg-[var(--amber-soft)] p-3 text-center">
                       <p className="font-mono text-sm font-semibold tracking-[0.14em] text-ink">
-                        {generateProgressiveHint(
-                          practiceType === 'tr_to_en' || practiceType === 'dictation'
-                            ? currentWord.english
-                            : currentWord.turkish,
-                          Math.min(hintStep, 3),
-                        )}
+                        {practiceType === 'sentence_dictation'
+                          ? currentWord.exampleTranslation || currentWord.turkish
+                          : generateProgressiveHint(
+                              cloze
+                                ? cloze.answer
+                                : practiceType === 'tr_to_en' || practiceType === 'dictation'
+                                  ? currentWord.english
+                                  : currentWord.turkish,
+                              Math.min(hintStep, 3),
+                            )}
                       </p>
                       {hintStep >= 4 && currentWord.mnemonic && (
                         <p className="border-t border-amber/25 pt-2 text-xs italic leading-relaxed text-ink">
@@ -1854,7 +2164,17 @@ export function ReviewView({
                         </button>
                       </form>
                     </div>
-                  ) : practiceType === 'mcq' ? (
+                  ) : TILE_TYPES.has(practiceType) ? (
+                    <TileComposer
+                      key={currentIndex}
+                      tiles={tiles}
+                      separator={practiceType === 'scramble' ? '' : ' '}
+                      onSubmit={(answer) => {
+                        setInputValue(answer);
+                        void processAnswer(answer);
+                      }}
+                    />
+                  ) : CHOICE_TYPES.has(practiceType) ? (
                     <div className="grid grid-cols-1 gap-2 sm:grid-cols-2">
                       {mcqChoices.map((choice, idx) => {
                         const selected = selectedMcqId === choice.id;
@@ -1894,7 +2214,9 @@ export function ReviewView({
                         value={inputValue}
                         onChange={(e) => setInputValue(e.target.value)}
                         placeholder={
-                          practiceType === 'tr_to_en'
+                          practiceType === 'sentence_dictation'
+                            ? 'Duyduğun cümleyi yaz...'
+                            : practiceType === 'tr_to_en' || practiceType === 'cloze'
                             ? 'İngilizce kelimeyi yaz...'
                             : practiceType === 'dictation'
                               ? 'Duyduğun İngilizce kelimeyi yaz...'
@@ -1919,11 +2241,11 @@ export function ReviewView({
 
                   {/* Secondary helper actions */}
                   <div className="mt-3 flex items-center justify-between gap-2">
-                    {practiceType !== 'mcq' ? (
+                    {maxHintStep > 0 ? (
                       <button
                         type="button"
                         onClick={handleRevealHint}
-                        disabled={hintStep >= (currentWord.mnemonic ? 4 : 3)}
+                        disabled={hintStep >= maxHintStep}
                         className="inline-flex items-center gap-1.5 rounded-full border border-border bg-surface-elevated px-3 py-1.5 text-xs font-medium text-ink transition-colors hover:border-amber/50 disabled:opacity-45"
                       >
                         <Lightbulb className="h-3.5 w-3.5 text-amber" />
@@ -1931,13 +2253,13 @@ export function ReviewView({
                           ? 'İpucu Aç'
                           : hintStep === 3 && currentWord.mnemonic
                             ? 'Çağrışım İpucu'
-                            : hintStep >= (currentWord.mnemonic ? 4 : 3)
+                            : hintStep >= maxHintStep
                               ? 'Tüm İpuçları Açık'
-                              : `Daha Fazla (${hintStep}/${currentWord.mnemonic ? 4 : 3})`}
+                              : `Daha Fazla (${hintStep}/${maxHintStep})`}
                       </button>
                     ) : (
                       <span className="font-mono text-[10px] text-ink-muted">
-                        İpucu: 1–4 tuşlarıyla da seçebilirsin
+                        {CHOICE_TYPES.has(practiceType) ? 'İpucu: 1–4 tuşlarıyla da seçebilirsin' : ''}
                       </span>
                     )}
 
@@ -1961,7 +2283,17 @@ export function ReviewView({
                       <div className="mb-4 flex flex-col items-center gap-2 overflow-hidden px-2 py-3 text-center">
                         {(verdict.result === 'exact' || verdict.result === 'close') && (
                           <>
-                            {lastReviewMeta?.movedToKnown ? (
+                            {practiceOnly ? (
+                              <>
+                                <div className="animate-stamp-pop inline-flex max-w-full items-center justify-center gap-1.5 rounded-xl border-2 border-emerald bg-[var(--emerald-soft)] px-3.5 py-1.5 font-mono text-xs font-bold tracking-[0.06em] text-emerald">
+                                  <Check className="h-4 w-4 shrink-0" />
+                                  <span>{verdict.result === 'close' ? 'YAKIN DOĞRU' : 'DOĞRU'}</span>
+                                </div>
+                                <span className="text-[11px] font-medium text-ink-muted">
+                                  Seans içi tekrar, sayaç ilk doğru cevapta ilerlemişti.
+                                </span>
+                              </>
+                            ) : lastReviewMeta?.movedToKnown ? (
                               <div className="animate-stamp-pop inline-flex max-w-full flex-wrap items-center justify-center gap-1.5 rounded-xl border-2 border-emerald bg-[var(--emerald-soft)] px-3.5 py-1.5 text-center font-mono text-xs font-bold leading-snug tracking-[0.06em] text-emerald">
                                 <Check className="h-4 w-4 shrink-0" />
                                 <span>
@@ -2025,8 +2357,13 @@ export function ReviewView({
                           <>
                             <div className="animate-stamp-pop inline-flex max-w-full flex-wrap items-center justify-center gap-1.5 rounded-xl border-2 border-terracotta bg-[var(--terracotta-soft)] px-3.5 py-1.5 text-center font-mono text-xs font-bold leading-snug tracking-[0.08em] text-terracotta">
                               <X className="h-4 w-4 shrink-0" />
-                              <span>ÖĞRENİLECEKLERE EKLENDİ</span>
+                              <span>{practiceOnly ? 'YANLIŞ' : 'ÖĞRENİLECEKLERE EKLENDİ'}</span>
                             </div>
+                            {practiceOnly && (
+                              <span className="text-[11px] font-medium text-ink-muted">
+                                Cümle hataları kelimenin öğrenme sayacını düşürmez.
+                              </span>
+                            )}
                             {stickyScheduled && (
                               <span className="rounded-full border border-amber/35 bg-[var(--amber-soft)] px-2.5 py-0.5 text-[11px] font-medium text-amber">
                                 Yapışkan Tekrar: 2–3 kart sonra yeniden sorulacak
@@ -2063,6 +2400,28 @@ export function ReviewView({
                       <p className="mt-1.5 font-serif text-3xl font-semibold leading-snug text-ink">
                         {currentWord.turkish}
                       </p>
+
+                      {(cloze || SENTENCE_TYPES.has(practiceType)) && (
+                        <div className="mx-auto mt-3 max-w-md rounded-xl border border-border bg-surface-elevated px-3 py-2.5">
+                          <div className="flex items-center justify-center gap-2">
+                            <p className="font-serif text-base font-semibold text-ink">{currentSentence}</p>
+                            <button
+                              type="button"
+                              onClick={() =>
+                                speakEnglish(currentSentence, {
+                                  rate: settings.ttsRate,
+                                  accent: settings.ttsAccent,
+                                })
+                              }
+                              aria-label="Cümleyi dinle"
+                              className="inline-flex h-8 w-8 shrink-0 items-center justify-center rounded-full border border-border bg-surface text-ink"
+                            >
+                              <Volume2 className="h-3.5 w-3.5" />
+                            </button>
+                          </div>
+                          <p className="mt-0.5 text-xs text-ink-muted">{currentWord.exampleTranslation}</p>
+                        </div>
+                      )}
 
                       <WordIllustration
                         word={currentWord}
@@ -2250,7 +2609,7 @@ export function ReviewView({
             )}
             <button
               type="button"
-              onClick={() => startSession()}
+              onClick={restartSession}
               className="inline-flex w-full items-center justify-center gap-2 rounded-2xl bg-ink px-4 py-3 text-sm font-semibold text-surface"
             >
               <Shuffle className="h-4 w-4" />
@@ -2274,13 +2633,58 @@ export function ReviewView({
             <Zap className="h-6 w-6" />
           </div>
           <h2 className="font-serif text-2xl font-semibold text-ink">
-            60 sn Hız Sprinti
+            Hız Sprinti
           </h2>
           <p className="mx-auto mt-1.5 max-w-[270px] text-xs leading-relaxed text-ink-muted">
             Süre dolmadan olabildiğince çok Türkçe anlam yaz. Arka arkaya doğrular kombo çarpanını{' '}
             <strong className="font-mono text-ink">x5</strong>’e çıkarır! Yanlış ve paslar doğrudan
             Öğrenileceklere eklenir.
           </p>
+
+          <div className="mt-4 flex flex-wrap justify-center gap-1.5" role="group" aria-label="Sprint süresi">
+            {SPRINT_DURATIONS.map((duration) => (
+              <button
+                key={duration}
+                type="button"
+                aria-pressed={sprintDuration === duration}
+                onClick={() => {
+                  setSprintDuration(duration);
+                  setSprintBest(readSprintBest(duration));
+                }}
+                className={[
+                          'rounded-full border px-3 py-1.5 text-xs font-semibold transition-all active:scale-95 cursor-pointer',
+                          sprintDuration === duration
+                            ? 'border-ink bg-ink text-surface shadow-sm'
+                            : 'border-border bg-surface-elevated text-ink-muted hover:border-ink/35 hover:text-ink',
+                        ].join(' ')}
+              >
+                {duration} sn
+              </button>
+            ))}
+          </div>
+          <div className="mt-2 flex flex-wrap justify-center gap-1.5" role="group" aria-label="Sprint kelimeleri">
+            {(
+              [
+                { id: 'all', label: 'Tüm kelimeler' },
+                { id: 'studied', label: `Çalıştıklarım (${studiedCount})` },
+              ] as const
+            ).map((scope) => (
+              <button
+                key={scope.id}
+                type="button"
+                aria-pressed={sprintScope === scope.id}
+                onClick={() => setSprintScope(scope.id)}
+                className={[
+                          'rounded-full border px-3 py-1.5 text-xs font-semibold transition-all active:scale-95 cursor-pointer',
+                          sprintScope === scope.id
+                            ? 'border-ink bg-ink text-surface shadow-sm'
+                            : 'border-border bg-surface-elevated text-ink-muted hover:border-ink/35 hover:text-ink',
+                        ].join(' ')}
+              >
+                {scope.label}
+              </button>
+            ))}
+          </div>
 
           <div className="mx-auto mt-4 inline-flex items-center gap-2 rounded-full border border-border bg-surface-elevated px-4 py-1.5 text-xs">
             <Trophy className="h-3.5 w-3.5 text-amber" />
@@ -2294,7 +2698,7 @@ export function ReviewView({
             className="mt-5 inline-flex w-full items-center justify-center gap-2 rounded-2xl bg-terracotta px-4 py-3.5 text-sm font-semibold text-white transition-transform active:scale-[0.99]"
           >
             <Zap className="h-4 w-4" />
-            Sprint Başlat (60 sn)
+            Sprint Başlat ({sprintDuration} sn)
           </button>
         </section>
       )}
@@ -2513,7 +2917,7 @@ export function ReviewView({
             className="mt-5 inline-flex w-full items-center justify-center gap-2 rounded-2xl bg-terracotta px-4 py-3.5 text-sm font-semibold text-white"
           >
             <RotateCcw className="h-4 w-4" />
-            Tekrar Sprint (60 sn)
+            Tekrar Sprint ({sprintDuration} sn)
           </button>
         </section>
       )}

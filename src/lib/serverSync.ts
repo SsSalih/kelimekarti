@@ -5,7 +5,8 @@ import type { GrammarProgress } from '../types/grammar';
 import { sanitizeSettings } from './storage';
 import { normalizeImportedGrammarProgress, parseTimestamp } from './sync';
 
-export const DEFAULT_APK_SERVER_URL = 'http://192.168.0.153:8080';
+export const DEFAULT_SERVER_URL: string =
+  import.meta.env.VITE_DEFAULT_SERVER_URL || 'http://192.168.0.153:8080';
 const SERVER_CONFIG_STORAGE_KEY = 'murekkep_server_config';
 
 export function isNativeCapacitor(): boolean {
@@ -23,25 +24,17 @@ export function normalizeServerUrl(url: string): string {
 }
 
 export function getDefaultServerConfig(): ServerConfig {
-  if (isNativeCapacitor()) {
-    return {
-      serverUrl: DEFAULT_APK_SERVER_URL,
-      apiKey: '',
-      enabled: true,
-    };
-  }
-
-  const origin =
+  // Browsers block plain http requests from an https page, so there the app talks to its own origin
+  const isHttpsPage =
+    !isNativeCapacitor() &&
     typeof window !== 'undefined' &&
-    window.location &&
-    /^https?:\/\//.test(window.location.origin)
-      ? normalizeServerUrl(window.location.origin)
-      : '';
+    window.location?.protocol === 'https:' &&
+    DEFAULT_SERVER_URL.startsWith('http:');
 
   return {
-    serverUrl: origin,
+    serverUrl: normalizeServerUrl(isHttpsPage ? window.location.origin : DEFAULT_SERVER_URL),
     apiKey: '',
-    enabled: Boolean(origin),
+    enabled: true,
   };
 }
 
@@ -53,7 +46,7 @@ export function loadServerConfig(): ServerConfig {
     const defaults = getDefaultServerConfig();
     return {
       serverUrl:
-        typeof parsed.serverUrl === 'string'
+        typeof parsed.serverUrl === 'string' && parsed.serverUrl.trim()
           ? normalizeServerUrl(parsed.serverUrl)
           : defaults.serverUrl,
       apiKey: typeof parsed.apiKey === 'string' ? parsed.apiKey.trim() : '',

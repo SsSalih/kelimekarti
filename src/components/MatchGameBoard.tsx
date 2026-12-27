@@ -4,13 +4,18 @@ import type { VocabWord } from '../types/vocab';
 import { useVocab } from '../context/VocabContext';
 import { buildMatchBoard, normalizeEnglishAnswer, type MatchBoard } from '../lib/practiceModes';
 import { normalizeTurkish, parseAcceptedMeanings } from '../lib/evaluator';
+import { shuffleArray } from '../lib/sessionEngine';
 import { speakEnglish } from '../lib/tts';
 import { playStampCorrect, playStampWrong } from '../lib/audio';
 
-const PAIRS_PER_ROUND = 5;
+const PAIRS_PER_ROUND = 6;
 
 export interface MatchGameBoardProps {
   words: VocabWord[];
+  /** 'audio' hides the English words: the left column can only be listened to. */
+  variant?: 'text' | 'audio';
+  /** How many times each pair is asked; every pass is shuffled into new rounds. */
+  passes?: number;
   onExit: () => void;
   onRecordMatch: (wordId: string, correct: boolean, responseMs: number) => Promise<void>;
   onReplay: () => void;
@@ -53,15 +58,24 @@ function buildFrozenBoards(words: readonly VocabWord[]): MatchBoard[] {
 
 export function MatchGameBoard({
   words,
+  variant = 'text',
+  passes = 1,
   onExit,
   onRecordMatch,
   onReplay,
 }: MatchGameBoardProps) {
   const { settings } = useVocab();
+  const isAudio = variant === 'audio';
+  const speak = (text: string) =>
+    speakEnglish(text, { rate: settings.ttsRate, accent: settings.ttsAccent });
 
   // Freeze round boards once on mount so parent `words` updates after each match
   // never reshuffle or shift items mid-round.
-  const [boards] = useState<MatchBoard[]>(() => buildFrozenBoards(words));
+  const [boards] = useState<MatchBoard[]>(() =>
+    Array.from({ length: passes }, (_, pass) =>
+      buildFrozenBoards(pass === 0 ? words : shuffleArray(words)),
+    ).flat(),
+  );
 
   const [roundIdx, setRoundIdx] = useState(0);
   const [selectedLeft, setSelectedLeft] = useState<string | null>(null);
@@ -115,7 +129,7 @@ export function MatchGameBoard({
     if (leftId === rightId) {
       playStampCorrect(settings.soundEffects);
       const matchedWord = wordById.get(leftId);
-      if (matchedWord && settings.ttsAutoPlay) {
+      if (matchedWord && settings.ttsAutoPlay && !isAudio) {
         speakEnglish(matchedWord.english, {
           rate: settings.ttsRate,
           accent: settings.ttsAccent,
@@ -179,6 +193,10 @@ export function MatchGameBoard({
       return;
     }
     setSelectedLeft(wordId);
+    if (isAudio) {
+      const word = wordById.get(wordId);
+      if (word) speak(word.english);
+    }
     if (selectedRight) {
       void evaluatePair(wordId, selectedRight);
     }
@@ -302,16 +320,18 @@ export function MatchGameBoard({
 
       <div className="paper-card-elevated rounded-3xl p-4 sm:p-5 space-y-3">
         <p className="text-center text-xs text-ink-muted">
-          Soldaki İngilizce kelimeyi sağdaki doğru Türkçe karşılığıyla eşleştir.
+          {isAudio
+            ? 'Soldaki sese dokunup dinle, sağdaki doğru Türkçe karşılığıyla eşleştir.'
+            : 'Soldaki İngilizce kelimeyi sağdaki doğru Türkçe karşılığıyla eşleştir.'}
         </p>
 
         <div className="grid grid-cols-2 gap-2.5">
           {/* Left column: English */}
           <div className="min-w-0 space-y-2">
             <p className="text-center font-mono text-[10px] font-semibold uppercase tracking-[0.14em] text-ink-muted">
-              İngilizce
+              {isAudio ? 'Ses' : 'İngilizce'}
             </p>
-            {board.leftItems.map((item) => {
+            {board.leftItems.map((item, itemIdx) => {
               const isMatched = matchedIds.has(item.wordId);
               const isSelected = selectedLeft === item.wordId;
               const isError = errorPair?.left === item.wordId;
@@ -333,9 +353,13 @@ export function MatchGameBoard({
                           : 'border-border bg-bg text-ink hover:border-ink/40 active:scale-[0.98]',
                   ].join(' ')}
                 >
-                  <span className="min-w-0 flex-1 leading-snug">{item.text}</span>
+                  <span className="min-w-0 flex-1 leading-snug">
+                    {isAudio && !isMatched ? `Ses ${itemIdx + 1}` : item.text}
+                  </span>
                   {isMatched ? (
                     <Check className="h-3.5 w-3.5 shrink-0" />
+                  ) : isAudio ? (
+                    <Volume2 className="h-4 w-4 shrink-0" />
                   ) : (
                     <span
                       role="button"

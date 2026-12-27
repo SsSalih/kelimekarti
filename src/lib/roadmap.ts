@@ -6,7 +6,7 @@ import { isSrsDue } from './srs';
 import { parseTimestamp } from './sync';
 
 export const DEFAULT_DAILY_GOAL = 10;
-export const DAILY_GOAL_OPTIONS = [5, 10, 15, 20, 30] as const;
+export const DAILY_GOAL_OPTIONS = [5, 10, 15, 20, 30, 40, 50] as const;
 
 export interface LevelRoadmapNode {
   level: WordLevel;

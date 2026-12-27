@@ -12,15 +12,29 @@ export type PracticeExerciseType =
   | 'mcq'
   | 'dictation'
   | 'match'
-  | 'speaking';
+  | 'speaking'
+  | 'mixed'
+  | 'mcq_reverse'
+  | 'listen_choice'
+  | 'cloze'
+  | 'cloze_choice'
+  | 'scramble'
+  | 'sentence_order'
+  | 'sentence_dictation'
+  | 'match_audio';
 
-export const PRACTICE_EXERCISE_TYPES: readonly PracticeExerciseType[] = [
-  'en_to_tr',
-  'tr_to_en',
-  'mcq',
-  'dictation',
-  'match',
-  'speaking',
+/** Every exercise type, grouped for the picker. */
+export const PRACTICE_TYPE_GROUPS: ReadonlyArray<{
+  title: string;
+  types: readonly PracticeExerciseType[];
+}> = [
+  { title: 'Karma', types: ['mixed'] },
+  { title: 'Yazma', types: ['en_to_tr', 'tr_to_en', 'scramble'] },
+  { title: 'Test', types: ['mcq', 'mcq_reverse'] },
+  { title: 'Eşleştirme', types: ['match', 'match_audio'] },
+  { title: 'Dinleme', types: ['dictation', 'listen_choice', 'sentence_dictation'] },
+  { title: 'Cümle', types: ['cloze', 'cloze_choice', 'sentence_order'] },
+  { title: 'Konuşma', types: ['speaking'] },
 ];
 
 export const PRACTICE_TYPE_META: Record<
@@ -39,7 +53,7 @@ export const PRACTICE_TYPE_META: Record<
   },
   mcq: {
     label: '4 Şıklı Çoktan Seçmeli',
-    shortLabel: '4 Şıklı Test',
+    shortLabel: 'EN → TR Test',
     description: 'Verilen İngilizce kelimenin doğru anlamını 4 şıktan seç.',
   },
   dictation: {
@@ -56,6 +70,51 @@ export const PRACTICE_TYPE_META: Record<
     label: 'Konuşma & Telaffuz',
     shortLabel: 'Konuş & Söyle',
     description: 'Mikrofona İngilizce kelimeyi söyle ve telaffuzunu anında kontrol et.',
+  },
+  mixed: {
+    label: 'Karışık Test',
+    shortLabel: 'Karışık Test',
+    description: 'Her soruda tür değişir: test, dinleme, yazma ve cümle soruları bir arada.',
+  },
+  mcq_reverse: {
+    label: 'TR → EN Çoktan Seçmeli',
+    shortLabel: 'TR → EN Test',
+    description: 'Türkçe anlamı gör, doğru İngilizce kelimeyi 4 şıktan seç.',
+  },
+  listen_choice: {
+    label: 'Dinle & Seç',
+    shortLabel: 'Dinle & Seç',
+    description: 'Kelimeyi yalnızca dinle, Türkçe anlamını 4 şıktan seç.',
+  },
+  cloze: {
+    label: 'Boşluğu Doldur',
+    shortLabel: 'Boşluğu Doldur',
+    description: 'Örnek cümledeki eksik kelimeyi yaz.',
+  },
+  cloze_choice: {
+    label: 'Cümleyi Tamamla',
+    shortLabel: 'Cümleyi Tamamla',
+    description: 'Örnek cümledeki boşluğa uyan kelimeyi 4 şıktan seç.',
+  },
+  scramble: {
+    label: 'Harfleri Sırala',
+    shortLabel: 'Harfleri Sırala',
+    description: 'Karışık harflere dokunarak İngilizce kelimeyi oluştur.',
+  },
+  sentence_order: {
+    label: 'Cümle Kur',
+    shortLabel: 'Cümle Kur',
+    description: 'Karışık kelimeleri sıraya koyup örnek cümleyi kur.',
+  },
+  sentence_dictation: {
+    label: 'Cümleyi Dinle & Yaz',
+    shortLabel: 'Cümle Dinle & Yaz',
+    description: 'Örnek cümlenin tamamını dinle ve duyduğunu yaz.',
+  },
+  match_audio: {
+    label: 'Dinle & Eşleştir',
+    shortLabel: 'Dinle & Eşleştir',
+    description: 'Sesleri dinle ve doğru Türkçe karşılıklarıyla eşleştir.',
   },
 };
 
@@ -152,16 +211,25 @@ function getPrimaryMeaning(turkish: string): string {
 }
 
 /**
- * Builds up to `count` unique multiple-choice Turkish meaning options for `targetWord`.
+ * Builds up to `count` unique multiple-choice options for `targetWord`: Turkish meanings, or
+ * English words when `language` is 'en'. Words sharing a meaning with the target are left out.
  * Prioritizes distractors from the same CEFR level and wordType when available.
  */
 export function buildMcqChoices(
   targetWord: VocabWord,
   pool: readonly VocabWord[],
   count = 4,
+  language: 'tr' | 'en' = 'tr',
 ): McqChoice[] {
-  const correctLabel = getPrimaryMeaning(targetWord.turkish);
-  const usedMeanings = new Set<string>([normalizeTurkish(correctLabel)]);
+  const meaningKeys = (turkish: string) => parseAcceptedMeanings(turkish).map(normalizeTurkish);
+  const labelOf = (word: VocabWord) =>
+    language === 'en' ? word.english.trim() : getPrimaryMeaning(word.turkish);
+  const keyOf = (label: string) =>
+    language === 'en' ? normalizeEnglishAnswer(label) : normalizeTurkish(label);
+
+  const correctLabel = labelOf(targetWord);
+  const targetMeanings = new Set(meaningKeys(targetWord.turkish));
+  const usedLabels = new Set<string>([keyOf(correctLabel)]);
   const usedIds = new Set<string>([targetWord.id]);
 
   const sameLevelAndType: VocabWord[] = [];
@@ -192,12 +260,13 @@ export function buildMcqChoices(
     if (distractors.length >= Math.max(0, count - 1)) break;
     if (usedIds.has(candidate.id)) continue;
 
-    const label = getPrimaryMeaning(candidate.turkish);
-    const norm = normalizeTurkish(label);
-    if (!label || !norm || usedMeanings.has(norm)) continue;
+    const label = labelOf(candidate);
+    const norm = keyOf(label);
+    if (!label || !norm || usedLabels.has(norm)) continue;
+    if (meaningKeys(candidate.turkish).some((key) => targetMeanings.has(key))) continue;
 
     usedIds.add(candidate.id);
-    usedMeanings.add(norm);
+    usedLabels.add(norm);
     distractors.push({
       id: candidate.id,
       label,
