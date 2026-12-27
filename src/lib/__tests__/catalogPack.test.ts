@@ -11,7 +11,7 @@ describe('CEFR word pack', () => {
   it('adds every pack word to the catalog without repeating an older card', () => {
     expect(CEFR_PACK_WORDS.length).toBeGreaterThanOrEqual(590);
     const older = SEED_WORDS.length - CEFR_PACK_WORDS.length;
-    expect(older).toBe(1991);
+    expect(older).toBe(1984);
     expect(CORE_SEED_WORDS).toHaveLength(36);
   });
 

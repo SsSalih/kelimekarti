@@ -104,6 +104,23 @@
     background-color: var(--terracotta-soft);
     color: var(--ink);
   }
+
+  /* On touch screens small buttons react to a finger-sized area without looking bigger */
+  @media (pointer: coarse) {
+    button:not([role="grid"] button) {
+      position: relative;
+    }
+
+    button:not([role="grid"] button)::after {
+      content: "";
+      position: absolute;
+      top: 50%;
+      left: 50%;
+      width: max(100%, 40px);
+      height: max(100%, 44px);
+      transform: translate(-50%, -50%);
+    }
+  }
 }
 
 /* Tactile paper surfaces */

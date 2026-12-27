@@ -21,11 +21,27 @@ function round2(value: number): number {
   return Math.round(value * 100) / 100;
 }
 
+export type SrsState = Pick<
+  VocabWord,
+  'srsIntervalDays' | 'srsEaseFactor' | 'srsRepetitions' | 'nextReviewAt'
+>;
+
+/** True while the card's review day has not come yet; the hour within that day does not matter. */
+export function isBeforeReviewDay(word: Pick<VocabWord, 'nextReviewAt'>, nowMs: number): boolean {
+  const dueMs = Date.parse(word.nextReviewAt ?? '');
+  if (Number.isNaN(dueMs)) return false;
+  const tomorrow = new Date(nowMs);
+  tomorrow.setHours(24, 0, 0, 0);
+  return dueMs >= tomorrow.getTime();
+}
+
 /**
- * Computes the next SM-2 spaced-repetition state for a vocabulary card.
+ * Computes the next SM-2 spaced-repetition state for a vocabulary card. Knowing a word again
+ * before its review day proves nothing about the longer interval, so the plan stays the same;
+ * only a wrong answer changes it early.
  */
 export function computeNextSrs(
-  word: Pick<VocabWord, 'srsIntervalDays' | 'srsEaseFactor' | 'srsRepetitions'>,
+  word: SrsState,
   rating: SrsRating,
   nowMs: number = Date.now(),
 ): SrsSnapshot {
@@ -37,6 +53,16 @@ export function computeNextSrs(
   const reps = Math.max(0, Math.round(word.srsRepetitions ?? 0));
   const prevInterval = Math.max(0, Math.round(word.srsIntervalDays ?? 0));
 
+  const early = isBeforeReviewDay(word, nowMs);
+  if (early && rating !== 'again') {
+    return {
+      srsIntervalDays: prevInterval,
+      srsEaseFactor: ease,
+      srsRepetitions: reps,
+      nextReviewAt: word.nextReviewAt!,
+    };
+  }
+
   let srsIntervalDays: number;
   let srsEaseFactor: number;
   let srsRepetitions: number;
@@ -45,7 +71,11 @@ export function computeNextSrs(
     case 'again':
       srsRepetitions = 0;
       srsIntervalDays = 1;
-      srsEaseFactor = round2(clamp(MIN_EASE_FACTOR, MAX_EASE_FACTOR, ease - 0.2));
+      // A second mistake on the same day is still the same lapse
+      srsEaseFactor =
+        early && reps === 0
+          ? round2(ease)
+          : round2(clamp(MIN_EASE_FACTOR, MAX_EASE_FACTOR, ease - 0.2));
       break;
     case 'hard':
       srsEaseFactor = round2(clamp(MIN_EASE_FACTOR, MAX_EASE_FACTOR, ease - 0.15));
@@ -112,7 +142,7 @@ export function formatIntervalTr(days: number): string {
 }
 
 export function previewSrsIntervals(
-  word: Pick<VocabWord, 'srsIntervalDays' | 'srsEaseFactor' | 'srsRepetitions'>,
+  word: SrsState,
   nowMs: number = Date.now(),
 ): Record<SrsRating, { days: number; label: string }> {
   const ratings: readonly SrsRating[] = ['again', 'hard', 'good', 'easy'];

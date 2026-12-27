@@ -61,6 +61,8 @@ function AchievementIcon({ icon, unlocked }: { icon: AchievementItem['icon']; un
   }
 }
 
+const NO_DATES: readonly string[] = [];
+
 export function InsightsView({
   onStartDecayRefresh,
   onStartLeechReview,
@@ -70,7 +72,7 @@ export function InsightsView({
   const [freezing, setFreezing] = useState(false);
 
   const freezeCredits = settings.streakFreezeCredits ?? 2;
-  const freezeDates = settings.streakFreezeDates ?? [];
+  const freezeDates = settings.streakFreezeDates ?? NO_DATES;
 
   const roadmap = useMemo(
     () =>
@@ -569,7 +571,7 @@ export function InsightsView({
         )}
       </section>
 
-      <ActivityHeatmap reviewLogs={reviewLogs} />
+      <ActivityHeatmap words={words} reviewLogs={reviewLogs} freezeDates={freezeDates} />
     </div>
   );
 }

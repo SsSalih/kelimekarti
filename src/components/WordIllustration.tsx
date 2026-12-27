@@ -1,6 +1,7 @@
 import { useEffect, useId, useMemo, useState } from 'react';
 import type { VocabWord } from '../types/vocab';
 import { getWordVisualVariant, inferWordMotif, type WordMotif } from '../lib/wordVisuals';
+import { cacheImage, readCachedImage } from '../lib/imageCache';
 import { buildAutoWordImageUrl } from '../lib/wordImageApi';
 
 const failedServerImages = new Set<string>();
@@ -465,12 +466,32 @@ export function WordIllustration({
     return autoUrl;
   }, [word.imageUrl, word.english, word.wordType, tagsKey, word.visualMotif]);
 
+  const [savedCopy, setSavedCopy] = useState<{ src: string; objectUrl: string } | null>(null);
+
   useEffect(() => {
     setImgError(false);
     setImgLoaded(false);
   }, [resolvedSrc]);
 
-  const showImg = Boolean(resolvedSrc) && !imgError;
+  // Without a connection the picture comes from the copy saved when it was last seen
+  useEffect(() => {
+    if (!imgError || !resolvedSrc) return;
+    let objectUrl: string | null = null;
+    let cancelled = false;
+    void readCachedImage(resolvedSrc).then((blob) => {
+      if (!blob || cancelled) return;
+      objectUrl = URL.createObjectURL(blob);
+      setSavedCopy({ src: resolvedSrc, objectUrl });
+    });
+    return () => {
+      cancelled = true;
+      if (objectUrl) URL.revokeObjectURL(objectUrl);
+      setSavedCopy(null);
+    };
+  }, [imgError, resolvedSrc]);
+
+  const savedSrc = savedCopy?.src === resolvedSrc ? savedCopy?.objectUrl : undefined;
+  const showImg = Boolean(resolvedSrc) && (!imgError || Boolean(savedSrc));
 
   const wrapperClass =
     variant === 'banner'
@@ -603,13 +624,21 @@ export function WordIllustration({
       {showImg && resolvedSrc && (
         <>
           <img
-            src={resolvedSrc}
+            key={savedSrc ?? resolvedSrc}
+            src={savedSrc ?? resolvedSrc}
             alt={word.english}
             loading="lazy"
             decoding="async"
             referrerPolicy="no-referrer"
-            onLoad={() => setImgLoaded(true)}
+            onLoad={() => {
+              setImgLoaded(true);
+              if (!savedSrc) void cacheImage(resolvedSrc);
+            }}
             onError={() => {
+              if (savedSrc) {
+                setSavedCopy(null);
+                return;
+              }
               if (!word.imageUrl) {
                 failedServerImages.add(resolvedSrc);
               }

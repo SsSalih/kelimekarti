@@ -69,7 +69,43 @@ function normalizeDailyGoal(dailyGoal?: number): number {
   return Math.min(100, Math.max(3, Math.round(dailyGoal)));
 }
 
-function computeStreakDays(activeDayKeys: ReadonlySet<string>, now: Date): number {
+/**
+ * Days on which the user studied: any answered review, or marking a word as known. The streak,
+ * the heatmap and the weekly summary all count these same days.
+ */
+export function getStudyDayKeys(
+  words: readonly VocabWord[],
+  reviewLogs: readonly ReviewLog[],
+): Set<string> {
+  const keys = new Set<string>();
+  const add = (iso: string | null | undefined) => {
+    const ts = parseTimestamp(iso);
+    if (ts > 0) keys.add(toLocalDateKey(new Date(ts)));
+  };
+  for (const word of words) {
+    if (isReviewableWord(word)) add(word.lastMasteryAt);
+  }
+  for (const log of reviewLogs) {
+    if (log.result !== 'skipped') add(log.reviewedAt);
+  }
+  return keys;
+}
+
+/** Study days plus the days the user protected with a streak freeze. */
+export function withFreezeDays(
+  studyDayKeys: ReadonlySet<string>,
+  freezeDates: readonly string[],
+): Set<string> {
+  const keys = new Set(studyDayKeys);
+  for (const dateKey of freezeDates) {
+    if (typeof dateKey === 'string' && /^\d{4}-\d{2}-\d{2}$/.test(dateKey.trim())) {
+      keys.add(dateKey.trim());
+    }
+  }
+  return keys;
+}
+
+export function computeStreakDays(activeDayKeys: ReadonlySet<string>, now: Date): number {
   if (activeDayKeys.size === 0) return 0;
 
   const cursor = new Date(now);
@@ -110,7 +146,7 @@ export function computeLearningRoadmap(
 
   const todayKey = toLocalDateKey(now);
   const todayStudiedWordIds = new Set<string>();
-  const activeDayKeys = new Set<string>();
+  const activeDayKeys = withFreezeDays(getStudyDayKeys(words, reviewLogs), freezeDates);
 
   for (const word of reviewable) {
     if (word.level && levelTotals.has(word.level)) {
@@ -126,9 +162,7 @@ export function computeLearningRoadmap(
     if (word.lastMasteryAt) {
       const masteredDate = new Date(word.lastMasteryAt);
       if (!Number.isNaN(masteredDate.getTime())) {
-        const key = toLocalDateKey(masteredDate);
-        activeDayKeys.add(key);
-        if (key === todayKey) {
+        if (toLocalDateKey(masteredDate) === todayKey) {
           todayStudiedWordIds.add(word.id);
         }
       }
@@ -139,16 +173,8 @@ export function computeLearningRoadmap(
     if (log.result !== 'exact' && log.result !== 'close') continue;
     const reviewedDate = new Date(log.reviewedAt);
     if (Number.isNaN(reviewedDate.getTime())) continue;
-    const key = toLocalDateKey(reviewedDate);
-    activeDayKeys.add(key);
-    if (key === todayKey) {
+    if (toLocalDateKey(reviewedDate) === todayKey) {
       todayStudiedWordIds.add(log.wordId);
-    }
-  }
-
-  for (const dateKey of freezeDates) {
-    if (typeof dateKey === 'string' && /^\d{4}-\d{2}-\d{2}$/.test(dateKey.trim())) {
-      activeDayKeys.add(dateKey.trim());
     }
   }
 

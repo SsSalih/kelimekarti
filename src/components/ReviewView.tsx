@@ -46,6 +46,7 @@ import {
 import {
   formatNextReviewLabel,
   isSrsDue,
+  isBeforeReviewDay,
   previewSrsIntervals,
 } from '../lib/srs';
 import {
@@ -778,6 +779,7 @@ export function ReviewView({
         srsIntervalDays: currentWord.srsIntervalDays,
         srsEaseFactor: currentWord.srsEaseFactor,
         srsRepetitions: currentWord.srsRepetitions,
+        nextReviewAt: currentWord.nextReviewAt,
       };
       setPreReviewSrs(srsSnapshot);
 
@@ -2472,6 +2474,16 @@ export function ReviewView({
                       !currentIsSticky &&
                       preReviewSrs &&
                       (() => {
+                        if (isBeforeReviewDay(preReviewSrs, Date.now())) {
+                          return (
+                            <p className="mt-4 rounded-xl border border-border bg-surface-elevated/70 p-3 text-xs text-ink-muted">
+                              Tekrar günü henüz gelmediği için aralık değişmedi. Sonraki tekrar:{' '}
+                              <span className="font-medium text-emerald">
+                                {formatNextReviewLabel(currentWord.nextReviewAt)}
+                              </span>
+                            </p>
+                          );
+                        }
                         const previews = previewSrsIntervals(preReviewSrs);
                         const nextLabel =
                           formatNextReviewLabel(currentWord.nextReviewAt) ??

@@ -158,6 +158,48 @@ export class ServerSyncUnavailableError extends Error {
   }
 }
 
+/** What the server is known to have, so later syncs only exchange changes. Lost on restart. */
+interface ServerCopy {
+  server: string;
+  cursor: string;
+  wordVersions: Map<string, string>;
+  logIds: Set<string>;
+}
+
+let serverCopy: ServerCopy | null = null;
+
+/** The changes to send, or null when everything has to be sent. */
+function pickChanges(
+  copy: ServerCopy | null,
+  server: string,
+  words: VocabWord[],
+  logs: ReviewLog[],
+): { cursor: string; words: VocabWord[]; logs: ReviewLog[] } | null {
+  if (!copy || copy.server !== server) return null;
+  // Something the server has is gone from this device: only a full answer brings it back
+  const wordIds = new Set(words.map((word) => word.id));
+  const logIds = new Set(logs.map((log) => log.id));
+  if ([...copy.wordVersions.keys()].some((id) => !wordIds.has(id))) return null;
+  if ([...copy.logIds].some((id) => !logIds.has(id))) return null;
+  return {
+    cursor: copy.cursor,
+    words: words.filter((word) => copy.wordVersions.get(word.id) !== word.updatedAt),
+    logs: logs.filter((log) => !copy.logIds.has(log.id)),
+  };
+}
+
+/** Full lists from an answer that may only hold what changed. */
+export function mergeServerAnswer<T extends { id: string }>(
+  local: readonly T[],
+  answer: readonly T[],
+  missingIds: readonly string[] = [],
+): T[] {
+  const merged = new Map(local.map((item) => [item.id, item]));
+  for (const id of missingIds) merged.delete(id);
+  for (const item of answer) merged.set(item.id, item);
+  return [...merged.values()];
+}
+
 export async function syncWithSelfHostedServer(params: {
   config: ServerConfig;
   localWords: VocabWord[];
@@ -186,6 +228,10 @@ export async function syncWithSelfHostedServer(params: {
     throw new ServerSyncUnavailableError('Sunucu adresi yapılandırılmamış.');
   }
 
+  const server = `${base}|${config.apiKey ?? ''}`;
+  const changes = pickChanges(serverCopy, server, localWords, localLogs);
+  serverCopy = null;
+
   let res: Response;
   try {
     res = await fetchWithTimeout(
@@ -194,8 +240,9 @@ export async function syncWithSelfHostedServer(params: {
         method: 'POST',
         headers: buildHeaders(config.apiKey, true),
         body: JSON.stringify({
-          words: localWords,
-          reviewLogs: localLogs,
+          words: changes?.words ?? localWords,
+          reviewLogs: changes?.logs ?? localLogs,
+          ...(changes ? { cursor: changes.cursor } : {}),
           ...(localGrammarProgress ? { grammarProgress: localGrammarProgress } : {}),
           ...(localSettings ? { settings: localSettings } : {}),
           ...(localSettingsUpdatedAt ? { settingsUpdatedAt: localSettingsUpdatedAt } : {}),
@@ -239,12 +286,34 @@ export async function syncWithSelfHostedServer(params: {
     settings?: Partial<AppSettings> | null;
     settingsUpdatedAt?: string | null;
     serverTime?: string;
+    cursor?: string;
+    delta?: boolean;
+    missingIds?: string[];
+    resync?: boolean;
   };
 
-  const mergedWords = (Array.isArray(data.words) ? data.words : []).sort(
+  // The server restarted since the last sync; the copy is cleared, so this sends everything
+  if (data.resync && changes) return syncWithSelfHostedServer(params);
+
+  const answerWords = Array.isArray(data.words) ? data.words : [];
+  const answerLogs = Array.isArray(data.reviewLogs) ? data.reviewLogs : [];
+  const allWords = data.delta
+    ? mergeServerAnswer(localWords, answerWords, data.missingIds)
+    : answerWords;
+  const allLogs = data.delta ? mergeServerAnswer(localLogs, answerLogs) : answerLogs;
+  if (typeof data.cursor === 'string') {
+    serverCopy = {
+      server,
+      cursor: data.cursor,
+      wordVersions: new Map(allWords.map((word) => [word.id, word.updatedAt])),
+      logIds: new Set(allLogs.map((log) => log.id)),
+    };
+  }
+
+  const mergedWords = [...allWords].sort(
     (a, b) => parseTimestamp(b.createdAt) - parseTimestamp(a.createdAt),
   );
-  const mergedLogs = (Array.isArray(data.reviewLogs) ? data.reviewLogs : []).sort(
+  const mergedLogs = [...allLogs].sort(
     (a, b) => parseTimestamp(b.reviewedAt) - parseTimestamp(a.reviewedAt),
   );
   const mergedGrammarProgress =

@@ -2,7 +2,12 @@ import http from 'node:http';
 import crypto from 'node:crypto';
 import fs from 'node:fs';
 import path from 'node:path';
+import { promisify } from 'node:util';
+import zlib from 'node:zlib';
 import { DatabaseSync } from 'node:sqlite';
+import { createBackupService } from './backup.mjs';
+import { createChangeTracker } from './changes.mjs';
+import { isAllowedOrigin, keysMatch, parseOriginList } from './security.mjs';
 import { createWordImageService } from './wordImageService.mjs';
 
 const PORT = Number.parseInt(process.env.PORT || '8080', 10);
@@ -10,6 +15,8 @@ const DB_PATH = path.resolve(process.cwd(), process.env.DB_PATH || './data/murek
 const TTS_CACHE_DIR = path.join(path.dirname(DB_PATH), 'tts-cache');
 const DIST_DIR = path.resolve(process.cwd(), process.env.DIST_DIR || './dist');
 const API_KEY = (process.env.MUREKKEP_API_KEY || '').trim();
+const ALLOWED_ORIGINS = parseOriginList(process.env.MUREKKEP_ALLOWED_ORIGINS);
+const BACKUP_DIR = path.resolve(process.env.BACKUP_DIR || path.join(path.dirname(DB_PATH), 'yedekler'));
 const PIXABAY_API_KEY = (process.env.PIXABAY_API_KEY || '').trim();
 const PEXELS_API_KEY = (process.env.PEXELS_API_KEY || '').trim();
 const MAX_BODY_BYTES = 10 * 1024 * 1024; // 10 MB
@@ -150,6 +157,9 @@ try {
 } catch {
   // Column already exists
 }
+
+const changes = createChangeTracker(db);
+const gzip = promisify(zlib.gzip);
 
 const selectAllWordsStmt = db.prepare('SELECT * FROM words ORDER BY created_at DESC');
 const selectAllLogsStmt = db.prepare('SELECT * FROM review_logs ORDER BY reviewed_at DESC');
@@ -317,7 +327,10 @@ function rowToLog(row) {
 }
 
 function setCorsHeaders(res) {
-  res.setHeader('Access-Control-Allow-Origin', '*');
+  const origin = res.req?.headers.origin;
+  res.setHeader('Vary', 'Origin');
+  if (!origin || !isAllowedOrigin(origin, res.req.headers.host, ALLOWED_ORIGINS)) return;
+  res.setHeader('Access-Control-Allow-Origin', origin);
   res.setHeader('Access-Control-Allow-Methods', 'GET, POST, PUT, DELETE, OPTIONS');
   res.setHeader('Access-Control-Allow-Headers', 'Content-Type, Authorization, X-Api-Key');
 }
@@ -325,23 +338,35 @@ function setCorsHeaders(res) {
 function sendJson(res, statusCode, payload) {
   setCorsHeaders(res);
   const body = JSON.stringify(payload);
-  res.writeHead(statusCode, {
+  const headers = {
     'Content-Type': 'application/json; charset=utf-8',
     'Cache-Control': 'no-store',
     'X-Content-Type-Options': 'nosniff',
-  });
-  res.end(body);
+  };
+  const sendPlain = () => {
+    res.writeHead(statusCode, headers);
+    res.end(body);
+  };
+  if (body.length < 2048 || !/\bgzip\b/.test(res.req?.headers['accept-encoding'] ?? '')) {
+    sendPlain();
+    return;
+  }
+  res.setHeader('Vary', 'Origin, Accept-Encoding');
+  gzip(body).then((packed) => {
+    res.writeHead(statusCode, { ...headers, 'Content-Encoding': 'gzip' });
+    res.end(packed);
+  }, sendPlain);
 }
 
 function isAuthorized(req) {
   if (!API_KEY) return true;
   const headerKey = req.headers['x-api-key'];
-  if (typeof headerKey === 'string' && headerKey.trim() === API_KEY) {
+  if (keysMatch(headerKey, API_KEY)) {
     return true;
   }
   const auth = req.headers.authorization;
   if (typeof auth === 'string' && auth.startsWith('Bearer ')) {
-    return auth.slice(7).trim() === API_KEY;
+    return keysMatch(auth.slice(7), API_KEY);
   }
   return false;
 }
@@ -392,9 +417,11 @@ function rowToGrammar(row) {
   };
 }
 
-function getAllCanonical() {
-  const words = selectAllWordsStmt.all().map(rowToWord);
-  const reviewLogs = selectAllLogsStmt.all().map(rowToLog);
+/** Everything the server has, or only what a device at `position` does not have yet. */
+function getCanonical(position = null, sentIds = []) {
+  const delta = position ? changes.since(position, sentIds) : null;
+  const words = (delta ? delta.words : selectAllWordsStmt.all()).map(rowToWord);
+  const reviewLogs = (delta ? delta.logs : selectAllLogsStmt.all()).map(rowToLog);
   const grammarRows = selectAllGrammarStmt.all();
   const grammarProgress = {};
   for (const row of grammarRows) {
@@ -422,6 +449,8 @@ function getAllCanonical() {
     grammarProgress,
     settings,
     settingsUpdatedAt,
+    cursor: changes.cursor(),
+    ...(delta ? { delta: true, missingIds: delta.missingIds } : {}),
     serverTime: new Date().toISOString(),
   };
 }
@@ -622,6 +651,8 @@ function sendImageBuffer(res, buffer, contentType = 'image/jpeg', source = '') {
   res.end(buffer);
 }
 
+const backups = createBackupService({ db, dir: BACKUP_DIR });
+
 const server = http.createServer(async (req, res) => {
   const host = req.headers.host || `127.0.0.1:${PORT}`;
   let url;
@@ -637,6 +668,11 @@ const server = http.createServer(async (req, res) => {
   // API Routes
   if (pathname.startsWith('/api/')) {
     setCorsHeaders(res);
+
+    if (!isAllowedOrigin(req.headers.origin, req.headers.host, ALLOWED_ORIGINS)) {
+      sendJson(res, 403, { error: 'Bu siteden gelen isteklere izin verilmiyor.' });
+      return;
+    }
 
     if (req.method === 'OPTIONS') {
       res.writeHead(204);
@@ -656,6 +692,7 @@ const server = http.createServer(async (req, res) => {
         logsCount,
         grammarCount,
         authRequired: Boolean(API_KEY),
+        lastBackup: backups.latest(),
         serverTime: new Date().toISOString(),
       });
       return;
@@ -665,7 +702,7 @@ const server = http.createServer(async (req, res) => {
       const queryKey = (url.searchParams.get('apiKey') || '').trim();
       const isImageRoute =
         pathname === '/api/word-image' || pathname === '/api/word-image-search';
-      if (!(isImageRoute && API_KEY && queryKey === API_KEY)) {
+      if (!(isImageRoute && API_KEY && keysMatch(queryKey, API_KEY))) {
         sendJson(res, 401, { error: 'API anahtarı geçersiz veya eksik.' });
         return;
       }
@@ -820,7 +857,7 @@ const server = http.createServer(async (req, res) => {
 
     if (pathname === '/api/sync' && req.method === 'GET') {
       try {
-        sendJson(res, 200, getAllCanonical());
+        sendJson(res, 200, getCanonical());
       } catch (err) {
         console.error('GET /api/sync failed:', err);
         sendJson(res, 500, { error: 'Veritabanı okuma hatası.' });
@@ -838,6 +875,13 @@ const server = http.createServer(async (req, res) => {
           return;
         }
         sendJson(res, 400, { error: 'Geçersiz JSON gövdesi.' });
+        return;
+      }
+
+      // A device with a cursor sends only its changes, so an outdated cursor needs a full sync
+      const position = changes.parse(body?.cursor);
+      if (body?.cursor && !position) {
+        sendJson(res, 200, { resync: true });
         return;
       }
 
@@ -1098,7 +1142,8 @@ const server = http.createServer(async (req, res) => {
         }
 
         db.exec('COMMIT;');
-        sendJson(res, 200, getAllCanonical());
+        const sentIds = incomingWords.map((w) => w?.id).filter((id) => typeof id === 'string');
+        sendJson(res, 200, getCanonical(position, sentIds));
       } catch (err) {
         try {
           db.exec('ROLLBACK;');
@@ -1113,6 +1158,7 @@ const server = http.createServer(async (req, res) => {
 
     if (pathname === '/api/deduplicate' && req.method === 'POST') {
       try {
+        backups.runBefore('birlestirme');
         const nowIso = new Date().toISOString();
         const activeRows = selectAllWordsStmt.all().filter((r) => !r.deleted_at);
         const groups = new Map();
@@ -1291,7 +1337,7 @@ const server = http.createServer(async (req, res) => {
           ok: true,
           removedCount,
           remainingCount,
-          ...getAllCanonical(),
+          ...getCanonical(),
         });
       } catch (err) {
         try {
@@ -1307,12 +1353,14 @@ const server = http.createServer(async (req, res) => {
 
     if (pathname === '/api/reset' && req.method === 'POST') {
       try {
+        backups.runBefore('sifirlama');
         db.exec('BEGIN IMMEDIATE;');
         db.exec('DELETE FROM words;');
         db.exec('DELETE FROM review_logs;');
         db.exec('DELETE FROM grammar_progress;');
         db.exec('DELETE FROM app_meta;');
         db.exec('COMMIT;');
+        changes.restart();
         sendJson(res, 200, { ok: true, serverTime: new Date().toISOString() });
       } catch (err) {
         try {
@@ -1333,6 +1381,17 @@ const server = http.createServer(async (req, res) => {
   // Static PWA assets
   serveStatic(req, res, pathname);
 });
+
+function runDailyBackup() {
+  try {
+    const target = backups.runDaily();
+    if (target) console.log(`Yedek alındı: ${target}`);
+  } catch (err) {
+    console.error('Otomatik yedek alınamadı:', err);
+  }
+}
+runDailyBackup();
+setInterval(runDailyBackup, 60 * 60 * 1000).unref();
 
 server.listen(PORT, '0.0.0.0', () => {
   console.log(`Mürekkep server listening on http://0.0.0.0:${PORT} (DB: ${DB_PATH})`);

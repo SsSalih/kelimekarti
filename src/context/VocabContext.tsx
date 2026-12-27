@@ -1,4 +1,9 @@
 import {
+  keepGrammarChangedDuringSync,
+  keepLogsAddedDuringSync,
+  keepWordsChangedDuringSync,
+} from '../lib/syncMerge';
+import {
   createContext,
   useCallback,
   useContext,
@@ -41,6 +46,7 @@ import {
   getCefrPackWordId,
   selectMissingPackWords,
 } from '../lib/catalogPack';
+import { applyCatalogRenames, getCatalogCorrections } from '../lib/catalogUpdates';
 import { isTemplateExample } from '../lib/templateExamples';
 import { shuffleArray } from '../lib/sessionEngine';
 import { computeLearningRoadmap, toLocalDateKey } from '../lib/roadmap';
@@ -222,9 +228,11 @@ export function shouldUpgradeSeedImage(
  * must not look newer than progress made on another device.
  */
 export function enrichWithSeedMeta(
-  word: VocabWord,
+  storedWord: VocabWord,
   seed: SeedWordInput,
 ): VocabWord | null {
+  const corrections = getCatalogCorrections(storedWord, seed);
+  const word = corrections ? { ...storedWord, ...corrections } : storedWord;
   const seedImage = seed.imageUrl?.trim() || undefined;
   const needsLevel = !word.level && Boolean(seed.level);
   const needsWordType = !word.wordType && Boolean(seed.wordType);
@@ -252,7 +260,7 @@ export function enrichWithSeedMeta(
     !needsExampleTr &&
     !needsMnemonic
   ) {
-    return null;
+    return corrections ? word : null;
   }
 
   return {
@@ -272,6 +280,8 @@ export function enrichWithSeedMeta(
 }
 
 const CATALOG_CONTENT_FIELDS = [
+  'english',
+  'turkish',
   'level',
   'wordType',
   'imageUrl',
@@ -292,7 +302,7 @@ export function refreshSyncedCatalogContent(
 ): VocabWord[] {
   const seedMap = buildSeedLookup(SEED_WORDS);
   const deviceById = new Map(deviceWords.map((word) => [word.id, word]));
-  return syncedWords.map((word) => {
+  return applyCatalogRenames(syncedWords, new Date().toISOString()).map((word) => {
     if (word.deletedAt) return word;
     const onDevice = deviceById.get(word.id);
     if (onDevice && CATALOG_CONTENT_FIELDS.every((field) => onDevice[field] === word[field])) {
@@ -402,6 +412,22 @@ function getIsOnline(): boolean {
   }
 }
 
+interface SyncSnapshot {
+  words: VocabWord[];
+  logs: ReviewLog[];
+  grammar: Record<string, GrammarProgress>;
+  generation: number;
+}
+
+interface SyncResult {
+  mergedWords: VocabWord[];
+  mergedLogs: ReviewLog[];
+  mergedGrammarProgress?: Record<string, GrammarProgress>;
+  mergedSettings?: AppSettings;
+  mergedSettingsUpdatedAt?: string | null;
+  syncedAt: string;
+}
+
 export function VocabProvider({ children }: { children: ReactNode }) {
   const [allWords, setAllWords] = useState<VocabWord[]>([]);
   const [reviewLogs, setReviewLogs] = useState<ReviewLog[]>([]);
@@ -436,6 +462,11 @@ export function VocabProvider({ children }: { children: ReactNode }) {
   const userIdRef = useRef<string | null>(userId);
   const isOnlineRef = useRef<boolean>(isOnline);
   const isSyncingRef = useRef<boolean>(false);
+  /** Set when a sync is asked for while another one is running. */
+  const syncAgainRef = useRef<boolean>(false);
+  const scheduleAutoSyncRef = useRef<() => void>(() => undefined);
+  /** Goes up when all data is erased, so a sync that was running cannot bring it back. */
+  const dataGenerationRef = useRef<number>(0);
   const debounceTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
 
   allWordsRef.current = allWords;
@@ -536,13 +567,17 @@ export function VocabProvider({ children }: { children: ReactNode }) {
           const seedMap = buildSeedLookup(SEED_WORDS);
           const toEnrich: VocabWord[] = [];
           const existingKeys = new Set<string>();
-          const nextWords = storedWords.map((word) => {
-            if (word.deletedAt) return word;
+          const renamedWords = applyCatalogRenames(storedWords, new Date().toISOString());
+          const nextWords = renamedWords.map((word, index) => {
+            const renamed = word !== storedWords[index];
+            if (word.deletedAt) {
+              if (renamed) toEnrich.push(word);
+              return word;
+            }
             const key = normalizeWordKey(word.english);
             if (key) existingKeys.add(key);
             const seed = seedMap.get(key);
-            if (!seed) return word;
-            const enriched = enrichWithSeedMeta(word, seed);
+            const enriched = (seed && enrichWithSeedMeta(word, seed)) || (renamed ? word : null);
             if (!enriched) return word;
             toEnrich.push(enriched);
             return enriched;
@@ -572,7 +607,7 @@ export function VocabProvider({ children }: { children: ReactNode }) {
           const addCefrPack = !isSeedDismissed() && !isCefrPackImported();
           if (addCefrPack) {
             const baseMs = Date.now();
-            selectMissingPackWords(storedWords, CEFR_PACK_WORDS).forEach((input, idx) => {
+            selectMissingPackWords(renamedWords, CEFR_PACK_WORDS).forEach((input, idx) => {
               toAddMissing.push(
                 createCefrPackWord(input, new Date(baseMs + idx).toISOString()),
               );
@@ -761,8 +796,81 @@ export function VocabProvider({ children }: { children: ReactNode }) {
     };
   }, [syncConfig]);
 
+  const applySyncResult = useCallback(async (result: SyncResult, sent: SyncSnapshot) => {
+    const syncedWords = refreshSyncedCatalogContent(result.mergedWords, allWordsRef.current);
+    const wordsToStore = keepWordsChangedDuringSync(syncedWords, sent.words, allWordsRef.current);
+    const storedById = new Map(wordsToStore.map((word) => [word.id, word]));
+
+    setAllWords((current) => keepWordsChangedDuringSync(syncedWords, sent.words, current));
+    setReviewLogs((current) =>
+      sortLogsNewestFirst(keepLogsAddedDuringSync(result.mergedLogs, sent.logs, current)),
+    );
+
+    let grammarToStore: Record<string, GrammarProgress> | null = null;
+    if (result.mergedGrammarProgress) {
+      grammarToStore = keepGrammarChangedDuringSync(
+        result.mergedGrammarProgress,
+        sent.grammar,
+        grammarProgressRef.current,
+      );
+      grammarProgressRef.current = grammarToStore;
+      setGrammarProgress(grammarToStore);
+    }
+    if (result.mergedSettings) {
+      const mergedSet = mergeSyncedSettings(
+        settingsRef.current,
+        settingsUpdatedAtRef.current,
+        result.mergedSettings,
+        result.mergedSettingsUpdatedAt ?? null,
+      );
+      if (mergedSet.pulled) {
+        saveSettings(mergedSet.settings);
+        saveSettingsUpdatedAt(mergedSet.updatedAt);
+        settingsRef.current = mergedSet.settings;
+        settingsUpdatedAtRef.current = mergedSet.updatedAt;
+        setSettings(mergedSet.settings);
+        setSettingsUpdatedAt(mergedSet.updatedAt);
+      }
+    }
+    setLastSyncedAt(result.syncedAt);
+    saveLastSyncedAt(result.syncedAt);
+
+    await Promise.all([
+      putWords(wordsToStore),
+      putLogs(result.mergedLogs),
+      grammarToStore ? setMeta(GRAMMAR_PROGRESS_META_KEY, grammarToStore) : Promise.resolve(),
+    ]);
+
+    // A change saved just before the write above would have been overwritten in storage
+    if (sent.generation !== dataGenerationRef.current) return;
+    const changedMeanwhile = allWordsRef.current.filter((word) => {
+      const stored = storedById.get(word.id);
+      return stored !== word && parseTimestamp(word.updatedAt) >= parseTimestamp(stored?.updatedAt);
+    });
+    if (changedMeanwhile.length > 0) await putWords(changedMeanwhile);
+    if (grammarToStore && grammarProgressRef.current !== grammarToStore) {
+      await setMeta(GRAMMAR_PROGRESS_META_KEY, grammarProgressRef.current);
+    }
+  }, []);
+
   const triggerSync = useCallback(async () => {
-    if (isSyncingRef.current) return;
+    if (isSyncingRef.current) {
+      syncAgainRef.current = true;
+      return;
+    }
+
+    const sent: SyncSnapshot = {
+      words: allWordsRef.current,
+      logs: reviewLogsRef.current,
+      grammar: grammarProgressRef.current,
+      generation: dataGenerationRef.current,
+    };
+    const finishSync = () => {
+      isSyncingRef.current = false;
+      if (!syncAgainRef.current) return;
+      syncAgainRef.current = false;
+      scheduleAutoSyncRef.current();
+    };
 
     const srv = serverConfigRef.current;
     const useSelfHosted = srv.enabled && Boolean(normalizeServerUrl(srv.serverUrl));
@@ -782,46 +890,14 @@ export function VocabProvider({ children }: { children: ReactNode }) {
       try {
         const result = await syncWithSelfHostedServer({
           config: srv,
-          localWords: allWordsRef.current,
-          localLogs: reviewLogsRef.current,
-          localGrammarProgress: grammarProgressRef.current,
+          localWords: sent.words,
+          localLogs: sent.logs,
+          localGrammarProgress: sent.grammar,
           localSettings: settingsRef.current,
           localSettingsUpdatedAt: settingsUpdatedAtRef.current,
         });
 
-        const syncedWords = refreshSyncedCatalogContent(result.mergedWords, allWordsRef.current);
-        await Promise.all([
-          putWords(syncedWords),
-          putLogs(result.mergedLogs),
-          result.mergedGrammarProgress
-            ? setMeta(GRAMMAR_PROGRESS_META_KEY, result.mergedGrammarProgress)
-            : Promise.resolve(),
-        ]);
-
-        setAllWords(syncedWords);
-        setReviewLogs(result.mergedLogs);
-        if (result.mergedGrammarProgress) {
-          grammarProgressRef.current = result.mergedGrammarProgress;
-          setGrammarProgress(result.mergedGrammarProgress);
-        }
-        if (result.mergedSettings) {
-          const mergedSet = mergeSyncedSettings(
-            settingsRef.current,
-            settingsUpdatedAtRef.current,
-            result.mergedSettings,
-            result.mergedSettingsUpdatedAt ?? null,
-          );
-          if (mergedSet.pulled) {
-            saveSettings(mergedSet.settings);
-            saveSettingsUpdatedAt(mergedSet.updatedAt);
-            settingsRef.current = mergedSet.settings;
-            settingsUpdatedAtRef.current = mergedSet.updatedAt;
-            setSettings(mergedSet.settings);
-            setSettingsUpdatedAt(mergedSet.updatedAt);
-          }
-        }
-        setLastSyncedAt(result.syncedAt);
-        saveLastSyncedAt(result.syncedAt);
+        if (sent.generation === dataGenerationRef.current) await applySyncResult(result, sent);
         setSyncState('idle');
       } catch (err) {
         if (err instanceof ServerSyncUnavailableError && !isNativeCapacitor()) {
@@ -838,7 +914,7 @@ export function VocabProvider({ children }: { children: ReactNode }) {
           setSyncState(isOnlineRef.current ? 'error' : 'offline');
         }
       } finally {
-        isSyncingRef.current = false;
+        finishSync();
       }
       return;
     }
@@ -867,47 +943,15 @@ export function VocabProvider({ children }: { children: ReactNode }) {
       const result = await syncWithSupabase({
         client,
         userId: activeUserId,
-        localWords: allWordsRef.current,
-        localLogs: reviewLogsRef.current,
+        localWords: sent.words,
+        localLogs: sent.logs,
         lastSyncedAt: lastSyncedAtRef.current,
-        localGrammarProgress: grammarProgressRef.current,
+        localGrammarProgress: sent.grammar,
         localSettings: settingsRef.current,
         localSettingsUpdatedAt: settingsUpdatedAtRef.current,
       });
 
-      const syncedWords = refreshSyncedCatalogContent(result.mergedWords, allWordsRef.current);
-      await Promise.all([
-        putWords(syncedWords),
-        putLogs(result.mergedLogs),
-        result.mergedGrammarProgress
-          ? setMeta(GRAMMAR_PROGRESS_META_KEY, result.mergedGrammarProgress)
-          : Promise.resolve(),
-      ]);
-
-      setAllWords(syncedWords);
-      setReviewLogs(result.mergedLogs);
-      if (result.mergedGrammarProgress) {
-        grammarProgressRef.current = result.mergedGrammarProgress;
-        setGrammarProgress(result.mergedGrammarProgress);
-      }
-      if (result.mergedSettings) {
-        const mergedSet = mergeSyncedSettings(
-          settingsRef.current,
-          settingsUpdatedAtRef.current,
-          result.mergedSettings,
-          result.mergedSettingsUpdatedAt ?? null,
-        );
-        if (mergedSet.pulled) {
-          saveSettings(mergedSet.settings);
-          saveSettingsUpdatedAt(mergedSet.updatedAt);
-          settingsRef.current = mergedSet.settings;
-          settingsUpdatedAtRef.current = mergedSet.updatedAt;
-          setSettings(mergedSet.settings);
-          setSettingsUpdatedAt(mergedSet.updatedAt);
-        }
-      }
-      setLastSyncedAt(result.syncedAt);
-      saveLastSyncedAt(result.syncedAt);
+      if (sent.generation === dataGenerationRef.current) await applySyncResult(result, sent);
       setSyncState('idle');
     } catch (err) {
       const message =
@@ -915,9 +959,9 @@ export function VocabProvider({ children }: { children: ReactNode }) {
       setSyncError(message);
       setSyncState(isOnlineRef.current ? 'error' : 'offline');
     } finally {
-      isSyncingRef.current = false;
+      finishSync();
     }
-  }, []);
+  }, [applySyncResult]);
 
   const scheduleAutoSync = useCallback(() => {
     if (debounceTimerRef.current) {
@@ -939,6 +983,7 @@ export function VocabProvider({ children }: { children: ReactNode }) {
       }
     }, AUTO_SYNC_DEBOUNCE_MS);
   }, [triggerSync]);
+  scheduleAutoSyncRef.current = scheduleAutoSync;
 
   // Initial sync after hydration + sync when coming back online or visible
   useEffect(() => {
@@ -1592,6 +1637,8 @@ export function VocabProvider({ children }: { children: ReactNode }) {
   );
 
   const resetAllData = useCallback(async (): Promise<void> => {
+    dataGenerationRef.current += 1;
+    syncAgainRef.current = false;
     if (debounceTimerRef.current) {
       clearTimeout(debounceTimerRef.current);
       debounceTimerRef.current = null;

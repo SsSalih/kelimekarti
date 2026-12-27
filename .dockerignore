@@ -11,3 +11,5 @@ supabase
 android
 data
 .github
+*.jks
+*.keystore

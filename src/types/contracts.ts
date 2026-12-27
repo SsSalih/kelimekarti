@@ -68,7 +68,7 @@ export interface RecordReviewParams {
 
 export type SrsBaseSnapshot = Pick<
   VocabWord,
-  'srsIntervalDays' | 'srsEaseFactor' | 'srsRepetitions'
+  'srsIntervalDays' | 'srsEaseFactor' | 'srsRepetitions' | 'nextReviewAt'
 >;
 
 export interface RecordReviewOutcome {

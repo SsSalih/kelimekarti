@@ -297,3 +297,27 @@ describe('tts manual voice selector (#12)', () => {
     );
   });
 });
+
+describe('study days', () => {
+  it('counts a word marked as known in the streak and in the weekly summary alike', () => {
+    const now = new Date(2026, 11, 25, 12, 0, 0);
+    const words = [
+      makeWord({
+        id: 'w1',
+        english: 'cat',
+        turkish: 'kedi',
+        level: 'A1',
+        status: 'known',
+        lastMasteryAt: new Date(2026, 11, 25, 9, 0).toISOString(),
+      }),
+    ];
+    const wrongYesterday: ReviewLog = {
+      id: 'r1', wordId: 'w1', mode: 'classic', userAnswer: '?', result: 'wrong', hintCount: 0, responseMs: 900,
+      reviewedAt: new Date(2026, 11, 24, 10, 0).toISOString(),
+    };
+    expect(computeLearningRoadmap(words, [], 10, now).daily.streakDays).toBe(1);
+    expect(getWeeklySummary([], words, now).activeDays).toBe(1);
+    expect(computeLearningRoadmap(words, [wrongYesterday], 10, now).daily.streakDays).toBe(2);
+    expect(getWeeklySummary([wrongYesterday], words, now).activeDays).toBe(2);
+  });
+});

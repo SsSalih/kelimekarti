@@ -1,9 +1,17 @@
 import { useMemo, useState } from 'react';
 import { Flame, Calendar, Award } from 'lucide-react';
-import type { ReviewLog } from '../types/vocab';
+import {
+  computeStreakDays,
+  getStudyDayKeys,
+  toLocalDateKey,
+  withFreezeDays,
+} from '../lib/roadmap';
+import type { ReviewLog, VocabWord } from '../types/vocab';
 
 interface ActivityHeatmapProps {
-  reviewLogs: ReviewLog[];
+  words: readonly VocabWord[];
+  reviewLogs: readonly ReviewLog[];
+  freezeDates: readonly string[];
 }
 
 interface DayCell {
@@ -29,13 +37,6 @@ const TURKISH_MONTHS = [
   'Ara',
 ];
 
-function toLocalDateKey(date: Date): string {
-  const y = date.getFullYear();
-  const m = String(date.getMonth() + 1).padStart(2, '0');
-  const d = String(date.getDate()).padStart(2, '0');
-  return `${y}-${m}-${d}`;
-}
-
 function getLevel(count: number, maxCount: number): 0 | 1 | 2 | 3 | 4 {
   if (count <= 0) return 0;
   if (maxCount <= 4) {
@@ -56,7 +57,7 @@ const LEVEL_STYLES: Record<0 | 1 | 2 | 3 | 4, string> = {
   4: 'bg-emerald border-emerald',
 };
 
-export function ActivityHeatmap({ reviewLogs }: ActivityHeatmapProps) {
+export function ActivityHeatmap({ words, reviewLogs, freezeDates }: ActivityHeatmapProps) {
   const [selectedCell, setSelectedCell] = useState<DayCell | null>(null);
 
   const { weeks, monthLabels, currentStreak, longestStreak, totalReviews, activeDays } =
@@ -68,6 +69,9 @@ export function ActivityHeatmap({ reviewLogs }: ActivityHeatmapProps) {
         const key = toLocalDateKey(parsed);
         counts.set(key, (counts.get(key) ?? 0) + 1);
       }
+
+      const studyDays = getStudyDayKeys(words, reviewLogs);
+      const streakDays = withFreezeDays(studyDays, freezeDates);
 
       const today = new Date();
       today.setHours(0, 0, 0, 0);
@@ -96,7 +100,8 @@ export function ActivityHeatmap({ reviewLogs }: ActivityHeatmapProps) {
           key,
           date: d,
           count,
-          level: getLevel(count, maxCount),
+          // Marking a word as known is studying too, even without a review
+          level: studyDays.has(key) ? getLevel(Math.max(1, count), Math.max(1, maxCount)) : 0,
           label,
         });
       }
@@ -120,19 +125,10 @@ export function ActivityHeatmap({ reviewLogs }: ActivityHeatmapProps) {
       }
 
       // Compute current streak ending today (or yesterday if today has 0)
-      let current = 0;
-      const cursor = new Date(today);
-      const todayCount = counts.get(toLocalDateKey(cursor)) ?? 0;
-      if (todayCount === 0) {
-        cursor.setDate(cursor.getDate() - 1);
-      }
-      while ((counts.get(toLocalDateKey(cursor)) ?? 0) > 0) {
-        current += 1;
-        cursor.setDate(cursor.getDate() - 1);
-      }
+      const current = computeStreakDays(streakDays, today);
 
       // Compute longest streak across all recorded dates
-      const sortedKeys = Array.from(counts.keys()).sort();
+      const sortedKeys = Array.from(streakDays).sort();
       let longest = 0;
       let run = 0;
       let prevDate: Date | null = null;
@@ -155,9 +151,9 @@ export function ActivityHeatmap({ reviewLogs }: ActivityHeatmapProps) {
         currentStreak: current,
         longestStreak: longest,
         totalReviews: reviewLogs.length,
-        activeDays: counts.size,
+        activeDays: studyDays.size,
       };
-    }, [reviewLogs]);
+    }, [words, reviewLogs, freezeDates]);
 
   return (
     <section className="paper-card rounded-2xl p-4 sm:p-5">

@@ -49,17 +49,17 @@ describe('SM-2 spaced repetition engine', () => {
     expect(s1.nextReviewAt).toBe(new Date(NOW + 1 * MS_PER_DAY).toISOString());
 
     w = { ...w, ...s1 };
-    const s2 = computeNextSrs(w, 'good', NOW);
+    const s2 = computeNextSrs(w, 'good', Date.parse(s1.nextReviewAt));
     expect(s2.srsIntervalDays).toBe(3);
     expect(s2.srsRepetitions).toBe(2);
 
     w = { ...w, ...s2 };
-    const s3 = computeNextSrs(w, 'good', NOW);
+    const s3 = computeNextSrs(w, 'good', Date.parse(s2.nextReviewAt));
     expect(s3.srsIntervalDays).toBe(7);
     expect(s3.srsRepetitions).toBe(3);
 
     w = { ...w, ...s3 };
-    const s4 = computeNextSrs(w, 'good', NOW);
+    const s4 = computeNextSrs(w, 'good', Date.parse(s3.nextReviewAt));
     expect(s4.srsIntervalDays).toBe(18); // Math.round(7 * 2.5)
     expect(s4.srsRepetitions).toBe(4);
   });
@@ -71,7 +71,7 @@ describe('SM-2 spaced repetition engine', () => {
     expect(s1.srsRepetitions).toBe(1);
     expect(s1.srsEaseFactor).toBe(2.65);
 
-    const s2 = computeNextSrs({ ...w, ...s1 }, 'easy', NOW);
+    const s2 = computeNextSrs({ ...w, ...s1 }, 'easy', Date.parse(s1.nextReviewAt));
     expect(s2.srsIntervalDays).toBe(7);
     expect(s2.srsRepetitions).toBe(2);
     expect(s2.srsEaseFactor).toBe(2.8);
@@ -176,5 +176,38 @@ describe('SM-2 spaced repetition engine', () => {
     expect(legacy?.srsIntervalDays).toBe(7);
     expect(legacy?.srsEaseFactor).toBe(2.35);
     expect(legacy?.srsRepetitions).toBe(3);
+  });
+});
+
+describe('answers before the review day', () => {
+  const noon = new Date(2026, 11, 25, 12, 0, 0).getTime();
+  const next = (word: Parameters<typeof computeNextSrs>[0], rating: Parameters<typeof computeNextSrs>[1], at: number) => ({
+    ...word,
+    ...computeNextSrs(word, rating, at),
+  });
+
+  it('moves the interval at most once a day, however often the word is answered', () => {
+    const once = next(makeWord(), 'good', noon);
+    const again = next(next(once, 'good', noon + 3_600_000), 'easy', noon + 7_200_000);
+    expect(again).toEqual(once);
+    expect(once.srsIntervalDays).toBe(1);
+  });
+
+  it('accepts the answer on the review day even at an earlier hour', () => {
+    const once = next(makeWord(), 'good', noon);
+    const nextMorning = next(once, 'good', new Date(2026, 11, 26, 8, 0, 0).getTime());
+    expect(nextMorning.srsIntervalDays).toBe(3);
+  });
+
+  it('lets a wrong answer bring the word back early, lowering the ease once', () => {
+    const grown = makeWord({
+      srsIntervalDays: 20,
+      srsRepetitions: 4,
+      nextReviewAt: new Date(noon + 10 * MS_PER_DAY).toISOString(),
+    });
+    const missed = next(grown, 'again', noon);
+    expect(missed).toMatchObject({ srsIntervalDays: 1, srsRepetitions: 0, srsEaseFactor: 2.3 });
+    expect(next(missed, 'again', noon + 60_000).srsEaseFactor).toBe(2.3);
+    expect(next(missed, 'good', noon + 60_000).srsRepetitions).toBe(0);
   });
 });

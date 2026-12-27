@@ -1,6 +1,6 @@
 import type { ReviewLog, VocabWord, WordLevel } from '../types/vocab';
 import { WORD_LEVELS } from './levels';
-import { toLocalDateKey } from './roadmap';
+import { getStudyDayKeys, toLocalDateKey } from './roadmap';
 import { isReviewableWord } from './sessionEngine';
 import { parseTimestamp } from './sync';
 
@@ -84,7 +84,6 @@ export function getWeeklySummary(
   let prevReviewsCount = 0;
   let correctCount = 0;
   let answeredCount = 0;
-  const activeDayKeys = new Set<string>();
 
   for (const log of reviewLogs) {
     const ts = parseTimestamp(log.reviewedAt);
@@ -92,7 +91,6 @@ export function getWeeklySummary(
 
     if (ts > weekStartMs && ts <= nowMs) {
       reviewsCount += 1;
-      activeDayKeys.add(toLocalDateKey(new Date(ts)));
       if (log.result !== 'skipped') {
         answeredCount += 1;
         if (log.result === 'exact' || log.result === 'close') {
@@ -102,6 +100,14 @@ export function getWeeklySummary(
     } else if (ts > prevWeekStartMs && ts <= weekStartMs) {
       prevReviewsCount += 1;
     }
+  }
+
+  const studyDayKeys = getStudyDayKeys(words, reviewLogs);
+  let activeDays = 0;
+  for (let i = 0; i < 7; i++) {
+    const day = new Date(now);
+    day.setDate(day.getDate() - i);
+    if (studyDayKeys.has(toLocalDateKey(day))) activeDays += 1;
   }
 
   let masteredThisWeek = 0;
@@ -123,7 +129,7 @@ export function getWeeklySummary(
     prevReviewsCount,
     deltaPct,
     accuracyPct: answeredCount > 0 ? Math.round((correctCount / answeredCount) * 100) : 0,
-    activeDays: activeDayKeys.size,
+    activeDays,
     masteredThisWeek,
   };
 }
