@@ -106,45 +106,53 @@ describe('levels, wordTypes, CORE_SEED_WORDS, and full Quizlet SEED_WORDS', () =
     expect(getWordTypeOrder(undefined)).toBe(99);
   });
 
-  it('validates all 36 core referenced image assets on disk (16 JPGs + 20 SVGs)', async () => {
+  it('validates all 36 core referenced image assets (local disk assets and clean HTTPS URLs)', async () => {
     const { fs, path, proc } = await loadNodeModules();
     const publicDir = path.resolve(proc.cwd(), 'public');
-    const imagePattern = /^\/word-images\/[a-z0-9-]+\.(jpg|svg)$/;
+    const localImagePattern = /^\/word-images\/[a-z0-9-]+\.(jpg|svg)$/;
+    const forbiddenExtPattern = /\.(svg|svg\.png|tif|tiff|pdf|djvu|gif)(\?|#|$)/i;
     let jpgCount = 0;
+    let httpsCount = 0;
     let svgCount = 0;
-    const referencedFiles = new Set<string>();
+    const referencedUrls = new Set<string>();
 
     for (const word of CORE_SEED_WORDS) {
-      const imageUrl = word.imageUrl;
-      expect(imageUrl, `Missing imageUrl for ${word.english}`).toMatch(imagePattern);
-      if (!imageUrl) continue;
+      const imageUrl = (word.imageUrl ?? '').trim();
+      expect(imageUrl.length, `Missing imageUrl for ${word.english}`).toBeGreaterThan(0);
 
-      expect(referencedFiles.has(imageUrl), `Duplicate imageUrl: ${imageUrl}`).toBe(false);
-      referencedFiles.add(imageUrl);
+      expect(referencedUrls.has(imageUrl), `Duplicate imageUrl: ${imageUrl}`).toBe(false);
+      referencedUrls.add(imageUrl);
 
-      const filePath = path.resolve(publicDir, imageUrl.replace(/^\//, ''));
-      const stats = fs.statSync(filePath);
-      expect(stats.isFile(), `Expected file at ${filePath}`).toBe(true);
+      if (imageUrl.startsWith('/word-images/')) {
+        expect(imageUrl, `Invalid local imageUrl for ${word.english}`).toMatch(localImagePattern);
+        const filePath = path.resolve(publicDir, imageUrl.replace(/^\//, ''));
+        const stats = fs.statSync(filePath);
+        expect(stats.isFile(), `Expected file at ${filePath}`).toBe(true);
 
-      if (imageUrl.endsWith('.jpg')) {
-        jpgCount += 1;
-        expect(stats.size).toBeGreaterThan(5 * 1024);
-        const buf = fs.readFileSync(filePath);
-        expect(buf[0]).toBe(0xff);
-        expect(buf[1]).toBe(0xd8);
-      } else if (imageUrl.endsWith('.svg')) {
-        svgCount += 1;
-        expect(stats.size).toBeGreaterThan(1024);
-        const text = fs.readFileSync(filePath, 'utf8');
-        expect(text).toContain('<svg');
-        expect(text).toContain('viewBox="0 0 512 320"');
-        expect(text).toContain('</svg>');
-        expect(text).not.toMatch(/<text\b/i);
+        if (imageUrl.endsWith('.jpg')) {
+          jpgCount += 1;
+          expect(stats.size).toBeGreaterThan(5 * 1024);
+          const buf = fs.readFileSync(filePath);
+          expect(buf[0]).toBe(0xff);
+          expect(buf[1]).toBe(0xd8);
+        } else if (imageUrl.endsWith('.svg')) {
+          svgCount += 1;
+          expect(stats.size).toBeGreaterThan(1024);
+          const text = fs.readFileSync(filePath, 'utf8');
+          expect(text).toContain('<svg');
+          expect(text).toContain('viewBox="0 0 512 320"');
+          expect(text).toContain('</svg>');
+          expect(text).not.toMatch(/<text\b/i);
+        }
+      } else {
+        expect(imageUrl, `External imageUrl must be https for ${word.english}`).toMatch(/^https:\/\//);
+        expect(imageUrl, `Forbidden external image extension for ${word.english}`).not.toMatch(forbiddenExtPattern);
+        httpsCount += 1;
       }
     }
 
-    expect(jpgCount).toBe(16);
-    expect(svgCount).toBe(20);
+    expect(jpgCount).toBeGreaterThanOrEqual(16);
+    expect(jpgCount + httpsCount + svgCount).toBe(36);
   });
 
   it('validates full merged Quizlet + Curated + Core SEED_WORDS catalog (1991 unique, 100% complete metadata, all 18 subgroups >= 25)', () => {

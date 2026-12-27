@@ -3,16 +3,26 @@ import crypto from 'node:crypto';
 import fs from 'node:fs';
 import path from 'node:path';
 import { DatabaseSync } from 'node:sqlite';
+import { createWordImageService } from './wordImageService.mjs';
 
 const PORT = Number.parseInt(process.env.PORT || '8080', 10);
 const DB_PATH = path.resolve(process.cwd(), process.env.DB_PATH || './data/murekkep.db');
 const TTS_CACHE_DIR = path.join(path.dirname(DB_PATH), 'tts-cache');
 const DIST_DIR = path.resolve(process.cwd(), process.env.DIST_DIR || './dist');
 const API_KEY = (process.env.MUREKKEP_API_KEY || '').trim();
+const PIXABAY_API_KEY = (process.env.PIXABAY_API_KEY || '').trim();
+const PEXELS_API_KEY = (process.env.PEXELS_API_KEY || '').trim();
 const MAX_BODY_BYTES = 10 * 1024 * 1024; // 10 MB
 
 fs.mkdirSync(path.dirname(DB_PATH), { recursive: true });
 fs.mkdirSync(TTS_CACHE_DIR, { recursive: true });
+
+const wordImageService = createWordImageService({
+  dbPath: DB_PATH,
+  pixabayApiKey: PIXABAY_API_KEY,
+  pexelsApiKey: PEXELS_API_KEY,
+});
+wordImageService.cleanupLegacyDiskCache(path.join(path.dirname(DB_PATH), 'image-cache'));
 
 const db = new DatabaseSync(DB_PATH);
 db.exec('PRAGMA journal_mode = WAL;');
@@ -597,6 +607,21 @@ async function fetchGoogleTtsAudio(text, accent) {
   return Buffer.concat(buffers);
 }
 
+function sendImageBuffer(res, buffer, contentType = 'image/jpeg', source = '') {
+  setCorsHeaders(res);
+  const headers = {
+    'Content-Type': contentType,
+    'Content-Length': buffer.length,
+    'Cache-Control': 'public, max-age=604800',
+    'X-Content-Type-Options': 'nosniff',
+  };
+  if (source) {
+    headers['X-Image-Source'] = source;
+  }
+  res.writeHead(200, headers);
+  res.end(buffer);
+}
+
 const server = http.createServer(async (req, res) => {
   const host = req.headers.host || `127.0.0.1:${PORT}`;
   let url;
@@ -637,7 +662,93 @@ const server = http.createServer(async (req, res) => {
     }
 
     if (!isAuthorized(req)) {
-      sendJson(res, 401, { error: 'API anahtarı geçersiz veya eksik.' });
+      const queryKey = (url.searchParams.get('apiKey') || '').trim();
+      const isImageRoute =
+        pathname === '/api/word-image' || pathname === '/api/word-image-search';
+      if (!(isImageRoute && API_KEY && queryKey === API_KEY)) {
+        sendJson(res, 401, { error: 'API anahtarı geçersiz veya eksik.' });
+        return;
+      }
+    }
+
+    if (pathname === '/api/word-image-search' && req.method === 'GET') {
+      const rawWord = url.searchParams.get('word') || '';
+      const rawQuery = url.searchParams.get('q') || rawWord;
+      const cleanQuery = rawQuery.trim().replace(/\s+/g, ' ').slice(0, 120);
+      if (!cleanQuery) {
+        sendJson(res, 400, { error: 'word veya q parametresi gerekli.' });
+        return;
+      }
+
+      const wordType = (url.searchParams.get('type') || '').trim();
+      const tags = (url.searchParams.get('tags') || '').trim();
+      const motif = (url.searchParams.get('motif') || '').trim();
+      const rawLimit = Number.parseInt(url.searchParams.get('limit') || '6', 10);
+      const limit = Number.isFinite(rawLimit) ? Math.max(1, Math.min(8, rawLimit)) : 6;
+
+      try {
+        const results = await wordImageService.searchCandidates(
+          {
+            word: cleanQuery,
+            turkish: (url.searchParams.get('tr') || '').trim(),
+            wordType,
+            tags,
+            motif,
+          },
+          limit,
+        );
+        sendJson(res, 200, {
+          ok: true,
+          query: cleanQuery,
+          results: results.map(({ url: imgUrl, title, source, width, height }) => ({
+            url: imgUrl,
+            title,
+            source,
+            width,
+            height,
+          })),
+        });
+      } catch (err) {
+        console.error('GET /api/word-image-search failed:', err);
+        sendJson(res, 500, { error: 'Görsel arama hatası.' });
+      }
+      return;
+    }
+
+    if (pathname === '/api/word-image' && req.method === 'GET') {
+      const rawWord = url.searchParams.get('word') || '';
+      const cleanWord = rawWord.trim().replace(/\s+/g, ' ').slice(0, 120);
+      if (!cleanWord) {
+        sendJson(res, 400, { error: 'word parametresi gerekli.' });
+        return;
+      }
+
+      const turkish = (url.searchParams.get('tr') || '').trim();
+      const wordType = (url.searchParams.get('type') || '').trim();
+      const tags = (url.searchParams.get('tags') || '').trim();
+      const motif = (url.searchParams.get('motif') || '').trim();
+      const refresh = url.searchParams.get('refresh') === '1';
+
+      try {
+        const resolved = await wordImageService.resolveAndFetchImage(
+          {
+            word: cleanWord,
+            turkish,
+            wordType,
+            tags,
+            motif,
+          },
+          { refresh },
+        );
+        if (!resolved) {
+          sendJson(res, 404, { error: 'Görsel bulunamadı.' });
+          return;
+        }
+        sendImageBuffer(res, resolved.buffer, resolved.contentType, resolved.source);
+      } catch (err) {
+        console.error('GET /api/word-image failed:', err);
+        sendJson(res, 500, { error: 'Görsel yükleme hatası.' });
+      }
       return;
     }
 

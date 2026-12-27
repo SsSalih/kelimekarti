@@ -1,6 +1,7 @@
 import type { SeedWordInput } from '../types/contracts';
 import type { WordLevel, WordType } from '../types/vocab';
 import quizletWordsRaw from '../data/quizletWords.json';
+import cefrWordsRaw from '../data/cefrWords.json';
 import { shuffleArray } from './sessionEngine';
 
 export const CORE_SEED_WORDS: SeedWordInput[] = [
@@ -105,7 +106,7 @@ export const CORE_SEED_WORDS: SeedWordInput[] = [
     level: 'A2',
     wordType: 'term',
     visualMotif: 'nature',
-    imageUrl: '/word-images/harvest.svg',
+    imageUrl: 'https://thumb.wikimedia.org/wikipedia/commons/thumb/1/1e/Corn_combine_harvest_with_grain_cart-4.jpg/500px-Corn_combine_harvest_with_grain_cart-4.jpg?utm_source=en.wikipedia.org&utm_campaign=api&utm_content=thumbnail',
     exampleSentence: 'Autumn is the busiest season for the olive harvest.',
     exampleTranslation: 'Sonbahar, zeytin hasadı için en yoğun mevsimdir.',
     mnemonic: '"Har-vest": tarladan toplanan her ürün "harman"a taşınır.',
@@ -144,7 +145,7 @@ export const CORE_SEED_WORDS: SeedWordInput[] = [
     level: 'A2',
     wordType: 'adjective',
     visualMotif: 'animal',
-    imageUrl: '/word-images/curious.svg',
+    imageUrl: 'https://thumb.wikimedia.org/wikipedia/commons/thumb/9/9a/Meerkat_%28Suricata_suricatta%29_Tswalu.jpg/500px-Meerkat_%28Suricata_suricatta%29_Tswalu.jpg?utm_source=en.wikipedia.org&utm_campaign=api&utm_content=thumbnail',
     exampleSentence: 'The curious kitten peered into every open drawer.',
     exampleTranslation: 'Meraklı kedi yavrusu açık olan her çekmeceye baktı.',
     mnemonic: 'Her şeye "kurcalamak" isteyen "küri-yıs" gözler: meraklı bakışlar.',
@@ -157,7 +158,7 @@ export const CORE_SEED_WORDS: SeedWordInput[] = [
     level: 'A2',
     wordType: 'term',
     visualMotif: 'time',
-    imageUrl: '/word-images/deadline.svg',
+    imageUrl: 'https://thumb.wikimedia.org/wikipedia/commons/thumb/8/8b/2010-07-20_Black_windup_alarm_clock_face.jpg/500px-2010-07-20_Black_windup_alarm_clock_face.jpg?utm_source=en.wikipedia.org&utm_campaign=api&utm_content=thumbnail',
     exampleSentence: 'The team stayed late to meet the Friday deadline.',
     exampleTranslation: 'Ekip cuma günkü son teslim tarihine yetişmek için geç saate kadar kaldı.',
     mnemonic: '"Dead" (bitiş/ölüm) + "line" (çizgi): geçilirse işin "bittiği" son çizgi.',
@@ -198,7 +199,7 @@ export const CORE_SEED_WORDS: SeedWordInput[] = [
     level: 'B1',
     wordType: 'term',
     visualMotif: 'work',
-    imageUrl: '/word-images/blueprint.svg',
+    imageUrl: 'https://thumb.wikimedia.org/wikipedia/commons/thumb/4/4b/Plan_Port-Royal-des-Champs.jpg/500px-Plan_Port-Royal-des-Champs.jpg?utm_source=en.wikipedia.org&utm_campaign=api&utm_content=thumbnail',
     exampleSentence: 'Before building the bridge, engineers reviewed every blueprint.',
     exampleTranslation: 'Mühendisler köprüyü inşa etmeden önce her mimari planı inceledi.',
     mnemonic: 'Eski mimari çizimler "blue" (mavi) kâğıda "print" (baskı) yapılırdı.',
@@ -345,7 +346,7 @@ export const CORE_SEED_WORDS: SeedWordInput[] = [
     level: 'C1',
     wordType: 'term',
     visualMotif: 'emotion',
-    imageUrl: '/word-images/melancholy.svg',
+    imageUrl: 'https://thumb.wikimedia.org/wikipedia/commons/thumb/a/af/Caspar_David_Friedrich_-_Wanderer_above_the_Sea_of_Fog.jpeg/500px-Caspar_David_Friedrich_-_Wanderer_above_the_Sea_of_Fog.jpeg?utm_source=en.wikipedia.org&utm_campaign=api&utm_content=thumbnail',
     exampleSentence: 'A quiet melancholy lingered in the room after the song ended.',
     exampleTranslation: 'Şarkı bittikten sonra odada sessiz bir hüzün asılı kaldı.',
     mnemonic: 'Türkçedeki "melankoli" ile aynı kökten; yağmurlu akşamda tatlı bir iç burukluğu.',
@@ -358,7 +359,7 @@ export const CORE_SEED_WORDS: SeedWordInput[] = [
     level: 'C1',
     wordType: 'adjective',
     visualMotif: 'mind',
-    imageUrl: '/word-images/lucid.svg',
+    imageUrl: 'https://thumb.wikimedia.org/wikipedia/commons/thumb/5/5c/Mirror_Lake%2C_Uinta_Mountains%2C_Utah.JPG/500px-Mirror_Lake%2C_Uinta_Mountains%2C_Utah.JPG?utm_source=en.wikipedia.org&utm_campaign=api&utm_content=thumbnail',
     exampleSentence: 'She gave a remarkably lucid explanation of the paradox.',
     exampleTranslation: 'Paradoks hakkında son derece berrak ve anlaşılır bir açıklama yaptı.',
     mnemonic: '"Lüks ışık" (Latin lux = ışık) gibi her yeri aydınlatıp açık hale getiren.',
@@ -371,7 +372,7 @@ export const CORE_SEED_WORDS: SeedWordInput[] = [
     level: 'C1',
     wordType: 'adjective',
     visualMotif: 'speech',
-    imageUrl: '/word-images/eloquent.svg',
+    imageUrl: 'https://thumb.wikimedia.org/wikipedia/commons/thumb/0/03/Arles_-_2017-05-24_-_Roman_Amphitheatre_-_3804.jpg/500px-Arles_-_2017-05-24_-_Roman_Amphitheatre_-_3804.jpg?utm_source=en.wikipedia.org&utm_campaign=api&utm_content=thumbnail',
     exampleSentence: 'His eloquent essay stayed with every reader for weeks.',
     exampleTranslation: 'Etkili ve akıcı denemesi haftalarca her okurun aklında kaldı.',
     mnemonic: '"El okut"an kalem: sözleri o kadar akıcı ki okuyan elinden bırakamıyor.',
@@ -384,7 +385,7 @@ export const CORE_SEED_WORDS: SeedWordInput[] = [
     level: 'C1',
     wordType: 'term',
     visualMotif: 'path',
-    imageUrl: '/word-images/labyrinth.svg',
+    imageUrl: 'https://thumb.wikimedia.org/wikipedia/commons/thumb/7/78/Traquair_House_Maze.jpg/500px-Traquair_House_Maze.jpg?utm_source=en.wikipedia.org&utm_campaign=api&utm_content=thumbnail',
     exampleSentence: 'The old town felt like a charming labyrinth of narrow alleys.',
     exampleTranslation: 'Eski şehir dar sokaklardan oluşan büyüleyici bir labirent gibiydi.',
     mnemonic: 'Türkçedeki "labirent" ile aynı kelime; içinden çıkması zevkli ama karmaşık geçitler.',
@@ -397,7 +398,7 @@ export const CORE_SEED_WORDS: SeedWordInput[] = [
     level: 'C1',
     wordType: 'term',
     visualMotif: 'contrast',
-    imageUrl: '/word-images/paradox.svg',
+    imageUrl: 'https://thumb.wikimedia.org/wikipedia/commons/thumb/7/79/M%C3%B6bius_Strip.jpg/500px-M%C3%B6bius_Strip.jpg?utm_source=en.wikipedia.org&utm_campaign=api&utm_content=thumbnail',
     exampleSentence: 'It is a curious paradox that resting can make us more productive.',
     exampleTranslation: 'Dinlenmenin bizi daha üretken kılması ilginç bir paradokstur.',
     mnemonic: '"Para-doks" yani Türkçe "paradoks": ilk bakışta çelişkili görünen ama derininde doğruluk barındıran fikir.',
@@ -412,7 +413,7 @@ export const CORE_SEED_WORDS: SeedWordInput[] = [
     level: 'C2',
     wordType: 'adjective',
     visualMotif: 'nature',
-    imageUrl: '/word-images/ephemeral.svg',
+    imageUrl: 'https://thumb.wikimedia.org/wikipedia/commons/thumb/9/93/Soap_Bubbles_MET_DP356133.jpg/500px-Soap_Bubbles_MET_DP356133.jpg?utm_source=en.wikipedia.org&utm_campaign=api&utm_content=thumbnail',
     exampleSentence: 'Morning dew on the inkstone is ephemeral, gone before noon.',
     exampleTranslation: 'Sabah çiyi geçicidir, öğlen olmadan kaybolur.',
     mnemonic: '"Efe meral"larda sadece bir baharlığına görüldü — her şey geçici.',
@@ -438,7 +439,7 @@ export const CORE_SEED_WORDS: SeedWordInput[] = [
     level: 'C2',
     wordType: 'term',
     visualMotif: 'nature',
-    imageUrl: '/word-images/petrichor.svg',
+    imageUrl: 'https://thumb.wikimedia.org/wikipedia/commons/thumb/7/79/Water_and_soil_splashed_by_the_impact_of_a_single_raindrop.jpg/500px-Water_and_soil_splashed_by_the_impact_of_a_single_raindrop.jpg?utm_source=en.wikipedia.org&utm_campaign=api&utm_content=thumbnail',
     exampleSentence: 'After weeks of heat, the petrichor felt like a quiet blessing.',
     exampleTranslation: 'Haftalar süren sıcakların ardından yağmur sonrası toprak kokusu sessiz bir lütuf gibiydi.',
     mnemonic: 'Yunanca "petra" (taş) + "ichor" (öz su): kurak taşların yağmurla saldığı o eşsiz koku.',
@@ -464,7 +465,7 @@ export const CORE_SEED_WORDS: SeedWordInput[] = [
     level: 'C2',
     wordType: 'term',
     visualMotif: 'art',
-    imageUrl: '/word-images/verisimilitude.svg',
+    imageUrl: 'https://thumb.wikimedia.org/wikipedia/commons/thumb/5/5d/Meirelles-primeiramissa2.jpg/500px-Meirelles-primeiramissa2.jpg?utm_source=en.wikipedia.org&utm_campaign=api&utm_content=thumbnail',
     exampleSentence: 'Fine ink shading gave the botanical sketch startling verisimilitude.',
     exampleTranslation: 'İnce mürekkep gölgelemeleri botanik çizime çarpıcı bir gerçeğe benzerlik kazandırdı.',
     mnemonic: '"Veri" (gerçek) + "similar" (benzer): gerçeğe tıpatıp benzeyip inandırıcı olma hâli.',
@@ -487,10 +488,17 @@ export const CORE_SEED_WORDS: SeedWordInput[] = [
 
 const QUIZLET_SEED_WORDS: SeedWordInput[] = (quizletWordsRaw as SeedWordInput[]);
 
+/**
+ * Core CEFR words that were missing from the original catalog. Levels follow the
+ * CEFR-J Vocabulary Profile 1.5 (Tono Laboratory, TUFS; A1-B2) and the Octanove
+ * Vocabulary Profile C1/C2 1.0 (CC BY-SA 4.0), both via Open Language Profiles.
+ */
+export const CEFR_PACK_WORDS: SeedWordInput[] = (cefrWordsRaw as SeedWordInput[]);
+
 export const SEED_WORDS: SeedWordInput[] = (() => {
   const seen = new Set<string>();
   const combined: SeedWordInput[] = [];
-  for (const item of [...CORE_SEED_WORDS, ...QUIZLET_SEED_WORDS]) {
+  for (const item of [...CORE_SEED_WORDS, ...QUIZLET_SEED_WORDS, ...CEFR_PACK_WORDS]) {
     const key = item.english.trim().toLowerCase().replace(/\s+/g, ' ');
     if (!key || seen.has(key)) continue;
     seen.add(key);

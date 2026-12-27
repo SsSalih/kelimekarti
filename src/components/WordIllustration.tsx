@@ -1,6 +1,9 @@
-import { useEffect, useId, useState } from 'react';
+import { useEffect, useId, useMemo, useState } from 'react';
 import type { VocabWord } from '../types/vocab';
 import { getWordVisualVariant, inferWordMotif, type WordMotif } from '../lib/wordVisuals';
+import { buildAutoWordImageUrl } from '../lib/wordImageApi';
+
+const failedServerImages = new Set<string>();
 
 export interface WordIllustrationProps {
   word: Pick<
@@ -445,36 +448,34 @@ export function WordIllustration({
 }: WordIllustrationProps) {
   const uid = useId().replace(/:/g, '');
   const [imgError, setImgError] = useState(false);
+  const [imgLoaded, setImgLoaded] = useState(false);
+
+  const tagsKey = (word.tags ?? []).slice(0, 3).join(',');
+
+  const resolvedSrc = useMemo(() => {
+    if (word.imageUrl) return word.imageUrl;
+    const autoUrl = buildAutoWordImageUrl({
+      english: word.english,
+      wordType: word.wordType,
+      tags: word.tags,
+      visualMotif: word.visualMotif,
+    });
+    if (!autoUrl) return null;
+    if (failedServerImages.has(autoUrl)) return null;
+    return autoUrl;
+  }, [word.imageUrl, word.english, word.wordType, tagsKey, word.visualMotif]);
 
   useEffect(() => {
     setImgError(false);
-  }, [word.imageUrl]);
+    setImgLoaded(false);
+  }, [resolvedSrc]);
 
-  const showImg = Boolean(word.imageUrl) && !imgError;
+  const showImg = Boolean(resolvedSrc) && !imgError;
 
   const wrapperClass =
     variant === 'banner'
       ? `relative aspect-[16/10] w-full overflow-hidden rounded-xl border border-border/80 bg-surface-elevated ${className}`
       : `relative h-14 w-20 shrink-0 overflow-hidden rounded-lg border border-border/80 bg-surface-elevated ${className}`;
-
-  if (showImg) {
-    return (
-      <div className={wrapperClass}>
-        <img
-          src={word.imageUrl}
-          alt={word.english}
-          loading="lazy"
-          decoding="async"
-          onError={() => setImgError(true)}
-          className={
-            variant === 'banner'
-              ? 'h-full w-full object-cover transition-transform duration-500 ease-out group-hover:scale-[1.03]'
-              : 'h-full w-full object-cover'
-          }
-        />
-      </div>
-    );
-  }
 
   const motif = inferWordMotif(word);
   const { palette, variant: seedVar, tilt } = getWordVisualVariant(word.english);
@@ -485,10 +486,12 @@ export function WordIllustration({
   const paperId = `pp-${uid}`;
 
   return (
-    <div className={wrapperClass} aria-hidden="true">
+    <div className={wrapperClass} aria-hidden={!showImg}>
+      {/* Handcrafted watercolor SVG rendered immediately as seamless placeholder & fallback */}
       <svg
         viewBox="0 0 512 320"
         preserveAspectRatio="xMidYMid slice"
+        aria-hidden="true"
         className={
           variant === 'banner'
             ? 'h-full w-full transition-transform duration-500 ease-out group-hover:scale-[1.03]'
@@ -596,6 +599,41 @@ export function WordIllustration({
         {/* Subtle cold-press paper tooth overlay */}
         <rect width="512" height="320" filter={`url(#${paperId})`} opacity="0.85" />
       </svg>
+
+      {showImg && resolvedSrc && (
+        <>
+          <img
+            src={resolvedSrc}
+            alt={word.english}
+            loading="lazy"
+            decoding="async"
+            referrerPolicy="no-referrer"
+            onLoad={() => setImgLoaded(true)}
+            onError={() => {
+              if (!word.imageUrl) {
+                failedServerImages.add(resolvedSrc);
+              }
+              setImgLoaded(false);
+              setImgError(true);
+            }}
+            className={
+              variant === 'banner'
+                ? `absolute inset-0 h-full w-full object-cover transition-all duration-300 ease-out group-hover:scale-[1.03] ${
+                    imgLoaded ? 'opacity-100' : 'opacity-0'
+                  }`
+                : `absolute inset-0 h-full w-full object-cover transition-opacity duration-300 ${
+                    imgLoaded ? 'opacity-100' : 'opacity-0'
+                  }`
+            }
+          />
+          {imgLoaded && (
+            <div
+              aria-hidden="true"
+              className="pointer-events-none absolute inset-0 rounded-[inherit] bg-gradient-to-t from-ink/12 via-transparent to-transparent ring-1 ring-inset ring-ink/10"
+            />
+          )}
+        </>
+      )}
     </div>
   );
 }

@@ -4,6 +4,7 @@ import {
   BookmarkCheck,
   Check,
   CheckCircle2,
+  Image as ImageIcon,
   Lightbulb,
   Pencil,
   RotateCw,
@@ -212,7 +213,20 @@ export function FlashCard3D({
           </div>
 
           {/* Editorial Illustration Banner */}
-          <WordIllustration word={word} variant="banner" className="mt-3" />
+          <div className="relative mt-3">
+            <WordIllustration word={word} variant="banner" />
+            {onEdit && (
+              <button
+                type="button"
+                onClick={handleEdit}
+                aria-label="Görseli veya kartı düzenle"
+                title="Görseli veya kartı düzenle"
+                className="absolute bottom-2 right-2 inline-flex h-7 w-7 items-center justify-center rounded-full border border-border/80 bg-surface/90 text-ink-muted shadow-sm backdrop-blur-sm transition-all hover:border-ink/40 hover:bg-surface hover:text-ink focus:opacity-100 active:scale-90 sm:opacity-0 sm:group-hover:opacity-100 max-sm:opacity-80"
+              >
+                <ImageIcon className="h-3.5 w-3.5" />
+              </button>
+            )}
+          </div>
 
           {/* English Word */}
           <div className="my-3 flex flex-col items-start gap-1">

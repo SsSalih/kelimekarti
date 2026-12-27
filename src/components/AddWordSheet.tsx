@@ -8,6 +8,7 @@ import {
   ImageOff,
   ImagePlus,
   Lightbulb,
+  Loader2,
   Plus,
   RotateCw,
   Search,
@@ -21,6 +22,11 @@ import { LEVEL_META, WORD_LEVELS, WORD_TYPES, WORD_TYPE_META } from '../lib/leve
 import { speakEnglish } from '../lib/tts';
 import { computeLearningRoadmap } from '../lib/roadmap';
 import { findExactExistingWord, findMatchingWords } from '../lib/wordSearch';
+import {
+  formatImageSourceLabel,
+  searchWordImages,
+  type WordImageCandidate,
+} from '../lib/wordImageApi';
 import { LevelBadge, StatusStamp, TagBadge, WordTypeBadge } from './TagBadge';
 import { WordIllustration } from './WordIllustration';
 
@@ -122,6 +128,11 @@ export function AddWordSheet({
   const [imageUrl, setImageUrl] = useState('');
   const [imageError, setImageError] = useState(false);
   const [uploadError, setUploadError] = useState<string | null>(null);
+  const [imageSearchQuery, setImageSearchQuery] = useState('');
+  const [imageSearchResults, setImageSearchResults] = useState<WordImageCandidate[]>([]);
+  const [imageSearching, setImageSearching] = useState(false);
+  const [imageSearchError, setImageSearchError] = useState<string | null>(null);
+  const [imageSearchRan, setImageSearchRan] = useState(false);
   const [phonetic, setPhonetic] = useState('');
   const [exampleSentence, setExampleSentence] = useState('');
   const [exampleTranslation, setExampleTranslation] = useState('');
@@ -183,6 +194,11 @@ export function AddWordSheet({
 
     setImageError(false);
     setUploadError(null);
+    setImageSearchQuery(editingWord ? editingWord.english : '');
+    setImageSearchResults([]);
+    setImageSearching(false);
+    setImageSearchError(null);
+    setImageSearchRan(false);
     setCustomTag('');
     setPreviewFlipped(false);
     setSelectedExisting(null);
@@ -238,6 +254,40 @@ export function AddWordSheet({
 
   if (!open) return null;
 
+  const handleSearchImages = async () => {
+    const targetQuery = imageSearchQuery.trim() || english.trim();
+    if (!targetQuery) {
+      setImageSearchError('Görsel aramak için önce İngilizce bir kelime yaz.');
+      return;
+    }
+    if (!imageSearchQuery.trim()) {
+      setImageSearchQuery(targetQuery);
+    }
+
+    setImageSearching(true);
+    setImageSearchError(null);
+    setImageSearchRan(true);
+
+    try {
+      const { results } = await searchWordImages({
+        word: english.trim() || targetQuery,
+        query: targetQuery,
+        wordType,
+        tags,
+        limit: 6,
+      });
+      setImageSearchResults(results);
+      if (results.length === 0) {
+        setImageSearchError('Uygun görsel bulunamadı. Daha genel bir İngilizce kelime dene.');
+      }
+    } catch {
+      setImageSearchResults([]);
+      setImageSearchError('İnternetten görsel aranırken bağlantı hatası oluştu.');
+    } finally {
+      setImageSearching(false);
+    }
+  };
+
   const trimmedImageUrl = imageUrl.trim();
   const hasPreviewImage = Boolean(trimmedImageUrl && !imageError);
 
@@ -251,6 +301,11 @@ export function AddWordSheet({
     setImageUrl('');
     setImageError(false);
     setUploadError(null);
+    setImageSearchQuery('');
+    setImageSearchResults([]);
+    setImageSearching(false);
+    setImageSearchError(null);
+    setImageSearchRan(false);
     setPhonetic('');
     setExampleSentence('');
     setExampleTranslation('');
@@ -1026,6 +1081,102 @@ export function AddWordSheet({
                     </p>
                   )}
 
+                  {/* Internet image finder (zero local file bloat) */}
+                  <div className="mt-2.5 rounded-xl border border-border/80 bg-bg/55 p-2.5">
+                    <div className="mb-1.5 flex items-center justify-between gap-2">
+                      <span className="text-[11px] font-semibold text-ink">
+                        İnternetten Görsel Bul
+                      </span>
+                      <span className="font-mono text-[9.5px] text-ink-muted">
+                        Boyut artmaz
+                      </span>
+                    </div>
+                    <div className="flex gap-1.5">
+                      <input
+                        type="text"
+                        value={imageSearchQuery}
+                        onChange={(e) => {
+                          setImageSearchQuery(e.target.value);
+                          if (imageSearchError) setImageSearchError(null);
+                        }}
+                        onKeyDown={(e) => {
+                          if (e.key === 'Enter') {
+                            e.preventDefault();
+                            void handleSearchImages();
+                          }
+                        }}
+                        placeholder="İngilizce anahtar kelime (örn. umbrella)"
+                        className="min-w-0 flex-1 rounded-lg border border-border bg-surface px-2.5 py-1.5 font-sans text-xs text-ink placeholder:text-ink-muted/50 focus:border-ink/40 focus:outline-none"
+                      />
+                      <button
+                        type="button"
+                        disabled={imageSearching}
+                        onClick={() => void handleSearchImages()}
+                        className="inline-flex shrink-0 items-center gap-1 rounded-lg border border-ink/20 bg-surface-elevated px-2.5 py-1.5 font-sans text-xs font-medium text-ink transition-colors hover:border-ink/40 active:scale-95 disabled:opacity-60"
+                      >
+                        {imageSearching ? (
+                          <Loader2 className="h-3.5 w-3.5 animate-spin" />
+                        ) : (
+                          <Search className="h-3.5 w-3.5" />
+                        )}
+                        <span>{imageSearching ? 'Aranıyor' : 'İnternetten Bul'}</span>
+                      </button>
+                    </div>
+
+                    {imageSearchError && (
+                      <p className="mt-2 font-sans text-[11px] text-terracotta">
+                        {imageSearchError}
+                      </p>
+                    )}
+
+                    {imageSearchResults.length > 0 && (
+                      <div className="mt-2 grid grid-cols-3 gap-1.5">
+                        {imageSearchResults.map((item) => {
+                          const isSelected = trimmedImageUrl === item.url;
+                          return (
+                            <button
+                              key={item.url}
+                              type="button"
+                              onClick={() => {
+                                setImageUrl(item.url);
+                                setImageError(false);
+                                setUploadError(null);
+                              }}
+                              title={item.title}
+                              className={`group/pick relative aspect-[16/10] w-full overflow-hidden rounded-lg border bg-surface-elevated transition-all active:scale-95 ${
+                                isSelected
+                                  ? 'border-emerald ring-2 ring-emerald/35'
+                                  : 'border-border hover:border-ink/40'
+                              }`}
+                            >
+                              <img
+                                src={item.url}
+                                alt={item.title}
+                                loading="lazy"
+                                referrerPolicy="no-referrer"
+                                className="h-full w-full object-cover"
+                              />
+                              <span className="absolute bottom-1 left-1 rounded bg-ink/70 px-1 py-0.5 font-mono text-[8.5px] font-medium leading-none text-white backdrop-blur-sm">
+                                {formatImageSourceLabel(item.source)}
+                              </span>
+                              {isSelected && (
+                                <span className="absolute right-1 top-1 inline-flex h-4 w-4 items-center justify-center rounded-full bg-emerald text-white shadow-sm">
+                                  <Check className="h-2.5 w-2.5" />
+                                </span>
+                              )}
+                            </button>
+                          );
+                        })}
+                      </div>
+                    )}
+
+                    {imageSearchRan && !imageSearching && (
+                      <p className="mt-1.5 font-sans text-[10px] leading-snug text-ink-muted">
+                        Seçilen görsel internet bağlantısıyla yüklenir, uygulama dosya boyutu artmaz.
+                      </p>
+                    )}
+                  </div>
+
                   {trimmedImageUrl && (
                     <div className="mt-2 flex items-center justify-between gap-2.5 rounded-xl border border-border bg-surface p-2">
                       {imageError ? (
@@ -1040,6 +1191,7 @@ export function AddWordSheet({
                           <img
                             src={trimmedImageUrl}
                             alt={english.trim() || 'Seçili görsel'}
+                            referrerPolicy="no-referrer"
                             onError={() => setImageError(true)}
                             className="h-12 w-20 shrink-0 rounded-lg border border-border/80 bg-surface-elevated object-cover"
                           />

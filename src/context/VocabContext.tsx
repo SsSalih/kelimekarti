@@ -35,7 +35,13 @@ import type {
   WordStatus,
 } from '../types/vocab';
 import type { GrammarProgress, RecordGrammarPracticeParams } from '../types/grammar';
-import { SEED_WORDS } from '../lib/seedData';
+import { CEFR_PACK_WORDS, SEED_WORDS } from '../lib/seedData';
+import {
+  CEFR_PACK_UPDATED_AT,
+  getCefrPackWordId,
+  selectMissingPackWords,
+} from '../lib/catalogPack';
+import { isTemplateExample } from '../lib/templateExamples';
 import { shuffleArray } from '../lib/sessionEngine';
 import { computeLearningRoadmap, toLocalDateKey } from '../lib/roadmap';
 import { getLevelOrder } from '../lib/levels';
@@ -95,6 +101,7 @@ const VocabContext = createContext<VocabContextValue | null>(null);
 const AUTO_SYNC_DEBOUNCE_MS = 600;
 const SEED_DISMISSED_KEY = 'murekkep_seed_dismissed';
 const QUIZLET_PACK_KEY = 'murekkep_catalog_pack_v2';
+const CEFR_PACK_KEY = 'murekkep_cefr_pack_v1';
 const GRAMMAR_PROGRESS_META_KEY = 'grammar_progress_v1';
 const THEME_COLOR_LIGHT = '#F7F3EB';
 const THEME_COLOR_DARK = '#161412';
@@ -114,6 +121,27 @@ function setSeedDismissed(dismissed: boolean): void {
       localStorage.setItem(SEED_DISMISSED_KEY, '1');
     } else {
       localStorage.removeItem(SEED_DISMISSED_KEY);
+    }
+  } catch {
+    // ignore storage errors
+  }
+}
+
+function isCefrPackImported(): boolean {
+  try {
+    return typeof localStorage !== 'undefined' && localStorage.getItem(CEFR_PACK_KEY) === '1';
+  } catch {
+    return false;
+  }
+}
+
+function setCefrPackImported(done: boolean): void {
+  try {
+    if (typeof localStorage === 'undefined') return;
+    if (done) {
+      localStorage.setItem(CEFR_PACK_KEY, '1');
+    } else {
+      localStorage.removeItem(CEFR_PACK_KEY);
     }
   } catch {
     // ignore storage errors
@@ -152,19 +180,67 @@ function setQuizletPackImported(done: boolean): void {
   }
 }
 
-function enrichWithSeedMeta(
+const AUTO_SEEDED_IMAGE_REGEX =
+  /^https:\/\/(thumb|upload)\.wikimedia\.org\/|^https:\/\/api\.openverse\.org\/|utm_source=(en|tr)\.wikipedia\.org/i;
+const BAD_IMAGE_EXT_REGEX = /\.(svg|svg\.png|tif|tiff|pdf|djvu|gif)(\?|#|$)/i;
+
+export function shouldUpgradeSeedImage(
+  existingUrl: string | undefined,
+  seedUrl: string | undefined,
+): boolean {
+  const next = seedUrl?.trim() ?? '';
+  if (!next) return false;
+
+  const current = existingUrl?.trim() ?? '';
+  if (!current) return true;
+  if (current === next) return false;
+
+  // Never overwrite custom user uploads (data: / blob:)
+  if (/^(data|blob):/i.test(current)) return false;
+
+  // Always upgrade superseded local SVG sketches
+  if (current.startsWith('/word-images/') && current.toLowerCase().endsWith('.svg')) {
+    return true;
+  }
+
+  // Upgrade any other repo-owned /word-images/ path if seed changed
+  if (current.startsWith('/word-images/') && next.startsWith('/word-images/')) {
+    return true;
+  }
+
+  // Upgrade bad external extensions (.svg, .svg.png, .tif, .pdf, .djvu, .gif) or auto-seeded URLs
+  if (BAD_IMAGE_EXT_REGEX.test(current) || AUTO_SEEDED_IMAGE_REGEX.test(current)) {
+    return true;
+  }
+
+  return false;
+}
+
+/**
+ * Brings a card's catalog content (image, example, level...) up to date.
+ * Keeps updatedAt: sync is last-write-wins on it, so a device that was closed for a while
+ * must not look newer than progress made on another device.
+ */
+export function enrichWithSeedMeta(
   word: VocabWord,
   seed: SeedWordInput,
-  nowIso: string,
 ): VocabWord | null {
+  const seedImage = seed.imageUrl?.trim() || undefined;
   const needsLevel = !word.level && Boolean(seed.level);
   const needsWordType = !word.wordType && Boolean(seed.wordType);
-  const needsImage = !word.imageUrl && Boolean(seed.imageUrl);
+  const needsImage = shouldUpgradeSeedImage(word.imageUrl, seedImage);
   const needsMotif = !word.visualMotif && Boolean(seed.visualMotif);
   const needsPhonetic =
     (!word.phonetic || word.phonetic.includes('//')) && Boolean(seed.phonetic);
-  const needsExample = !word.exampleSentence && Boolean(seed.exampleSentence);
-  const needsExampleTr = !word.exampleTranslation && Boolean(seed.exampleTranslation);
+  // Old filler sentences are replaced together with their translation
+  const replacesTemplate =
+    Boolean(seed.exampleSentence?.trim()) &&
+    !isTemplateExample(seed.english, seed.exampleSentence) &&
+    isTemplateExample(word.english, word.exampleSentence);
+  const storedSentence = replacesTemplate ? undefined : word.exampleSentence;
+  const storedTranslation = replacesTemplate ? undefined : word.exampleTranslation;
+  const needsExample = !storedSentence && Boolean(seed.exampleSentence);
+  const needsExampleTr = !storedTranslation && Boolean(seed.exampleTranslation);
   const needsMnemonic = !word.mnemonic && Boolean(seed.mnemonic);
   if (
     !needsLevel &&
@@ -183,17 +259,48 @@ function enrichWithSeedMeta(
     ...word,
     level: word.level ?? seed.level,
     wordType: word.wordType ?? seed.wordType,
-    imageUrl: word.imageUrl ?? (seed.imageUrl?.trim() || undefined),
+    imageUrl: needsImage ? seedImage : word.imageUrl,
     visualMotif: word.visualMotif ?? seed.visualMotif,
     phonetic: needsPhonetic
       ? seed.phonetic?.trim() || undefined
       : word.phonetic,
-    exampleSentence: word.exampleSentence ?? (seed.exampleSentence?.trim() || undefined),
+    exampleSentence: storedSentence ?? (seed.exampleSentence?.trim() || undefined),
     exampleTranslation:
-      word.exampleTranslation ?? (seed.exampleTranslation?.trim() || undefined),
+      storedTranslation ?? (seed.exampleTranslation?.trim() || undefined),
     mnemonic: word.mnemonic ?? (seed.mnemonic?.trim() || undefined),
-    updatedAt: nowIso,
   };
+}
+
+const CATALOG_CONTENT_FIELDS = [
+  'level',
+  'wordType',
+  'imageUrl',
+  'visualMotif',
+  'phonetic',
+  'exampleSentence',
+  'exampleTranslation',
+  'mnemonic',
+] as const;
+
+/**
+ * Catalog updates are not pushed on their own, so the server may still return a card's old
+ * content. Updates those cards; cards that match what this device already had stay as they are.
+ */
+export function refreshSyncedCatalogContent(
+  syncedWords: VocabWord[],
+  deviceWords: readonly VocabWord[],
+): VocabWord[] {
+  const seedMap = buildSeedLookup(SEED_WORDS);
+  const deviceById = new Map(deviceWords.map((word) => [word.id, word]));
+  return syncedWords.map((word) => {
+    if (word.deletedAt) return word;
+    const onDevice = deviceById.get(word.id);
+    if (onDevice && CATALOG_CONTENT_FIELDS.every((field) => onDevice[field] === word[field])) {
+      return word;
+    }
+    const seed = seedMap.get(normalizeWordKey(word.english));
+    return (seed && enrichWithSeedMeta(word, seed)) || word;
+  });
 }
 
 function sortWordsNewestFirst(list: VocabWord[]): VocabWord[] {
@@ -232,6 +339,14 @@ function countPendingChanges(
     if (parseTimestamp(l.reviewedAt) > lastMs) pending += 1;
   }
   return pending;
+}
+
+function createCefrPackWord(input: SeedWordInput, createdIso: string): VocabWord {
+  return {
+    ...createVocabWordFromInput(input, createdIso, 'learning'),
+    id: getCefrPackWordId(input.english),
+    updatedAt: CEFR_PACK_UPDATED_AT,
+  };
 }
 
 function createVocabWordFromInput(
@@ -375,7 +490,10 @@ export function VocabProvider({ children }: { children: ReactNode }) {
                   reviewLogs?: ReviewLog[];
                   grammarProgress?: Record<string, GrammarProgress>;
                 };
-                const serverWords = Array.isArray(payload.words) ? payload.words : [];
+                const serverWords = refreshSyncedCatalogContent(
+                  Array.isArray(payload.words) ? payload.words : [],
+                  [],
+                );
                 const activeCount = serverWords.filter((w) => !w.deletedAt).length;
                 if (activeCount > 0) {
                   await putWords(serverWords);
@@ -401,21 +519,21 @@ export function VocabProvider({ children }: { children: ReactNode }) {
           if (!fetchedFromServer) {
             const baseMs = Date.now();
             const orderedSeeds = SEED_WORDS;
-            const autoSeeded = orderedSeeds.map((input, idx) =>
-              createVocabWordFromInput(
-                input,
-                new Date(baseMs - (orderedSeeds.length - idx)).toISOString(),
-                'learning',
-              ),
-            );
+            const cefrWords = new Set(CEFR_PACK_WORDS);
+            const autoSeeded = orderedSeeds.map((input, idx) => {
+              const createdIso = new Date(baseMs - (orderedSeeds.length - idx)).toISOString();
+              return cefrWords.has(input)
+                ? createCefrPackWord(input, createdIso)
+                : createVocabWordFromInput(input, createdIso, 'learning');
+            });
             await putWords(autoSeeded);
             if (!active) return;
             setQuizletPackImported(true);
+            setCefrPackImported(true);
             initialWords = autoSeeded;
           }
         } else if (storedWords.length > 0) {
           const seedMap = buildSeedLookup(SEED_WORDS);
-          const nowIso = new Date().toISOString();
           const toEnrich: VocabWord[] = [];
           const existingKeys = new Set<string>();
           const nextWords = storedWords.map((word) => {
@@ -424,7 +542,7 @@ export function VocabProvider({ children }: { children: ReactNode }) {
             if (key) existingKeys.add(key);
             const seed = seedMap.get(key);
             if (!seed) return word;
-            const enriched = enrichWithSeedMeta(word, seed, nowIso);
+            const enriched = enrichWithSeedMeta(word, seed);
             if (!enriched) return word;
             toEnrich.push(enriched);
             return enriched;
@@ -433,7 +551,9 @@ export function VocabProvider({ children }: { children: ReactNode }) {
           const toAddMissing: VocabWord[] = [];
           if (!isSeedDismissed() && !isQuizletPackImported()) {
             const baseMs = Date.now();
+            const cefrWords = new Set(CEFR_PACK_WORDS);
             const missing = SEED_WORDS.filter((item) => {
+              if (cefrWords.has(item)) return false;
               const key = normalizeWordKey(item.english);
               return Boolean(key) && !existingKeys.has(key);
             });
@@ -449,12 +569,23 @@ export function VocabProvider({ children }: { children: ReactNode }) {
             setQuizletPackImported(true);
           }
 
+          const addCefrPack = !isSeedDismissed() && !isCefrPackImported();
+          if (addCefrPack) {
+            const baseMs = Date.now();
+            selectMissingPackWords(storedWords, CEFR_PACK_WORDS).forEach((input, idx) => {
+              toAddMissing.push(
+                createCefrPackWord(input, new Date(baseMs + idx).toISOString()),
+              );
+            });
+          }
+
           const toPersist = [...toEnrich, ...toAddMissing];
           if (toPersist.length > 0) {
             await putWords(toPersist);
             if (!active) return;
             initialWords = [...toAddMissing, ...nextWords];
           }
+          if (addCefrPack) setCefrPackImported(true);
         }
 
         setAllWords(sortWordsNewestFirst(initialWords));
@@ -658,15 +789,16 @@ export function VocabProvider({ children }: { children: ReactNode }) {
           localSettingsUpdatedAt: settingsUpdatedAtRef.current,
         });
 
+        const syncedWords = refreshSyncedCatalogContent(result.mergedWords, allWordsRef.current);
         await Promise.all([
-          putWords(result.mergedWords),
+          putWords(syncedWords),
           putLogs(result.mergedLogs),
           result.mergedGrammarProgress
             ? setMeta(GRAMMAR_PROGRESS_META_KEY, result.mergedGrammarProgress)
             : Promise.resolve(),
         ]);
 
-        setAllWords(result.mergedWords);
+        setAllWords(syncedWords);
         setReviewLogs(result.mergedLogs);
         if (result.mergedGrammarProgress) {
           grammarProgressRef.current = result.mergedGrammarProgress;
@@ -743,15 +875,16 @@ export function VocabProvider({ children }: { children: ReactNode }) {
         localSettingsUpdatedAt: settingsUpdatedAtRef.current,
       });
 
+      const syncedWords = refreshSyncedCatalogContent(result.mergedWords, allWordsRef.current);
       await Promise.all([
-        putWords(result.mergedWords),
+        putWords(syncedWords),
         putLogs(result.mergedLogs),
         result.mergedGrammarProgress
           ? setMeta(GRAMMAR_PROGRESS_META_KEY, result.mergedGrammarProgress)
           : Promise.resolve(),
       ]);
 
-      setAllWords(result.mergedWords);
+      setAllWords(syncedWords);
       setReviewLogs(result.mergedLogs);
       if (result.mergedGrammarProgress) {
         grammarProgressRef.current = result.mergedGrammarProgress;
@@ -1323,7 +1456,6 @@ export function VocabProvider({ children }: { children: ReactNode }) {
       }
 
       const baseMs = Date.now();
-      const nowIso = new Date(baseMs).toISOString();
       const toAdd: VocabWord[] = [];
       const enrichedMap = new Map<string, VocabWord>();
       const seenNewKeys = new Set<string>();
@@ -1336,7 +1468,7 @@ export function VocabProvider({ children }: { children: ReactNode }) {
         const existing = existingByKey.get(key);
         if (existing) {
           if (!enrichedMap.has(existing.id)) {
-            const enriched = enrichWithSeedMeta(existing, input, nowIso);
+            const enriched = enrichWithSeedMeta(existing, input);
             if (enriched) {
               enrichedMap.set(existing.id, enriched);
             }
@@ -1475,6 +1607,7 @@ export function VocabProvider({ children }: { children: ReactNode }) {
     saveSettingsUpdatedAt(null);
     setSeedDismissed(true);
     setQuizletPackImported(false);
+    setCefrPackImported(false);
 
     setAllWords([]);
     setReviewLogs([]);
@@ -1611,8 +1744,9 @@ export function VocabProvider({ children }: { children: ReactNode }) {
       try {
         const srvRes = await postServerDeduplicate(srv);
         if (srvRes.words.length > 0) {
-          await putWords(srvRes.words);
-          setAllWords(sortWordsNewestFirst(srvRes.words));
+          const syncedWords = refreshSyncedCatalogContent(srvRes.words, allWordsRef.current);
+          await putWords(syncedWords);
+          setAllWords(sortWordsNewestFirst(syncedWords));
         }
         setLastSyncedAt(srvRes.serverTime);
         saveLastSyncedAt(srvRes.serverTime);
