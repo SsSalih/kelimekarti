@@ -423,7 +423,7 @@ export function DeckView({
     if (updated.status === 'known') {
       onToast(`“${word.english}” Öğrenilenlere aktarıldı`);
     } else {
-      onToast(`“${word.english}” Öğrenileceklere alındı`);
+      onToast(`“${word.english}” Öğrenilenlerden çıkarıldı`);
     }
   };
 
@@ -461,7 +461,7 @@ export function DeckView({
     { key: 'all', label: 'Tümü', count: counts.total, tone: 'ink' },
     {
       key: 'learning',
-      label: 'Öğrenilecekler',
+      label: 'Bilmediklerim',
       count: counts.learning,
       tone: 'terracotta',
     },

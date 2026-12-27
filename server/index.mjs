@@ -12,6 +12,8 @@ import { createWordImageService } from './wordImageService.mjs';
 
 const PORT = Number.parseInt(process.env.PORT || '8080', 10);
 const DB_PATH = path.resolve(process.cwd(), process.env.DB_PATH || './data/murekkep.db');
+/** Long enough for one paragraph of a story. */
+const MAX_TTS_CHARS = 700;
 const TTS_CACHE_DIR = path.join(path.dirname(DB_PATH), 'tts-cache');
 const DIST_DIR = path.resolve(process.cwd(), process.env.DIST_DIR || './dist');
 const API_KEY = (process.env.MUREKKEP_API_KEY || '').trim();
@@ -65,7 +67,10 @@ db.exec(`
     last_mastery_at TEXT,
     srs_interval_days INTEGER NOT NULL DEFAULT 0,
     srs_ease_factor REAL NOT NULL DEFAULT 2.5,
-    srs_repetitions INTEGER NOT NULL DEFAULT 0
+    srs_repetitions INTEGER NOT NULL DEFAULT 0,
+    learn_list_at TEXT,
+    lists_updated_at TEXT,
+    progress_updated_at TEXT
   );
 
   CREATE TABLE IF NOT EXISTS review_logs (
@@ -158,12 +163,20 @@ try {
   // Column already exists
 }
 
+for (const column of ['learn_list_at', 'lists_updated_at', 'progress_updated_at']) {
+  try {
+    db.exec(`ALTER TABLE words ADD COLUMN ${column} TEXT;`);
+  } catch {
+    // Column already exists
+  }
+}
+
 const changes = createChangeTracker(db);
 const gzip = promisify(zlib.gzip);
 
 const selectAllWordsStmt = db.prepare('SELECT * FROM words ORDER BY created_at DESC');
 const selectAllLogsStmt = db.prepare('SELECT * FROM review_logs ORDER BY reviewed_at DESC');
-const selectWordUpdatedStmt = db.prepare('SELECT updated_at FROM words WHERE id = ?');
+const selectWordUpdatedStmt = db.prepare('SELECT * FROM words WHERE id = ?');
 const countWordsStmt = db.prepare('SELECT COUNT(*) AS count FROM words WHERE deleted_at IS NULL');
 const countLogsStmt = db.prepare('SELECT COUNT(*) AS count FROM review_logs');
 const selectAllGrammarStmt = db.prepare('SELECT * FROM grammar_progress ORDER BY rule_id ASC');
@@ -199,12 +212,12 @@ const upsertWordStmt = db.prepare(`
     id, english, turkish, phonetic, example_sentence, example_translation,
     mnemonic, level, word_type, image_url, visual_motif, tags, status, strength, correct_count, wrong_count, streak,
     last_reviewed_at, next_review_at, created_at, updated_at, deleted_at, in_notebook, notebook_added_at, mastery_count, last_mastery_at,
-    srs_interval_days, srs_ease_factor, srs_repetitions
+    srs_interval_days, srs_ease_factor, srs_repetitions, learn_list_at, lists_updated_at, progress_updated_at
   ) VALUES (
     ?, ?, ?, ?, ?, ?,
     ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?,
     ?, ?, ?, ?, ?, ?, ?, ?, ?,
-    ?, ?, ?
+    ?, ?, ?, ?, ?, ?
   )
   ON CONFLICT(id) DO UPDATE SET
     english = excluded.english,
@@ -234,7 +247,10 @@ const upsertWordStmt = db.prepare(`
     last_mastery_at = excluded.last_mastery_at,
     srs_interval_days = excluded.srs_interval_days,
     srs_ease_factor = excluded.srs_ease_factor,
-    srs_repetitions = excluded.srs_repetitions
+    srs_repetitions = excluded.srs_repetitions,
+    learn_list_at = excluded.learn_list_at,
+    lists_updated_at = excluded.lists_updated_at,
+    progress_updated_at = excluded.progress_updated_at
 `);
 
 const insertLogStmt = db.prepare(`
@@ -253,6 +269,38 @@ function parseTs(value) {
   if (!value || typeof value !== 'string') return 0;
   const ms = Date.parse(value);
   return Number.isNaN(ms) ? 0 : ms;
+}
+
+const LIST_FIELDS = ['inNotebook', 'notebookAddedAt', 'learnListAt', 'listsUpdatedAt'];
+const PROGRESS_FIELDS = [
+  'status',
+  'strength',
+  'correctCount',
+  'wrongCount',
+  'streak',
+  'lastReviewedAt',
+  'nextReviewAt',
+  'masteryCount',
+  'lastMasteryAt',
+  'srsIntervalDays',
+  'srsEaseFactor',
+  'srsRepetitions',
+  'progressUpdatedAt',
+];
+
+/**
+ * Same rule as mergeWordCopies in src/lib/wordState.ts: the newer copy wins, but the user's lists
+ * and the progress come from whichever copy changed those last.
+ */
+function mergeWordCopies(a, b) {
+  const latest = (...values) => Math.max(0, ...values.map(parseTs));
+  const listsTime = (w) => latest(w.listsUpdatedAt, w.notebookAddedAt, w.learnListAt);
+  const progressTime = (w) => latest(w.progressUpdatedAt, w.lastReviewedAt, w.lastMasteryAt);
+  const [newer, older] = parseTs(a.updatedAt) > parseTs(b.updatedAt) ? [a, b] : [b, a];
+  const merged = { ...newer };
+  if (listsTime(older) > listsTime(newer)) for (const f of LIST_FIELDS) merged[f] = older[f];
+  if (progressTime(older) > progressTime(newer)) for (const f of PROGRESS_FIELDS) merged[f] = older[f];
+  return merged;
 }
 
 function rowToWord(row) {
@@ -299,6 +347,9 @@ function rowToWord(row) {
     deletedAt: row.deleted_at ?? null,
     inNotebook: Boolean(row.in_notebook),
     notebookAddedAt: row.notebook_added_at ?? null,
+    learnListAt: row.learn_list_at ?? null,
+    listsUpdatedAt: row.lists_updated_at ?? null,
+    progressUpdatedAt: row.progress_updated_at ?? null,
     masteryCount: Number.isFinite(Number(row.mastery_count)) ? Math.max(0, Number(row.mastery_count)) : 0,
     lastMasteryAt: row.last_mastery_at ?? null,
     srsIntervalDays: Number.isFinite(Number(row.srs_interval_days))
@@ -620,20 +671,33 @@ async function fetchGoogleTtsAudio(text, accent) {
   const chunks = splitTextIntoChunks(text, 180);
   if (chunks.length === 0) return null;
 
-  const buffers = [];
-  for (const chunk of chunks) {
-    const ttsUrl = `https://translate.google.com/translate_tts?ie=UTF-8&client=tw-ob&tl=${encodeURIComponent(accent)}&q=${encodeURIComponent(chunk)}`;
-    const res = await fetch(ttsUrl, {
-      headers: { 'User-Agent': 'Mozilla/5.0' },
-      signal: AbortSignal.timeout(5000),
-    });
-    if (!res.ok) return null;
-    const buf = Buffer.from(await res.arrayBuffer());
-    if (buf.length <= 200) return null;
-    buffers.push(buf);
-  }
+  const buffers = await Promise.all(
+    chunks.map(async (chunk) => {
+      const ttsUrl = `https://translate.google.com/translate_tts?ie=UTF-8&client=tw-ob&tl=${encodeURIComponent(accent)}&q=${encodeURIComponent(chunk)}`;
+      const res = await fetch(ttsUrl, {
+        headers: { 'User-Agent': 'Mozilla/5.0' },
+        signal: AbortSignal.timeout(5000),
+      });
+      if (!res.ok) return null;
+      const buf = Buffer.from(await res.arrayBuffer());
+      return buf.length > 200 ? buf : null;
+    }),
+  );
+  if (buffers.some((buf) => buf === null)) return null;
 
   return Buffer.concat(buffers);
+}
+
+/**
+ * Asks both sources at once. A human recording is nicer, but nobody should wait for it: once the
+ * spoken version is there, the recording only gets a moment longer.
+ */
+async function fetchSpeech(text, accent) {
+  const spoken = fetchGoogleTtsAudio(text, accent).catch(() => null);
+  if (!/^[a-z][a-z'-]{0,35}$/i.test(text)) return spoken;
+  const recorded = fetchDictionaryAudio(text, accent).catch(() => null);
+  const moment = spoken.then(() => new Promise((resolve) => setTimeout(resolve, 250, null)));
+  return (await Promise.race([recorded, moment])) ?? (await spoken) ?? (await recorded);
 }
 
 function sendImageBuffer(res, buffer, contentType = 'image/jpeg', source = '') {
@@ -791,7 +855,7 @@ const server = http.createServer(async (req, res) => {
 
     if (pathname === '/api/tts' && req.method === 'GET') {
       const rawText = url.searchParams.get('text') || '';
-      const cleanText = rawText.trim().replace(/\s+/g, ' ').slice(0, 240);
+      const cleanText = rawText.trim().replace(/\s+/g, ' ').slice(0, MAX_TTS_CHARS);
       if (!cleanText) {
         sendJson(res, 400, { error: 'text parametresi gerekli.' });
         return;
@@ -822,23 +886,7 @@ const server = http.createServer(async (req, res) => {
         // Cache miss
       }
 
-      let audioBuffer = null;
-
-      if (/^[a-z][a-z'-]{0,35}$/i.test(cleanText)) {
-        try {
-          audioBuffer = await fetchDictionaryAudio(cleanText, accent);
-        } catch {
-          audioBuffer = null;
-        }
-      }
-
-      if (!audioBuffer) {
-        try {
-          audioBuffer = await fetchGoogleTtsAudio(cleanText, accent);
-        } catch {
-          audioBuffer = null;
-        }
-      }
+      const audioBuffer = await fetchSpeech(cleanText, accent);
 
       if (!audioBuffer) {
         sendJson(res, 503, { error: 'TTS kaynağına ulaşılamadı.' });
@@ -932,11 +980,15 @@ const server = http.createServer(async (req, res) => {
             last_reviewed_at = ?,
             in_notebook = ?,
             notebook_added_at = ?,
+            learn_list_at = ?,
+            lists_updated_at = ?,
+            progress_updated_at = ?,
             updated_at = ?
           WHERE id = ?
         `);
 
-        for (const w of incomingWords) {
+        for (const sent of incomingWords) {
+          let w = sent;
           if (!w || typeof w.id !== 'string' || !w.id.trim()) continue;
           if (typeof w.english !== 'string' || typeof w.turkish !== 'string') continue;
 
@@ -978,12 +1030,12 @@ const server = http.createServer(async (req, res) => {
                   : VALID_STATUSES.has(w.status)
                     ? w.status
                     : sameWord.status;
-              const nextInNotebook =
+              const nextInNotebook = sameWord.in_notebook || w.inNotebook ? 1 : 0;
+              const nextLearnListAt =
                 nextStatus === 'known'
-                  ? 0
-                  : sameWord.in_notebook || w.inNotebook
-                    ? 1
-                    : 0;
+                  ? null
+                  : sameWord.learn_list_at ||
+                    (typeof w.learnListAt === 'string' ? w.learnListAt : null);
               const nextNotebookAt =
                 nextInNotebook === 1
                   ? sameWord.notebook_added_at ||
@@ -1001,6 +1053,9 @@ const server = http.createServer(async (req, res) => {
                 sameWord.last_reviewed_at || (typeof w.lastReviewedAt === 'string' ? w.lastReviewedAt : null),
                 nextInNotebook,
                 nextNotebookAt,
+                nextLearnListAt,
+                nowIso,
+                nowIso,
                 incomingUpdatedAt,
                 sameWord.id,
               );
@@ -1008,7 +1063,19 @@ const server = http.createServer(async (req, res) => {
             }
           }
 
-          if (!existing || parseTs(incomingUpdatedAt) > parseTs(existing.updated_at)) {
+          const stored = existing ? rowToWord(existing) : null;
+          const incoming = { ...w, updatedAt: incomingUpdatedAt };
+          if (stored) w = mergeWordCopies(incoming, stored);
+          const listsOrProgressChanged =
+            stored &&
+            [...LIST_FIELDS, ...PROGRESS_FIELDS].some((f) => (w[f] ?? null) !== (stored[f] ?? null));
+
+          if (
+            !stored ||
+            parseTs(incomingUpdatedAt) > parseTs(stored.updatedAt) ||
+            listsOrProgressChanged
+          ) {
+            const rowUpdatedAt = stored ? w.updatedAt : incomingUpdatedAt;
             const tagsJson = JSON.stringify(
               Array.isArray(w.tags) ? w.tags.filter((t) => typeof t === 'string') : [],
             );
@@ -1016,9 +1083,9 @@ const server = http.createServer(async (req, res) => {
             const createdAt =
               typeof w.createdAt === 'string' && parseTs(w.createdAt) > 0
                 ? w.createdAt
-                : incomingUpdatedAt;
+                : rowUpdatedAt;
             const enKey = w.english.trim().toLowerCase().replace(/\s+/g, ' ');
-            const finalInNotebook = status === 'known' ? 0 : w.inNotebook ? 1 : 0;
+            const finalInNotebook = w.inNotebook ? 1 : 0;
             const finalNotebookAt =
               finalInNotebook === 1 && typeof w.notebookAddedAt === 'string'
                 ? w.notebookAddedAt
@@ -1049,7 +1116,7 @@ const server = http.createServer(async (req, res) => {
               typeof w.lastReviewedAt === 'string' ? w.lastReviewedAt : null,
               typeof w.nextReviewAt === 'string' ? w.nextReviewAt : null,
               createdAt,
-              incomingUpdatedAt,
+              rowUpdatedAt,
               typeof w.deletedAt === 'string' ? w.deletedAt : null,
               finalInNotebook,
               finalNotebookAt,
@@ -1058,6 +1125,9 @@ const server = http.createServer(async (req, res) => {
               Number.isFinite(Number(w.srsIntervalDays)) ? Math.max(0, Math.round(Number(w.srsIntervalDays))) : 0,
               Number.isFinite(Number(w.srsEaseFactor)) ? Number(w.srsEaseFactor) : 2.5,
               Number.isFinite(Number(w.srsRepetitions)) ? Math.max(0, Math.round(Number(w.srsRepetitions))) : 0,
+              typeof w.learnListAt === 'string' && status !== 'known' ? w.learnListAt : null,
+              typeof w.listsUpdatedAt === 'string' ? w.listsUpdatedAt : null,
+              typeof w.progressUpdatedAt === 'string' ? w.progressUpdatedAt : null,
             );
             if (!w.deletedAt && enKey) {
               existingActiveByKey.set(enKey, {
@@ -1073,6 +1143,7 @@ const server = http.createServer(async (req, res) => {
                 last_reviewed_at: typeof w.lastReviewedAt === 'string' ? w.lastReviewedAt : null,
                 in_notebook: finalInNotebook,
                 notebook_added_at: finalNotebookAt,
+                learn_list_at: typeof w.learnListAt === 'string' ? w.learnListAt : null,
               });
             }
           }
@@ -1200,6 +1271,8 @@ const server = http.createServer(async (req, res) => {
             tags = ?,
             in_notebook = ?,
             notebook_added_at = ?,
+            learn_list_at = ?,
+            lists_updated_at = ?,
             image_url = ?,
             visual_motif = ?,
             example_sentence = ?,
@@ -1238,6 +1311,7 @@ const server = http.createServer(async (req, res) => {
           const tagSet = new Set(tagsArr);
           let inNotebook = Boolean(winner.in_notebook);
           let notebookAddedAt = winner.notebook_added_at || null;
+          let learnListAt = winner.learn_list_at || null;
           let imageUrl = winner.image_url || null;
           let visualMotif = winner.visual_motif || null;
           let exampleSentence = winner.example_sentence || null;
@@ -1274,6 +1348,10 @@ const server = http.createServer(async (req, res) => {
                 notebookAddedAt = loser.notebook_added_at;
                 changedWinner = true;
               }
+            }
+            if (loser.learn_list_at && !learnListAt && winner.status !== 'known') {
+              learnListAt = loser.learn_list_at;
+              changedWinner = true;
             }
             if (!imageUrl && loser.image_url) {
               imageUrl = loser.image_url;
@@ -1317,6 +1395,8 @@ const server = http.createServer(async (req, res) => {
               JSON.stringify(Array.from(tagSet)),
               inNotebook ? 1 : 0,
               notebookAddedAt,
+              learnListAt,
+              nowIso,
               imageUrl,
               visualMotif,
               exampleSentence,

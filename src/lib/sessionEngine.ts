@@ -1,6 +1,7 @@
 import type { VocabWord, WordLevel, WordType } from '../types/vocab';
 import { isNeedsRefresh } from './decay';
 import { isSrsDue } from './srs';
+import { isToLearn } from './wordState';
 
 export type ReviewDeckFilter =
   | 'all'
@@ -8,6 +9,7 @@ export type ReviewDeckFilter =
   | 'leech'
   | 'notebook'
   | 'learning'
+  | 'tolearn'
   | 'known'
   | 'decay'
   | 'new';
@@ -86,6 +88,9 @@ export function buildReviewQueue(
       break;
     case 'learning':
       filtered = active.filter((w) => w.status === 'learning');
+      break;
+    case 'tolearn':
+      filtered = active.filter(isToLearn);
       break;
     case 'known':
       filtered = active.filter((w) => w.status === 'known');

@@ -65,9 +65,12 @@ import {
   buildCloze,
   buildStudiedQueue,
   evaluateClozeAnswer,
+  getWrongLanguageNotice,
   evaluateSentenceAnswer,
   isStudiedWord,
+  pickScopedIds,
   planExerciseTypes,
+  planLearnSession,
   repeatQueue,
   sentenceTiles,
   shuffleTiles,
@@ -81,7 +84,8 @@ import {
   listenEnglishOnce,
 } from '../lib/speechRecognition';
 import type { RecordReviewOutcome, SrsBaseSnapshot } from '../types/contracts';
-import { speakEnglish } from '../lib/tts';
+import { preloadSpeech, speakEnglish } from '../lib/tts';
+import { isToLearn } from '../lib/wordState';
 import {
   playCardFlip,
   playStampCorrect,
@@ -105,6 +109,8 @@ interface ReviewViewProps {
   initialWordType?: WordType | 'all';
   initialUnitWordIds?: string[];
   initialUnitLabel?: string;
+  /** Words from the to-learn list: asked in rounds until they count as learned. */
+  drill?: boolean;
   onAddClick: () => void;
   onToast: (msg: string) => void;
 }
@@ -133,6 +139,8 @@ const SESSION_LIMITS = [10, 20, 30, 50, 100] as const;
 const REPEAT_OPTIONS = [1, 2, 3] as const;
 const MATCH_PAIRS_PER_ROUND = 6;
 const MIN_MATCH_WORDS = 3;
+/** Words per to-learn session; each comes up to three times. */
+const DRILL_WORDS = 10;
 
 /** One-tap tests over the words the user has already answered correctly. */
 const STUDIED_TESTS: readonly PracticeExerciseType[] = [
@@ -180,7 +188,8 @@ const DECK_FILTERS: Array<{ id: ReviewDeckFilter; label: string }> = [
   { id: 'due', label: 'Zamanı Gelenler (SRS)' },
   { id: 'leech', label: 'Zorlanılanlar' },
   { id: 'notebook', label: 'Kelime Defterim' },
-  { id: 'learning', label: 'Öğrenilecekler' },
+  { id: 'tolearn', label: 'Öğrenilecekler' },
+  { id: 'learning', label: 'Bilmediklerim' },
   { id: 'known', label: 'Öğrenilenler' },
   { id: 'decay', label: 'Solanlar' },
   { id: 'new', label: 'Yeni' },
@@ -204,12 +213,162 @@ function writeSprintBest(score: number, durationSec: number): void {
   }
 }
 
+const SCOPED_TESTS: readonly PracticeExerciseType[] = [
+  'mcq',
+  'en_to_tr',
+  'tr_to_en',
+  'match',
+  'dictation',
+  'cloze_choice',
+  'sentence_order',
+  'speaking',
+];
+
+const chipClass = (active: boolean) =>
+  `min-h-9 rounded-full border px-3 text-xs font-semibold transition-all active:scale-95 ${
+    active
+      ? 'border-ink bg-ink text-surface shadow-sm'
+      : 'border-border bg-surface-elevated text-ink-muted hover:border-ink/35 hover:text-ink'
+  }`;
+
+/** Start page for a chosen set of words: nothing on it leads to any other word. */
+function ScopedStart({
+  label,
+  count,
+  limit,
+  drillCount,
+  repeatCount,
+  onRepeatCount,
+  onLimit,
+  onStartDrill,
+  onStart,
+  onClear,
+}: {
+  label: string;
+  count: number;
+  limit: number;
+  /** Words left to learn, or null when this is not the to-learn list. */
+  drillCount: number | null;
+  repeatCount: number;
+  onRepeatCount: (times: number) => void;
+  onLimit: (limit: number) => void;
+  onStartDrill: () => void;
+  onStart: (type: PracticeExerciseType) => void;
+  onClear: () => void;
+}) {
+  const asked = limit > 0 ? Math.min(limit, count) : count;
+  return (
+    <section className="paper-card space-y-4 rounded-2xl p-4 sm:p-5">
+      <div>
+        <h2 className="font-serif text-2xl font-semibold text-ink">{label}</h2>
+        <p className="mt-1 text-xs leading-relaxed text-ink-muted">
+          {drillCount !== null
+            ? `Öğrenilecek ${drillCount} kelime kaldı. Her kelime önce seçmeli, sonra cümlede, sonra yazarak sorulur; 3 doğruda Öğrendiklerim’e geçer.`
+            : `Yalnızca bu ${count} kelime sorulur.`}
+        </p>
+      </div>
+
+      {drillCount !== null && (
+        <button
+          type="button"
+          disabled={drillCount === 0}
+          onClick={onStartDrill}
+          className="inline-flex min-h-12 w-full items-center justify-center gap-2 rounded-xl bg-amber px-4 text-sm font-semibold text-surface shadow-sm active:scale-[0.99] disabled:opacity-45"
+        >
+          <Compass className="h-4 w-4" aria-hidden="true" />
+          {drillCount === 0
+            ? 'Hepsini öğrendin'
+            : `Öğrenmeye Başla (${Math.min(DRILL_WORDS, drillCount)} kelime)`}
+        </button>
+      )}
+
+      <button
+        type="button"
+        disabled={count === 0}
+        onClick={() => onStart('mixed')}
+        className={`inline-flex min-h-12 w-full items-center justify-center gap-2 rounded-xl px-4 text-sm font-semibold active:scale-[0.99] disabled:opacity-45 ${
+          drillCount === null
+            ? 'bg-emerald text-surface shadow-sm'
+            : 'border border-border bg-surface-elevated text-ink'
+        }`}
+      >
+        <Shuffle className="h-4 w-4" aria-hidden="true" />
+        Karışık Test ({asked}{repeatCount > 1 ? ` × ${repeatCount}` : ''})
+      </button>
+
+      <div className="grid grid-cols-2 gap-1.5 sm:grid-cols-4">
+        {SCOPED_TESTS.map((type) => (
+          <button
+            key={type}
+            type="button"
+            disabled={count === 0}
+            title={PRACTICE_TYPE_META[type].description}
+            onClick={() => onStart(type)}
+            className="min-h-11 rounded-xl border border-border bg-surface-elevated px-2 text-xs font-semibold text-ink transition-colors hover:border-ink/40 disabled:opacity-45"
+          >
+            {PRACTICE_TYPE_META[type].shortLabel}
+          </button>
+        ))}
+      </div>
+
+      <div className="space-y-2.5 border-t border-border/70 pt-3.5">
+        <div className="flex flex-wrap items-center justify-between gap-2" role="group" aria-label="Kelime başına tekrar">
+          <span className="text-xs text-ink-muted">Her kelime kaç kez sorulsun?</span>
+          <span className="flex gap-1.5">
+            {REPEAT_OPTIONS.map((times) => (
+              <button
+                key={times}
+                type="button"
+                aria-pressed={repeatCount === times}
+                onClick={() => onRepeatCount(times)}
+                className={chipClass(repeatCount === times)}
+              >
+                {times} kez
+              </button>
+            ))}
+          </span>
+        </div>
+        {count > SESSION_LIMITS[0] && (
+          <div className="flex flex-wrap items-center justify-between gap-2" role="group" aria-label="Seans uzunluğu">
+            <span className="text-xs text-ink-muted">Kaç kelime?</span>
+            <span className="flex flex-wrap gap-1.5">
+              {[...SESSION_LIMITS.filter((value) => value < count), 0].map((value) => {
+                const active = value === 0 ? asked === count : value === limit;
+                return (
+                  <button
+                    key={value}
+                    type="button"
+                    aria-pressed={active}
+                    onClick={() => onLimit(value)}
+                    className={chipClass(active)}
+                  >
+                    {value === 0 ? `Hepsi (${count})` : value}
+                  </button>
+                );
+              })}
+            </span>
+          </div>
+        )}
+      </div>
+
+      <button
+        type="button"
+        onClick={onClear}
+        className="min-h-11 w-full text-xs font-semibold text-ink-muted underline-offset-4 hover:text-ink hover:underline"
+      >
+        Tüm tekrar seçeneklerini göster
+      </button>
+    </section>
+  );
+}
+
 export function ReviewView({
   initialFilter = 'all',
   initialLevel = 'all',
   initialWordType = 'all',
   initialUnitWordIds,
   initialUnitLabel,
+  drill = false,
   onAddClick,
   onToast,
 }: ReviewViewProps) {
@@ -230,7 +389,9 @@ export function ReviewView({
   const [selectedFilter, setSelectedFilter] = useState<ReviewDeckFilter>(initialFilter);
   const [selectedLevel, setSelectedLevel] = useState<WordLevel | 'all'>(initialLevel);
   const [selectedWordType, setSelectedWordType] = useState<WordType | 'all'>(initialWordType);
-  const [selectedType, setSelectedType] = useState<PracticeExerciseType>('en_to_tr');
+  const [selectedType, setSelectedType] = useState<PracticeExerciseType>(
+    initialUnitWordIds ? 'mixed' : 'en_to_tr',
+  );
   const [selectedMcqId, setSelectedMcqId] = useState<string | null>(null);
   const [matchSessionKey, setMatchSessionKey] = useState(0);
   const [sessionLimit, setSessionLimit] = useState<number>(
@@ -238,6 +399,7 @@ export function ReviewView({
   );
   const [repeatCount, setRepeatCount] = useState<number>(1);
   const [isStudiedSession, setIsStudiedSession] = useState(false);
+  const [isDrillSession, setIsDrillSession] = useState(false);
   const matchedOnceRef = useRef<Set<string>>(new Set());
   const [unitWordIds, setUnitWordIds] = useState<string[] | null>(
     initialUnitWordIds && initialUnitWordIds.length > 0 ? initialUnitWordIds : null,
@@ -281,6 +443,11 @@ export function ReviewView({
   const [practiceOnly, setPracticeOnly] = useState(false);
   const [retryCounts, setRetryCounts] = useState<Record<string, number>>({});
   const [inputValue, setInputValue] = useState('');
+  const [languageNotice, setLanguageNotice] = useState<{
+    index: number;
+    input: string;
+    text: string;
+  } | null>(null);
   const [hintStep, setHintStep] = useState(0);
   const [verdict, setVerdict] = useState<EvaluationOutcome | null>(null);
   const [lastReviewMeta, setLastReviewMeta] = useState<RecordReviewOutcome | null>(null);
@@ -332,6 +499,7 @@ export function ReviewView({
       if (filter === 'leech') return w.wrongCount >= 1;
       if (filter === 'notebook') return Boolean(w.inNotebook);
       if (filter === 'learning') return w.status === 'learning';
+      if (filter === 'tolearn') return isToLearn(w);
       if (filter === 'known') return w.status === 'known';
       if (filter === 'decay') return isNeedsRefresh(w, settings.decayHalfLifeDays);
       if (filter === 'new') return w.status === 'new';
@@ -367,6 +535,7 @@ export function ReviewView({
     let leech = 0;
     let notebook = 0;
     let learning = 0;
+    let tolearn = 0;
     let known = 0;
     let decay = 0;
     let freshNew = 0;
@@ -374,6 +543,7 @@ export function ReviewView({
       if (isSrsDue(w)) due += 1;
       if (w.wrongCount >= 1) leech += 1;
       if (w.inNotebook) notebook += 1;
+      if (isToLearn(w)) tolearn += 1;
       if (w.status === 'learning') learning += 1;
       else if (w.status === 'known') {
         known += 1;
@@ -388,6 +558,7 @@ export function ReviewView({
       leech,
       notebook,
       learning,
+      tolearn,
       known,
       decay,
       new: freshNew,
@@ -493,6 +664,7 @@ export function ReviewView({
       customIds?: string[],
       overrideFilter?: ReviewDeckFilter,
       overrideType?: PracticeExerciseType,
+      plannedTypes?: PracticeExerciseType[],
     ) => {
       const type = overrideType ?? selectedType;
       const isMatch = MATCH_TYPES.has(type);
@@ -505,26 +677,24 @@ export function ReviewView({
         overrideFilter ?? (uiMode === 'decay_refresh' ? 'decay' : selectedFilter);
       const rawIds =
         customIds ??
-        (unitWordIds && unitWordIds.length > 0
-          ? unitWordIds.filter((id) => wordMap.has(id))
-          : buildStructuredLearningQueue(reviewableWords, {
+        buildStructuredLearningQueue(reviewableWords, {
               filter: targetFilter,
               level: selectedLevel,
               wordType: selectedWordType,
               baseHalfLifeDays: settings.decayHalfLifeDays,
               limit: limit > 0 ? limit : undefined,
-            }));
+            });
       if (rawIds.length === 0) {
         onToast('Bu filtrede çalışılacak kelime bulunamadı');
         return;
       }
       // The matching board repeats its own rounds
-      const ids = isMatch ? rawIds : repeatQueue(rawIds, repeatCount);
+      const ids = isMatch || plannedTypes ? rawIds : repeatQueue(rawIds, repeatCount);
       const queueWords = ids
         .map((id) => wordMap.get(id))
         .filter((w): w is VocabWord => Boolean(w));
       setSelectedType(type);
-      setCardTypes(planExerciseTypes(queueWords, type));
+      setCardTypes(plannedTypes ?? planExerciseTypes(queueWords, type));
       setIsStudiedSession(false);
       setPracticeOnly(false);
       matchedOnceRef.current = new Set();
@@ -561,7 +731,6 @@ export function ReviewView({
       sessionLimit,
       selectedType,
       repeatCount,
-      unitWordIds,
       wordMap,
       reviewableWords,
       settings.decayHalfLifeDays,
@@ -583,8 +752,42 @@ export function ReviewView({
     setIsStudiedSession(true);
   };
 
+  const scopedWords = useMemo(
+    () =>
+      (unitWordIds ?? [])
+        .map((id) => wordMap.get(id))
+        .filter((w): w is VocabWord => Boolean(w)),
+    [unitWordIds, wordMap],
+  );
+  /** What is still on the list, so a second round leaves out words that were just learned. */
+  const drillWords = drill ? scopedWords.filter(isToLearn) : [];
+
+  /** Asks only the words this page was opened with. */
+  const startScopedSession = (type: PracticeExerciseType) => {
+    if (MATCH_TYPES.has(type) && scopedWords.length < MIN_MATCH_WORDS) {
+      onToast(`Eşleştirme için en az ${MIN_MATCH_WORDS} kelime gerekli`);
+      return;
+    }
+    startSession(pickScopedIds(scopedWords, sessionLimit), 'all', type);
+    setIsDrillSession(false);
+  };
+
+  const startDrillSession = () => {
+    if (drillWords.length === 0) {
+      onToast('Bu gruptaki kelimelerin hepsini öğrendin');
+      return;
+    }
+    const plan = planLearnSession(drillWords, DRILL_WORDS);
+    startSession(plan.ids, 'all', 'mixed', plan.types);
+    setIsDrillSession(true);
+  };
+
   const restartSession = () => {
-    if (isStudiedSession) startStudiedSession(selectedType);
+    if (unitWordIds) {
+      if (isDrillSession && drillWords.length === 0) setSessionPhase('idle');
+      else if (isDrillSession) startDrillSession();
+      else startScopedSession(selectedType);
+    } else if (isStudiedSession) startStudiedSession(selectedType);
     else startSession();
   };
 
@@ -608,6 +811,20 @@ export function ReviewView({
     });
     startSession(ids, 'learning');
   }, [roadmap, reviewableWords, settings.decayHalfLifeDays, startSession, onToast]);
+
+  // Fetch what the next cards may say, so it plays at once when they come up
+  useEffect(() => {
+    if (sessionPhase !== 'active') return;
+    const texts = queue.slice(currentIndex, currentIndex + 5).flatMap((id, offset) => {
+      const word = wordMap.get(id);
+      if (!word) return [];
+      const type = cardTypes[currentIndex + offset];
+      return SENTENCE_TYPES.has(type) ? [word.exampleSentence ?? '', word.english] : [word.english];
+    });
+    preloadSpeech(texts, settings.ttsAccent);
+    // Only a new card changes what comes next, not the progress saved on the words
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [sessionPhase, currentIndex, queue, cardTypes, settings.ttsAccent]);
 
   // Auto-play TTS & focus input on new active card
   useEffect(() => {
@@ -638,6 +855,11 @@ export function ReviewView({
     settings.ttsRate,
     settings.ttsAccent,
   ]);
+
+  const activeLanguageNotice =
+    languageNotice?.index === currentIndex && languageNotice.input === inputValue
+      ? languageNotice.text
+      : null;
 
   const handleNextCard = useCallback(() => {
     playCardFlip(settings.soundEffects);
@@ -738,6 +960,15 @@ export function ReviewView({
         inputRef.current?.focus();
         return;
       }
+      if (!forceSkip && !mcqChoice && outcome.result === 'wrong') {
+        const text = getWrongLanguageNotice(rawAnswer, currentWord, practiceType);
+        if (text) {
+          setInputValue(rawAnswer);
+          setLanguageNotice({ index: currentIndex, input: rawAnswer, text });
+          inputRef.current?.select();
+          return;
+        }
+      }
       if (mcqChoice) {
         setSelectedMcqId(mcqChoice.id);
         setInputValue(mcqChoice.label);
@@ -756,7 +987,7 @@ export function ReviewView({
       // Repeats within a session must not stretch the review interval again, and a slip in a
       // whole sentence must not send a learned word back to the start.
       const isRepeat = !currentIsSticky && queue.indexOf(currentWord.id) < currentIndex;
-      const countsAsPractice = isCorrect ? isRepeat : isSentenceTarget;
+      const countsAsPractice = isCorrect ? isRepeat && !isToLearn(currentWord) : isSentenceTarget;
       setPracticeOnly(countsAsPractice);
       if (countsAsPractice) {
         setSummary((prev) => ({
@@ -795,6 +1026,7 @@ export function ReviewView({
         hintCount: hintStep,
         responseMs,
         isStickyRetry: currentIsSticky,
+        isRepeat,
       });
       setLastReviewMeta(outcomeMeta);
       setSelectedSrsRating(
@@ -1193,6 +1425,7 @@ export function ReviewView({
       </header>
 
       {/* Mode Switcher */}
+      {!unitWordIds && (
       <div className="grid grid-cols-3 gap-1 rounded-2xl border border-border bg-surface-elevated p-1">
         {(
           [
@@ -1233,41 +1466,28 @@ export function ReviewView({
         })}
       </div>
 
+      )}
+
       {/* ================== CLASSIC & DECAY REFRESH ================== */}
-      {uiMode !== 'sprint' && sessionPhase === 'idle' && (
+      {unitWordIds && sessionPhase === 'idle' && (
+        <ScopedStart
+          label={unitLabel ?? 'Seçili kelimeler'}
+          count={scopedWords.length}
+          limit={sessionLimit}
+          drillCount={drill ? drillWords.length : null}
+          repeatCount={repeatCount}
+          onRepeatCount={setRepeatCount}
+          onLimit={setSessionLimit}
+          onStartDrill={startDrillSession}
+          onStart={startScopedSession}
+          onClear={() => {
+            setUnitWordIds(null);
+            setUnitLabel(null);
+          }}
+        />
+      )}
+      {!unitWordIds && uiMode !== 'sprint' && sessionPhase === 'idle' && (
         <div className="space-y-4">
-        {unitWordIds && unitWordIds.length > 0 && unitLabel && (
-          <section className="rounded-2xl border-2 border-emerald/55 bg-[var(--emerald-soft)] p-4 space-y-3">
-            <div className="flex flex-wrap items-center justify-between gap-2">
-              <div>
-                <p className="font-mono text-[10px] font-semibold uppercase tracking-[0.14em] text-emerald">
-                  Seçili Ünite Modu
-                </p>
-                <h2 className="font-serif text-xl font-semibold text-ink">
-                  {unitLabel} · {unitWordIds.length} kelime
-                </h2>
-              </div>
-              <button
-                type="button"
-                onClick={() => {
-                  setUnitWordIds(null);
-                  setUnitLabel(null);
-                }}
-                className="rounded-full border border-border bg-surface px-3 py-1 text-xs font-semibold text-ink-muted hover:text-ink"
-              >
-                Filtreyi Kaldır
-              </button>
-            </div>
-            <button
-              type="button"
-              onClick={() => startSession(unitWordIds.filter((id) => wordMap.has(id)), 'all')}
-              className="inline-flex w-full items-center justify-center gap-2 rounded-xl bg-emerald px-4 py-3 text-sm font-semibold text-surface shadow-sm transition-opacity hover:opacity-95"
-            >
-              <Compass className="h-4 w-4" />
-              <span>{unitLabel} Ünitesini Başlat ({unitWordIds.length} kelime)</span>
-            </button>
-          </section>
-        )}
         {uiMode === 'classic' && (
           <section className="paper-card rounded-2xl p-4 sm:p-5 space-y-3">
             <div>
@@ -2241,6 +2461,15 @@ export function ReviewView({
                     </form>
                   )}
 
+                  {activeLanguageNotice && (
+                    <p
+                      role="status"
+                      className="mt-3 rounded-xl border border-amber/35 bg-[var(--amber-soft)] px-3 py-2 text-center text-sm font-medium text-ink"
+                    >
+                      {activeLanguageNotice}
+                    </p>
+                  )}
+
                   {/* Secondary helper actions */}
                   <div className="mt-3 flex items-center justify-between gap-2">
                     {maxHintStep > 0 ? (
@@ -2292,7 +2521,7 @@ export function ReviewView({
                                   <span>{verdict.result === 'close' ? 'YAKIN DOĞRU' : 'DOĞRU'}</span>
                                 </div>
                                 <span className="text-[11px] font-medium text-ink-muted">
-                                  Seans içi tekrar, sayaç ilk doğru cevapta ilerlemişti.
+                                  Seans içi tekrar, sayaç daha önce ilerlemişti.
                                 </span>
                               </>
                             ) : lastReviewMeta?.movedToKnown ? (
@@ -2334,7 +2563,7 @@ export function ReviewView({
                                       : `Öğrenilenlere geçmek için ${Math.max(
                                           1,
                                           MASTERY_TARGET_COUNT - (lastReviewMeta?.masteryCount ?? 0)
-                                        )} farklı zamanlı doğru cevap daha.`}
+                                        )} ${isDrillSession ? '' : 'farklı zamanlı '}doğru cevap daha.`}
                                 </span>
                                 <button
                                   type="button"
@@ -2359,7 +2588,7 @@ export function ReviewView({
                           <>
                             <div className="animate-stamp-pop inline-flex max-w-full flex-wrap items-center justify-center gap-1.5 rounded-xl border-2 border-terracotta bg-[var(--terracotta-soft)] px-3.5 py-1.5 text-center font-mono text-xs font-bold leading-snug tracking-[0.08em] text-terracotta">
                               <X className="h-4 w-4 shrink-0" />
-                              <span>{practiceOnly ? 'YANLIŞ' : 'ÖĞRENİLECEKLERE EKLENDİ'}</span>
+                              <span>{!practiceOnly && isToLearn(currentWord) ? 'YANLIŞ · ÖĞRENİLECEKLERDE' : 'YANLIŞ'}</span>
                             </div>
                             {practiceOnly && (
                               <span className="text-[11px] font-medium text-ink-muted">
@@ -2382,7 +2611,13 @@ export function ReviewView({
                         {currentWord.level && (
                           <LevelBadge level={currentWord.level} size="sm" />
                         )}
-                        <span className="font-serif text-lg text-ink-muted">
+                        <span
+                          className={
+                            ENGLISH_ANSWER_TYPES.has(practiceType)
+                              ? 'font-serif text-3xl font-semibold leading-snug text-ink'
+                              : 'font-serif text-lg text-ink-muted'
+                          }
+                        >
                           {currentWord.english}
                         </span>
                         <button
@@ -2399,7 +2634,13 @@ export function ReviewView({
                           <Volume2 className="h-3.5 w-3.5" />
                         </button>
                       </div>
-                      <p className="mt-1.5 font-serif text-3xl font-semibold leading-snug text-ink">
+                      <p
+                        className={
+                          ENGLISH_ANSWER_TYPES.has(practiceType)
+                            ? 'mt-1.5 font-serif text-lg text-ink-muted'
+                            : 'mt-1.5 font-serif text-3xl font-semibold leading-snug text-ink'
+                        }
+                      >
                         {currentWord.turkish}
                       </p>
 

@@ -12,6 +12,7 @@ import {
   isGrammarNeedsRefresh,
 } from '../grammarEngine';
 import { buildBackupJson, parseBackupJson } from '../sync';
+import { EXTRA_RULE_IDS, sentenceWords } from '../grammarExtras';
 import { splitHighlights } from '../highlight';
 import { WORD_LEVELS, getLevelOrder, isWordLevel } from '../levels';
 import { DEFAULT_SETTINGS } from '../../types/contracts';
@@ -19,6 +20,18 @@ import type { GrammarProgress } from '../../types/grammar';
 
 const MS_PER_DAY = 86_400_000;
 const NOW = Date.parse('2026-12-25T12:00:00Z');
+
+describe('grammar reinforcement', () => {
+  it('adds examples, questions and sentence building to every lesson', () => {
+    expect([...EXTRA_RULE_IDS].sort()).toEqual(GRAMMAR_RULES.map((rule) => rule.id).sort());
+    for (const rule of GRAMMAR_RULES) {
+      expect(rule.examples.length, rule.id).toBeGreaterThanOrEqual(10);
+      expect(rule.exercises.filter((ex) => ex.kind === 'order').length, rule.id).toBeGreaterThanOrEqual(3);
+      const asked = rule.exercises.filter((ex) => ex.sentence).map((ex) => ex.sentence);
+      expect(new Set(asked).size, rule.id).toBe(asked.length);
+    }
+  });
+});
 
 describe('GRAMMAR_RULES curriculum integrity', () => {
   it('is ordered from A1 to C2 with no gaps, and covers every level and topic', () => {
@@ -108,6 +121,9 @@ describe('GRAMMAR_RULES curriculum integrity', () => {
         expect(ex.explanation.trim().length).toBeGreaterThan(0);
         if (ex.kind === 'fill') {
           fillCount += 1;
+        } else if (ex.kind === 'order') {
+          const tiles = sentenceWords(ex.answer).join(' ');
+          expect(evaluateGrammarExercise(ex, tiles).correct).toBe(true);
         } else {
           expect(ex.options && ex.options.length >= 2).toBe(true);
           expect(ex.options).toContain(ex.answer);

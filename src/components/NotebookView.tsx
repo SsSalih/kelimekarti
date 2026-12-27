@@ -1,6 +1,5 @@
 import { useMemo, useState } from 'react';
 import {
-  BookCheck,
   BookmarkCheck,
   BookOpen,
   Folder,
@@ -11,14 +10,14 @@ import {
   Shuffle,
   X,
 } from 'lucide-react';
-import type { VocabWord, WordLevel, WordType } from '../types/vocab';
-import type { ReviewDeckFilter } from '../lib/sessionEngine';
+import type { VocabWord, WordLevel } from '../types/vocab';
 import { shuffleArray } from '../lib/sessionEngine';
 import { LEVEL_META, WORD_LEVELS, WORD_TYPE_META } from '../lib/levels';
 import { isNeedsRefresh } from '../lib/decay';
 import { parseTimestamp } from '../lib/sync';
 import { useVocab } from '../context/VocabContext';
 import { FlashCard3D } from './FlashCard3D';
+import { ListSwitcher, type WordListId } from './ListSwitcher';
 
 type NotebookChipFilter = 'all' | 'learning' | 'known' | 'decay';
 type LevelFilter = 'all' | WordLevel;
@@ -26,22 +25,18 @@ type LevelFilter = 'all' | WordLevel;
 export interface NotebookViewProps {
   onAddClick: () => void;
   onEditWord: (word: VocabWord) => void;
-  onStartReview: (
-    filter: ReviewDeckFilter,
-    level?: WordLevel | 'all',
-    wordType?: WordType | 'all',
-  ) => void;
+  onStudy: (words: readonly VocabWord[], label: string) => void;
   onBrowseAll: () => void;
-  onOpenLearned?: () => void;
+  onOpenList: (list: WordListId) => void;
   onToast: (msg: string) => void;
 }
 
 export function NotebookView({
   onAddClick,
   onEditWord,
-  onStartReview,
+  onStudy,
   onBrowseAll,
-  onOpenLearned,
+  onOpenList,
   onToast,
 }: NotebookViewProps) {
   const { words, settings, deleteWord, toggleNotebook, toggleWordKnown, updateSettings } = useVocab();
@@ -55,14 +50,9 @@ export function NotebookView({
 
   const customFolders = settings.customFolders ?? [];
 
-  const knownCount = useMemo(
-    () => words.filter((w) => w.status === 'known').length,
-    [words],
-  );
-
   const notebookWords = useMemo(() => {
     return words
-      .filter((w) => Boolean(w.inNotebook) && w.status !== 'known')
+      .filter((w) => Boolean(w.inNotebook))
       .sort(
         (a, b) =>
           parseTimestamp(b.notebookAddedAt ?? b.createdAt) -
@@ -81,7 +71,7 @@ export function NotebookView({
         if (isNeedsRefresh(word, settings.decayHalfLifeDays)) {
           decay += 1;
         }
-      } else if (word.status === 'learning') {
+      } else {
         learning += 1;
       }
     }
@@ -105,7 +95,7 @@ export function NotebookView({
     const q = searchQuery.trim().toLocaleLowerCase('tr-TR');
 
     const base = notebookWords.filter((word) => {
-      if (activeFilter === 'learning' && word.status !== 'learning') {
+      if (activeFilter === 'learning' && word.status === 'known') {
         return false;
       }
       if (activeFilter === 'known' && word.status !== 'known') {
@@ -184,9 +174,9 @@ export function NotebookView({
     const updated = await toggleWordKnown(word.id);
     if (!updated) return;
     if (updated.status === 'known') {
-      onToast(`“${word.english}” Kelime Defterimden kaldırıldı ve Öğrendiklerime aktarıldı`);
+      onToast(`“${word.english}” Öğrendiklerime de eklendi, defterinde kalıyor`);
     } else {
-      onToast(`“${word.english}” Öğrenileceklere alındı`);
+      onToast(`“${word.english}” Öğrendiklerimden çıkarıldı`);
     }
   };
 
@@ -239,6 +229,7 @@ export function NotebookView({
       count: counts.learning,
       tone: 'terracotta',
     },
+    { key: 'known', label: 'Öğrenilenler', count: counts.known, tone: 'emerald' },
   ];
 
   const getChipClasses = (chipKey: NotebookChipFilter, tone: string) => {
@@ -258,36 +249,9 @@ export function NotebookView({
     return 'border-border bg-surface text-ink-muted hover:border-ink/30 hover:text-ink';
   };
 
-  const reviewLevelArg: WordLevel | 'all' = levelFilter;
-
   return (
     <div className="space-y-4 pb-4">
-      {/* Shared Notebook <-> Learned Switcher */}
-      {onOpenLearned && (
-        <div className="grid grid-cols-2 gap-1 rounded-2xl border border-border bg-surface-elevated p-1">
-          <button
-            type="button"
-            className="flex min-w-0 items-center justify-center gap-1.5 rounded-xl bg-surface px-2.5 py-2 text-xs font-semibold text-ink shadow-sm"
-          >
-            <BookmarkCheck className="h-3.5 w-3.5 shrink-0 text-terracotta" />
-            <span className="truncate">Kelime Defterim</span>
-            <span className="rounded-full bg-[var(--terracotta-soft)] px-1.5 py-0.5 font-mono text-[10px] leading-none text-terracotta">
-              {counts.total}
-            </span>
-          </button>
-          <button
-            type="button"
-            onClick={onOpenLearned}
-            className="flex min-w-0 items-center justify-center gap-1.5 rounded-xl px-2.5 py-2 text-xs font-semibold text-ink-muted transition-all hover:text-ink"
-          >
-            <BookCheck className="h-3.5 w-3.5 shrink-0 text-emerald" />
-            <span className="truncate">Öğrendiklerim</span>
-            <span className="rounded-full bg-surface px-1.5 py-0.5 font-mono text-[10px] leading-none text-ink-muted">
-              {knownCount}
-            </span>
-          </button>
-        </div>
-      )}
+      <ListSwitcher current="notebook" onOpen={onOpenList} />
 
       {/* Editorial Header Card */}
       <section className="paper-card rounded-2xl px-4 py-4 md:px-6 md:py-5 space-y-4">
@@ -346,12 +310,16 @@ export function NotebookView({
 
           <button
             type="button"
-            disabled={notebookWords.length === 0}
-            onClick={() => onStartReview('notebook', reviewLevelArg)}
+            disabled={filteredWords.length === 0}
+            onClick={() =>
+              onStudy(filteredWords, folderFilter === 'all' ? 'Kelime Defterim' : `Defterim · ${folderFilter}`)
+            }
             className="inline-flex items-center gap-1.5 rounded-full border border-emerald/40 bg-[var(--emerald-soft)] px-4 py-2 font-sans text-xs font-semibold text-emerald transition-all hover:border-emerald/70 active:scale-95 disabled:cursor-not-allowed disabled:opacity-45"
           >
             <Play className="h-3 w-3 fill-current" />
-            Defterimi Tekrar Et
+            {filteredWords.length === notebookWords.length
+              ? 'Defterimi Tekrar Et'
+              : `Seçili ${filteredWords.length} Kelimeyi Tekrar Et`}
           </button>
 
           {notebookWords.length > 0 && (

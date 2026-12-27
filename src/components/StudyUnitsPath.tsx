@@ -1,5 +1,6 @@
-import { useMemo, useRef, useState } from 'react';
+import { useEffect, useMemo, useRef, useState } from 'react';
 import {
+  ArrowRight,
   CheckCircle2,
   ChevronDown,
   ChevronRight,
@@ -7,13 +8,15 @@ import {
   Flame,
   Layers,
   Play,
-  Sparkles,
   Trophy,
   Zap,
 } from 'lucide-react';
 import type { VocabWord, WordLevel } from '../types/vocab';
 import { LEVEL_META, WORD_LEVELS } from '../lib/levels';
-import { buildStudyUnits, type StudyUnit } from '../lib/units';
+import { buildStudyUnits, unitTone, type StudyUnit, type UnitTone } from '../lib/units';
+import { isToLearn } from '../lib/wordState';
+import { preloadSpeech } from '../lib/tts';
+import { useVocab } from '../context/VocabContext';
 import { FlashCard3D } from './FlashCard3D';
 
 export interface StudyUnitsPathProps {
@@ -25,7 +28,13 @@ export interface StudyUnitsPathProps {
   onStartUnitReview: (unit: StudyUnit) => void;
 }
 
-type UnitWordFilter = 'all' | 'learning' | 'known';
+type UnitWordFilter = 'all' | 'unsorted' | 'tolearn' | 'known';
+
+const TONE_LABEL: Record<UnitTone, string> = {
+  done: 'Tamamlandı',
+  started: 'Öğreniliyor',
+  untouched: 'Başlanmadı',
+};
 
 const RING_RADIUS = 26;
 const RING_CIRCUMFERENCE = 2 * Math.PI * RING_RADIUS;
@@ -47,6 +56,7 @@ export function StudyUnitsPath({
   onStartUnitReview,
 }: StudyUnitsPathProps) {
   const summary = useMemo(() => buildStudyUnits(words), [words]);
+  const { settings } = useVocab();
   const detailRef = useRef<HTMLElement | null>(null);
 
   const [selectedLevel, setSelectedLevel] = useState<WordLevel>(
@@ -84,14 +94,34 @@ export function StudyUnitsPath({
 
   const visibleUnitWords = useMemo(() => {
     if (!activeUnit) return [];
-    if (wordFilter === 'learning') {
-      return activeUnit.words.filter((w) => w.status !== 'known');
+    if (wordFilter === 'unsorted') {
+      return activeUnit.words.filter((w) => w.status !== 'known' && !isToLearn(w));
+    }
+    if (wordFilter === 'tolearn') {
+      return activeUnit.words.filter(isToLearn);
     }
     if (wordFilter === 'known') {
       return activeUnit.words.filter((w) => w.status === 'known');
     }
     return activeUnit.words;
   }, [activeUnit, wordFilter]);
+
+  const unitTexts = activeUnit?.words.map((word) => word.english).join('|') ?? '';
+  useEffect(() => {
+    preloadSpeech(unitTexts.split('|'), settings.ttsAccent);
+  }, [unitTexts, settings.ttsAccent]);
+
+  const nextUnit = activeUnit
+    ? (summary.allUnits[summary.allUnits.findIndex((u) => u.id === activeUnit.id) + 1] ?? null)
+    : null;
+
+  const handleNextUnit = () => {
+    if (!nextUnit) return;
+    setSelectedLevel(nextUnit.level);
+    setSelectedUnitId(nextUnit.id);
+    setWordFilter('all');
+    window.setTimeout(() => detailRef.current?.scrollIntoView({ behavior: 'smooth', block: 'start' }), 60);
+  };
 
   const handleSelectLevel = (level: WordLevel) => {
     setSelectedLevel(level);
@@ -143,7 +173,7 @@ export function StudyUnitsPath({
                 : `${resolvedLevel} · ${LEVEL_META[resolvedLevel].title}`}
             </h2>
             <p className="text-xs leading-relaxed text-ink-muted">
-              Her 15 kelimelik üniteyi bitirdiğinde düğüm <strong className="font-semibold text-emerald">yeşile</strong> döner ve <strong className="font-semibold text-ink">+50 XP</strong> bonus eklenir.
+              Bildiklerine Biliyorum, bilmediklerine Öğren de. Hepsini öğrendiğin ünite <strong className="font-semibold text-emerald">yeşil</strong>, sürenler <strong className="font-semibold text-amber">turuncu</strong>, başlanmayanlar gri görünür.
             </p>
           </div>
 
@@ -187,7 +217,11 @@ export function StudyUnitsPath({
         {WORD_LEVELS.map((level) => {
           const units = summary.unitsByLevel[level];
           const completedInLevel = units.filter((u) => u.completed).length;
-          const allDone = units.length > 0 && completedInLevel === units.length;
+          const tone = unitTone(
+            units.reduce((sum, u) => sum + u.knownCount, 0),
+            units.reduce((sum, u) => sum + u.toLearnCount, 0),
+            units.reduce((sum, u) => sum + u.totalCount, 0),
+          );
           const active = resolvedLevel === level;
           const meta = LEVEL_META[level];
           return (
@@ -199,14 +233,22 @@ export function StudyUnitsPath({
               className={`inline-flex shrink-0 items-center gap-1.5 rounded-full border px-3.5 py-1.5 font-mono text-xs font-semibold transition-all active:scale-95 disabled:cursor-not-allowed disabled:opacity-45 ${
                 active
                   ? 'border-ink bg-ink text-surface shadow-sm'
-                  : allDone
+                  : tone === 'done'
                     ? 'border-emerald/55 bg-[var(--emerald-soft)] text-emerald'
-                    : 'border-border bg-surface text-ink-muted hover:border-ink/35 hover:text-ink'
+                    : tone === 'started'
+                      ? 'border-amber/55 bg-[var(--amber-soft)] text-amber'
+                      : 'border-border bg-surface text-ink-muted hover:border-ink/35 hover:text-ink'
               }`}
             >
               <span
                 className={`h-1.5 w-1.5 rounded-full ${
-                  active ? 'bg-surface' : allDone ? 'bg-emerald' : meta.dotClass
+                  active
+                    ? 'bg-surface'
+                    : tone === 'done'
+                      ? 'bg-emerald'
+                      : tone === 'started'
+                        ? 'bg-amber'
+                        : 'bg-ink/25'
                 }`}
               />
               <span>{level}</span>
@@ -271,17 +313,20 @@ export function StudyUnitsPath({
             {levelUnits.map((unit, idx) => {
               const isSelected = activeUnit?.id === unit.id;
               const dashOffset =
-                RING_CIRCUMFERENCE * (1 - Math.min(1, Math.max(0, unit.percent / 100)));
+                RING_CIRCUMFERENCE *
+                (1 - Math.min(1, (unit.knownCount + unit.toLearnCount) / Math.max(1, unit.totalCount)));
               const zigZag = MOBILE_STEP_OFFSETS[idx % MOBILE_STEP_OFFSETS.length];
 
               const cardStyle = unit.completed
                 ? isSelected
                   ? 'border-emerald border-b-[4px] bg-[var(--emerald-soft)] ring-2 ring-emerald/30'
                   : 'border-emerald/75 border-b-[3px] bg-[var(--emerald-soft)]/80 hover:border-emerald'
-                : isSelected
-                  ? 'border-ink border-b-[4px] bg-surface-elevated shadow-sm'
-                  : unit.state === 'current'
-                    ? 'border-terracotta border-b-[4px] bg-[var(--terracotta-soft)]/65 hover:brightness-105'
+                : unit.tone === 'started'
+                  ? isSelected
+                    ? 'border-amber border-b-[4px] bg-[var(--amber-soft)] ring-2 ring-amber/30'
+                    : 'border-amber/70 border-b-[3px] bg-[var(--amber-soft)]/80 hover:border-amber'
+                  : isSelected
+                    ? 'border-ink border-b-[4px] bg-surface-elevated shadow-sm'
                     : 'border-border border-b-[3px] bg-bg/75 hover:border-ink/35';
 
               return (
@@ -323,9 +368,9 @@ export function StudyUnitsPath({
                           className={
                             unit.completed
                               ? 'text-emerald'
-                              : unit.state === 'current'
-                                ? 'text-terracotta'
-                                : 'text-ink/55'
+                              : unit.tone === 'started'
+                                ? 'text-amber'
+                                : 'text-ink/30'
                           }
                         />
                       </svg>
@@ -334,17 +379,13 @@ export function StudyUnitsPath({
                         className={`absolute inset-1.5 flex items-center justify-center rounded-full shadow-inner ${
                           unit.completed
                             ? 'bg-emerald text-surface'
-                            : unit.state === 'current'
-                              ? 'bg-terracotta text-[#FFFDF8]'
-                              : isSelected
-                                ? 'bg-ink text-surface'
-                                : 'bg-surface text-ink'
+                            : unit.tone === 'started'
+                              ? 'bg-amber text-surface'
+                              : 'bg-ink/15 text-ink'
                         }`}
                       >
                         {unit.completed ? (
                           <CheckCircle2 className="h-5 w-5" />
-                        ) : unit.state === 'current' ? (
-                          <Sparkles className="h-4.5 w-4.5" />
                         ) : (
                           <span className="font-mono text-[11px] font-bold">
                             {unit.indexInLevel}
@@ -373,7 +414,8 @@ export function StudyUnitsPath({
                       </div>
 
                       <p className="mt-0.5 font-mono text-[11px] tabular-nums text-ink-muted">
-                        {unit.knownCount}/{unit.totalCount} kelime · %{unit.percent}
+                        {unit.knownCount}/{unit.totalCount} öğrenildi
+                        {unit.toLearnCount > 0 && ` · ${unit.toLearnCount} öğrenilecek`}
                       </p>
 
                       {!unit.completed && unit.xpEarned > 0 && (
@@ -398,7 +440,9 @@ export function StudyUnitsPath({
               className={`rounded-3xl border p-4 sm:p-5 space-y-3 ${
                 activeUnit.completed
                   ? 'border-emerald/60 bg-[var(--emerald-soft)]/55'
-                  : 'paper-card'
+                  : activeUnit.tone === 'started'
+                    ? 'border-amber/60 bg-[var(--amber-soft)]/55'
+                    : 'paper-card'
               }`}
             >
               <div className="flex flex-wrap items-center justify-between gap-3">
@@ -412,11 +456,17 @@ export function StudyUnitsPath({
                         <CheckCircle2 className="h-3 w-3" />
                         Tamamlandı
                       </span>
-                    ) : activeUnit.state === 'current' ? (
-                      <span className="rounded-full border border-terracotta/40 bg-[var(--terracotta-soft)] px-2.5 py-0.5 text-[11px] font-semibold text-terracotta">
-                        Aktif Ünite
+                    ) : (
+                      <span
+                        className={`rounded-full border px-2.5 py-0.5 text-[11px] font-semibold ${
+                          activeUnit.tone === 'started'
+                            ? 'border-amber/50 bg-[var(--amber-soft)] text-amber'
+                            : 'border-border bg-surface-elevated text-ink-muted'
+                        }`}
+                      >
+                        {TONE_LABEL[activeUnit.tone]}
                       </span>
-                    ) : null}
+                    )}
                   </div>
                   <p className="mt-0.5 text-xs text-ink-muted">
                     <strong className="font-mono text-ink">
@@ -443,12 +493,14 @@ export function StudyUnitsPath({
                 </button>
               </div>
 
-              <div className="h-2 w-full overflow-hidden rounded-full bg-surface-elevated">
+              <div className="flex h-2 w-full overflow-hidden rounded-full bg-ink/10">
                 <div
-                  className={`h-full rounded-full transition-all duration-300 ${
-                    activeUnit.completed ? 'bg-emerald' : 'bg-terracotta'
-                  }`}
+                  className="h-full bg-emerald transition-all duration-300"
                   style={{ width: `${activeUnit.percent}%` }}
+                />
+                <div
+                  className="h-full bg-amber transition-all duration-300"
+                  style={{ width: `${(activeUnit.toLearnCount / activeUnit.totalCount) * 100}%` }}
                 />
               </div>
 
@@ -456,7 +508,12 @@ export function StudyUnitsPath({
                 {(
                   [
                     { id: 'all', label: 'Tümü', count: activeUnit.totalCount },
-                    { id: 'learning', label: 'Öğrenilecek', count: activeUnit.remainingCount },
+                    {
+                      id: 'unsorted',
+                      label: 'Seçilmedi',
+                      count: activeUnit.remainingCount - activeUnit.toLearnCount,
+                    },
+                    { id: 'tolearn', label: 'Öğrenilecek', count: activeUnit.toLearnCount },
                     { id: 'known', label: 'Öğrenilen', count: activeUnit.knownCount },
                   ] as const
                 ).map((chip) => (
@@ -495,6 +552,31 @@ export function StudyUnitsPath({
                   />
                 ))}
               </div>
+            )}
+
+            {activeUnit.sorted ? (
+              nextUnit ? (
+                <button
+                  type="button"
+                  onClick={handleNextUnit}
+                  className="inline-flex min-h-14 w-full items-center justify-center gap-2 rounded-2xl bg-emerald px-5 text-base font-semibold text-surface shadow-sm transition-all hover:brightness-105 active:scale-[0.99]"
+                >
+                  Sonraki Derse Geç ({nextUnit.code})
+                  <ArrowRight className="h-5 w-5" aria-hidden="true" />
+                </button>
+              ) : (
+                <p className="rounded-2xl border border-emerald/40 bg-[var(--emerald-soft)] px-4 py-4 text-center text-sm font-semibold text-emerald">
+                  Son dersi de tamamladın!
+                </p>
+              )
+            ) : (
+              <p className="rounded-2xl border border-dashed border-border px-4 py-4 text-center text-xs leading-relaxed text-ink-muted">
+                Sonraki derse geçmek için kalan{' '}
+                <strong className="font-semibold text-ink">
+                  {activeUnit.remainingCount - activeUnit.toLearnCount} kelimeye
+                </strong>{' '}
+                Biliyorum ya da Öğren de.
+              </p>
             )}
           </section>
         )}

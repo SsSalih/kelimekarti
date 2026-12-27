@@ -46,7 +46,12 @@ import {
   getCefrPackWordId,
   selectMissingPackWords,
 } from '../lib/catalogPack';
-import { applyCatalogRenames, getCatalogCorrections } from '../lib/catalogUpdates';
+import { isToLearn } from '../lib/wordState';
+import {
+  applyCatalogRenames,
+  getCatalogCorrections,
+  isMisspelledCatalogCard,
+} from '../lib/catalogUpdates';
 import { isTemplateExample } from '../lib/templateExamples';
 import { shuffleArray } from '../lib/sessionEngine';
 import { computeLearningRoadmap, toLocalDateKey } from '../lib/roadmap';
@@ -107,7 +112,8 @@ const VocabContext = createContext<VocabContextValue | null>(null);
 const AUTO_SYNC_DEBOUNCE_MS = 600;
 const SEED_DISMISSED_KEY = 'murekkep_seed_dismissed';
 const QUIZLET_PACK_KEY = 'murekkep_catalog_pack_v2';
-const CEFR_PACK_KEY = 'murekkep_cefr_pack_v1';
+// Raise the version when words join the pack, so devices that took an older pack get them too.
+const CEFR_PACK_KEY = 'murekkep_cefr_pack_v3';
 const GRAMMAR_PROGRESS_META_KEY = 'grammar_progress_v1';
 const THEME_COLOR_LIGHT = '#F7F3EB';
 const THEME_COLOR_DARK = '#161412';
@@ -393,6 +399,9 @@ function createVocabWordFromInput(
     deletedAt: null,
     inNotebook: Boolean(input.inNotebook),
     notebookAddedAt: input.inNotebook ? (input.notebookAddedAt ?? now) : null,
+    learnListAt: null,
+    listsUpdatedAt: input.inNotebook ? now : null,
+    progressUpdatedAt: null,
     masteryCount:
       status === 'known'
         ? MASTERY_TARGET_COUNT
@@ -607,7 +616,9 @@ export function VocabProvider({ children }: { children: ReactNode }) {
           const addCefrPack = !isSeedDismissed() && !isCefrPackImported();
           if (addCefrPack) {
             const baseMs = Date.now();
-            selectMissingPackWords(renamedWords, CEFR_PACK_WORDS).forEach((input, idx) => {
+            // A removed half-word card ("single" for "single-handedly") is not the pack's own word
+            const ownWords = renamedWords.filter((word) => !isMisspelledCatalogCard(word));
+            selectMissingPackWords(ownWords, CEFR_PACK_WORDS).forEach((input, idx) => {
               toAddMissing.push(
                 createCefrPackWord(input, new Date(baseMs + idx).toISOString()),
               );
@@ -1121,6 +1132,7 @@ export function VocabProvider({ children }: { children: ReactNode }) {
           'notebookAddedAt' in patch
             ? patch.notebookAddedAt ?? null
             : existing.notebookAddedAt,
+        listsUpdatedAt: 'inNotebook' in patch ? now : existing.listsUpdatedAt,
         updatedAt: now,
       };
 
@@ -1163,9 +1175,7 @@ export function VocabProvider({ children }: { children: ReactNode }) {
         ...existing,
         inNotebook: true,
         notebookAddedAt: existing.notebookAddedAt ?? now,
-        ...(existing.status === 'known'
-          ? { status: 'learning' as const, masteryCount: 0, lastMasteryAt: null }
-          : {}),
+        listsUpdatedAt: now,
         updatedAt: now,
       };
 
@@ -1187,6 +1197,7 @@ export function VocabProvider({ children }: { children: ReactNode }) {
         ...existing,
         inNotebook: false,
         notebookAddedAt: null,
+        listsUpdatedAt: now,
         updatedAt: now,
       };
 
@@ -1207,9 +1218,39 @@ export function VocabProvider({ children }: { children: ReactNode }) {
     [addToNotebook, removeFromNotebook],
   );
 
+  /** Puts a word on the to-learn list (a learned word starts over) or takes it off again. */
+  const toggleLearnList = useCallback(
+    async (id: string): Promise<VocabWord | null> => {
+      const existing = allWordsRef.current.find((w) => w.id === id && !w.deletedAt);
+      if (!existing) return null;
+
+      const now = new Date().toISOString();
+      const updated: VocabWord = {
+        ...existing,
+        learnListAt: isToLearn(existing) ? null : now,
+        listsUpdatedAt: now,
+        ...(existing.status === 'known'
+          ? {
+              status: 'learning' as const,
+              masteryCount: 0,
+              lastMasteryAt: null,
+              progressUpdatedAt: now,
+            }
+          : {}),
+        updatedAt: now,
+      };
+
+      await putWord(updated);
+      setAllWords((prev) => prev.map((w) => (w.id === id ? updated : w)));
+      scheduleAutoSync();
+      return updated;
+    },
+    [scheduleAutoSync],
+  );
+
   const recordReview = useCallback(
     async (params: RecordReviewParams): Promise<RecordReviewOutcome> => {
-      const { wordId, mode, userAnswer, result, hintCount, responseMs, isStickyRetry } = params;
+      const { wordId, mode, userAnswer, result, hintCount, responseMs, isStickyRetry, isRepeat } = params;
       const now = new Date().toISOString();
 
       const log: ReviewLog = {
@@ -1244,7 +1285,7 @@ export function VocabProvider({ children }: { children: ReactNode }) {
       );
 
       let updated: VocabWord = progressedWord;
-      if (!isStickyRetry && result !== 'skipped') {
+      if (!isStickyRetry && !isRepeat && result !== 'skipped') {
         const defaultRating: SrsRating =
           result === 'exact' ? 'good' : result === 'close' ? 'hard' : 'again';
         const srsSnap = computeNextSrs(existing, defaultRating, Date.parse(now));
@@ -1283,8 +1324,9 @@ export function VocabProvider({ children }: { children: ReactNode }) {
         masteryCount: Math.max(MASTERY_TARGET_COUNT, existing.masteryCount ?? 0),
         lastMasteryAt: now,
         lastReviewedAt: now,
-        inNotebook: false,
-        notebookAddedAt: null,
+        learnListAt: null,
+        listsUpdatedAt: existing.learnListAt ? now : existing.listsUpdatedAt,
+        progressUpdatedAt: now,
         ...(srsSnap
           ? {
               srsIntervalDays: srsSnap.srsIntervalDays,
@@ -1314,6 +1356,7 @@ export function VocabProvider({ children }: { children: ReactNode }) {
         status: 'learning',
         masteryCount: 0,
         lastMasteryAt: null,
+        progressUpdatedAt: now,
         updatedAt: now,
       };
 
@@ -1341,6 +1384,7 @@ export function VocabProvider({ children }: { children: ReactNode }) {
               status: 'learning',
               masteryCount: 0,
               lastMasteryAt: null,
+              progressUpdatedAt: now,
               updatedAt: now,
             }
           : {
@@ -1354,8 +1398,9 @@ export function VocabProvider({ children }: { children: ReactNode }) {
               ),
               lastMasteryAt: now,
               lastReviewedAt: now,
-              inNotebook: false,
-              notebookAddedAt: null,
+              learnListAt: null,
+              listsUpdatedAt: existing.learnListAt ? now : existing.listsUpdatedAt,
+              progressUpdatedAt: now,
               ...(srsSnap
                 ? {
                     srsIntervalDays: srsSnap.srsIntervalDays,
@@ -1393,6 +1438,7 @@ export function VocabProvider({ children }: { children: ReactNode }) {
         srsEaseFactor: srsSnap.srsEaseFactor,
         srsRepetitions: srsSnap.srsRepetitions,
         nextReviewAt: srsSnap.nextReviewAt,
+        progressUpdatedAt: now,
         updatedAt: now,
       };
 
@@ -1830,8 +1876,9 @@ export function VocabProvider({ children }: { children: ReactNode }) {
             masteryCount: Math.max(MASTERY_TARGET_COUNT, word.masteryCount ?? 0),
             lastMasteryAt: now,
             lastReviewedAt: word.lastReviewedAt ?? now,
-            inNotebook: false,
-            notebookAddedAt: null,
+            learnListAt: null,
+            listsUpdatedAt: word.learnListAt ? now : word.listsUpdatedAt,
+            progressUpdatedAt: now,
             updatedAt: now,
           });
         }
@@ -1913,11 +1960,11 @@ export function VocabProvider({ children }: { children: ReactNode }) {
           const mergedTags = Array.from(
             new Set([...existing.tags, ...(row.tags ?? [])].filter(Boolean)),
           );
-          const keepInNotebook = existing.status !== 'known';
           const nextWord: VocabWord = {
             ...existing,
-            inNotebook: keepInNotebook ? true : false,
-            notebookAddedAt: keepInNotebook ? (existing.notebookAddedAt ?? nowIso) : null,
+            inNotebook: true,
+            notebookAddedAt: existing.notebookAddedAt ?? nowIso,
+            listsUpdatedAt: nowIso,
             tags: mergedTags,
             exampleSentence: existing.exampleSentence || row.exampleSentence?.trim() || undefined,
             updatedAt: nowIso,
@@ -1979,6 +2026,7 @@ export function VocabProvider({ children }: { children: ReactNode }) {
       addToNotebook,
       removeFromNotebook,
       toggleNotebook,
+      toggleLearnList,
       recordReview,
       promoteWordToKnown,
       demoteWordToLearning,
@@ -2019,6 +2067,7 @@ export function VocabProvider({ children }: { children: ReactNode }) {
       addToNotebook,
       removeFromNotebook,
       toggleNotebook,
+      toggleLearnList,
       recordReview,
       promoteWordToKnown,
       demoteWordToLearning,

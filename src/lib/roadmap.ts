@@ -3,6 +3,7 @@ import { isNeedsRefresh } from './decay';
 import { WORD_LEVELS, getLevelOrder } from './levels';
 import { isReviewableWord, type ReviewDeckFilter } from './sessionEngine';
 import { isSrsDue } from './srs';
+import { isToLearn } from './wordState';
 import { parseTimestamp } from './sync';
 
 export const DEFAULT_DAILY_GOAL = 10;
@@ -302,6 +303,9 @@ export function buildStructuredLearningQueue(
       break;
     case 'learning':
       filtered = active.filter((w) => w.status !== 'known');
+      break;
+    case 'tolearn':
+      filtered = active.filter(isToLearn);
       break;
     case 'known':
       filtered = active.filter((w) => w.status === 'known');

@@ -1,5 +1,6 @@
 import type { GrammarProgress } from '../types/grammar';
 import type { ReviewLog, VocabWord } from '../types/vocab';
+import { mergeWordCopies } from './wordState';
 
 function ts(iso: string | null | undefined): number {
   const value = iso ? Date.parse(iso) : Number.NaN;
@@ -26,7 +27,7 @@ export function keepWordsChangedDuringSync(
     const local = changed.get(word.id);
     if (!local) return word;
     changed.delete(word.id);
-    return ts(local.updatedAt) >= ts(word.updatedAt) ? local : word;
+    return mergeWordCopies(local, word);
   });
   return [...changed.values(), ...result];
 }

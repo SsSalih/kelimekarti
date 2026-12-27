@@ -11,6 +11,8 @@ import { shuffleArray } from './sessionEngine';
 
 const MS_PER_DAY = 86_400_000;
 
+export type ExerciseKindFilter = 'all' | GrammarExercise['kind'];
+
 export interface GrammarReviewItem {
   rule: GrammarRule;
   exercise: GrammarExercise;
@@ -201,6 +203,7 @@ export function buildGrammarReviewQueue(
   baseHalfLifeDays: number,
   now: number = Date.now(),
   maxItems: number = 12,
+  kind: ExerciseKindFilter = 'all',
 ): GrammarReviewItem[] {
   let matched: GrammarRule[];
 
@@ -254,7 +257,9 @@ export function buildGrammarReviewQueue(
   // Round-robin pick shuffled exercises across matched rules for balanced coverage
   const pools = prioritized.map((rule) => ({
     rule,
-    exercises: shuffleArray(rule.exercises),
+    exercises: shuffleArray(
+      kind === 'all' ? rule.exercises : rule.exercises.filter((ex) => ex.kind === kind),
+    ),
     cursor: 0,
   }));
 

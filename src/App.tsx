@@ -4,11 +4,13 @@ import {
   BookCheck,
   BookmarkCheck,
   BookOpen,
+  BookOpenText,
   CheckCircle2,
   Cloud,
   CloudOff,
   GraduationCap,
   HardDrive,
+  ListTodo,
   Moon,
   Network,
   Plus,
@@ -31,7 +33,10 @@ import type { StudyUnit } from './lib/units';
 import { DeckView } from './components/DeckView';
 import { NotebookView } from './components/NotebookView';
 import { LearnedView } from './components/LearnedView';
+import { LearnListView } from './components/LearnListView';
+import { isToLearn } from './lib/wordState';
 import { GrammarView } from './components/GrammarView';
+import { GrammarReviewSession } from './components/GrammarReviewSession';
 import { ReviewView } from './components/ReviewView';
 import { InsightsView } from './components/InsightsView';
 import { SettingsView } from './components/SettingsView';
@@ -88,7 +93,10 @@ export function App() {
   const [reviewWordType, setReviewWordType] = useState<WordType | 'all'>('all');
   const [reviewUnitWordIds, setReviewUnitWordIds] = useState<string[] | undefined>(undefined);
   const [reviewUnitLabel, setReviewUnitLabel] = useState<string | undefined>(undefined);
+  const [reviewDrill, setReviewDrill] = useState(false);
   const [reviewLaunchKey, setReviewLaunchKey] = useState(0);
+  const [reviewKind, setReviewKind] = useState<'words' | 'grammar'>('words');
+  const [grammarRuleId, setGrammarRuleId] = useState<string | null>(null);
 
   const [sheetOpen, setSheetOpen] = useState(false);
   const [editingWord, setEditingWord] = useState<VocabWord | null>(null);
@@ -145,9 +153,11 @@ export function App() {
   }, [settings.theme]);
 
   const notebookCount = useMemo(
-    () => words.filter((w) => Boolean(w.inNotebook) && w.status !== 'known').length,
+    () => words.filter((w) => Boolean(w.inNotebook)).length,
     [words],
   );
+
+  const toLearnCount = useMemo(() => words.filter(isToLearn).length, [words]);
 
   const knownCount = useMemo(
     () => words.filter((w) => w.status === 'known').length,
@@ -211,15 +221,42 @@ export function App() {
     []
   );
 
-  const handleStartUnitReview = useCallback((unit: StudyUnit) => {
-    setReviewFilter('all');
-    setReviewLevel(unit.level);
-    setReviewWordType('all');
-    setReviewUnitWordIds(unit.wordIds);
-    setReviewUnitLabel(unit.code);
-    setReviewLaunchKey((k) => k + 1);
+  /** Opens the review page with these words and no others. */
+  const handleStudyWords = useCallback(
+    (studied: readonly VocabWord[], label: string, drill = false) => {
+      setReviewFilter('all');
+      setReviewLevel('all');
+      setReviewWordType('all');
+      setReviewUnitWordIds(studied.map((word) => word.id));
+      setReviewUnitLabel(label);
+      setReviewDrill(drill);
+      setReviewLaunchKey((k) => k + 1);
+      setActiveTab('review');
+      window.scrollTo({ top: 0 });
+    },
+    [],
+  );
+
+  const handleStartUnitReview = useCallback(
+    (unit: StudyUnit) => handleStudyWords(unit.words, `${unit.code} Grubu`),
+    [handleStudyWords],
+  );
+
+  /** The review tab itself always opens the general page. */
+  const handleOpenReview = useCallback(() => {
+    setReviewUnitWordIds(undefined);
+    setReviewUnitLabel(undefined);
+    setReviewLaunchKey((k) => (activeTab === 'review' ? k : k + 1));
     setActiveTab('review');
+  }, [activeTab]);
+
+  const handleOpenGrammar = useCallback(() => {
+    setGrammarRuleId(null);
+    setActiveTab('grammar');
   }, []);
+
+  // A word session that was just started always shows the words side
+  useEffect(() => setReviewKind('words'), [reviewLaunchKey]);
 
   const handleStartDecayRefresh = useCallback(() => {
     setReviewFilter('decay');
@@ -336,6 +373,34 @@ export function App() {
 
             <button
               type="button"
+              onClick={() => setActiveTab('tolearn')}
+              aria-current={activeTab === 'tolearn' ? 'page' : undefined}
+              className={`w-full flex items-center justify-between gap-2 rounded-xl px-3 py-2.5 text-sm font-medium transition-colors cursor-pointer ${
+                activeTab === 'tolearn'
+                  ? 'bg-surface-elevated text-ink shadow-sm border border-border/80'
+                  : 'text-ink-muted hover:text-ink hover:bg-surface-elevated/60 border border-transparent'
+              }`}
+            >
+              <span className="inline-flex items-center gap-2.5">
+                <ListTodo
+                  className={`w-4.5 h-4.5 ${activeTab === 'tolearn' ? 'stroke-[2.2] text-amber' : 'stroke-[1.7]'}`}
+                  aria-hidden="true"
+                />
+                <span>Öğrenilecekler</span>
+              </span>
+              <span
+                className={`rounded-full px-2 py-0.5 font-mono text-[10px] font-semibold tabular-nums border ${
+                  toLearnCount > 0
+                    ? 'bg-[var(--amber-soft)] border-amber/35 text-amber'
+                    : 'bg-bg border-border/60 text-ink-muted'
+                }`}
+              >
+                {toLearnCount}
+              </span>
+            </button>
+
+            <button
+              type="button"
               onClick={() => setActiveTab('learned')}
               aria-current={activeTab === 'learned' ? 'page' : undefined}
               className={`w-full flex items-center justify-between gap-2 rounded-xl px-3 py-2.5 text-sm font-medium transition-colors cursor-pointer ${
@@ -364,7 +429,7 @@ export function App() {
 
             <button
               type="button"
-              onClick={() => setActiveTab('grammar')}
+              onClick={handleOpenGrammar}
               aria-current={activeTab === 'grammar' ? 'page' : undefined}
               className={`w-full flex items-center justify-between gap-2 rounded-xl px-3 py-2.5 text-sm font-medium transition-colors cursor-pointer ${
                 activeTab === 'grammar'
@@ -392,7 +457,7 @@ export function App() {
 
             <button
               type="button"
-              onClick={() => setActiveTab('review')}
+              onClick={handleOpenReview}
               aria-current={activeTab === 'review' ? 'page' : undefined}
               className={`w-full flex items-center justify-between gap-2 rounded-xl px-3 py-2.5 text-sm font-medium transition-colors cursor-pointer ${
                 activeTab === 'review'
@@ -630,21 +695,69 @@ export function App() {
             <NotebookView
               onAddClick={handleOpenAdd}
               onEditWord={handleEditWord}
-              onStartReview={handleStartReview}
+              onStudy={handleStudyWords}
               onBrowseAll={() => setActiveTab('deck')}
-              onOpenLearned={() => setActiveTab('learned')}
+              onOpenList={setActiveTab}
               onToast={showToast}
             />
           ) : activeTab === 'learned' ? (
             <LearnedView
               onEditWord={handleEditWord}
-              onStartReview={handleStartReview}
-              onOpenNotebook={() => setActiveTab('notebook')}
+              onStudy={handleStudyWords}
+              onOpenList={setActiveTab}
+              onToast={showToast}
+            />
+          ) : activeTab === 'tolearn' ? (
+            <LearnListView
+              onEditWord={handleEditWord}
+              onStudy={handleStudyWords}
+              onOpenList={setActiveTab}
+              onBrowseUnits={() => setActiveTab('deck')}
               onToast={showToast}
             />
           ) : activeTab === 'grammar' ? (
-            <GrammarView onToast={showToast} />
+            <GrammarView key={grammarRuleId ?? 'path'} initialRuleId={grammarRuleId} onToast={showToast} />
           ) : activeTab === 'review' ? (
+            <div className="space-y-4">
+              {!reviewUnitWordIds && (
+                <div
+                  role="tablist"
+                  aria-label="Tekrar türü"
+                  className="mx-auto grid max-w-2xl grid-cols-2 gap-1 rounded-2xl border border-border bg-surface-elevated p-1"
+                >
+                  {(
+                    [
+                      { id: 'words', label: 'Kelimeler', icon: BookOpenText },
+                      { id: 'grammar', label: 'Cümle ve Gramer', icon: GraduationCap },
+                    ] as const
+                  ).map(({ id, label, icon: Icon }) => (
+                    <button
+                      key={id}
+                      type="button"
+                      role="tab"
+                      aria-selected={reviewKind === id}
+                      onClick={() => setReviewKind(id)}
+                      className={`flex min-h-11 items-center justify-center gap-2 rounded-xl px-3 text-sm font-semibold transition-all ${
+                        reviewKind === id ? 'bg-surface text-ink shadow-sm' : 'text-ink-muted hover:text-ink'
+                      }`}
+                    >
+                      <Icon className="h-4 w-4 shrink-0" aria-hidden="true" />
+                      {label}
+                    </button>
+                  ))}
+                </div>
+              )}
+              {reviewKind === 'grammar' && !reviewUnitWordIds ? (
+                <GrammarReviewSession
+                  initialFilter="all"
+                  onExit={handleOpenGrammar}
+                  onOpenRule={(ruleId) => {
+                    setGrammarRuleId(ruleId);
+                    setActiveTab('grammar');
+                  }}
+                  onToast={showToast}
+                />
+              ) : (
             <ReviewView
               key={reviewLaunchKey}
               initialFilter={reviewFilter}
@@ -652,9 +765,12 @@ export function App() {
               initialWordType={reviewWordType}
               initialUnitWordIds={reviewUnitWordIds}
               initialUnitLabel={reviewUnitLabel}
+              drill={reviewDrill}
               onAddClick={handleOpenAdd}
               onToast={showToast}
             />
+              )}
+            </div>
           ) : activeTab === 'insights' ? (
             <InsightsView
               onStartDecayRefresh={handleStartDecayRefresh}
@@ -707,7 +823,7 @@ export function App() {
 
               <button
                 type="button"
-                onClick={() => setActiveTab('grammar')}
+                onClick={handleOpenGrammar}
                 aria-current={activeTab === 'grammar' ? 'page' : undefined}
                 className={`relative flex flex-col items-center justify-center gap-1 py-1.5 rounded-xl transition-colors cursor-pointer focus:outline-none focus-visible:ring-2 focus-visible:ring-terracotta/40 ${
                   activeTab === 'grammar'
@@ -748,7 +864,7 @@ export function App() {
 
               <button
                 type="button"
-                onClick={() => setActiveTab('review')}
+                onClick={handleOpenReview}
                 aria-current={activeTab === 'review' ? 'page' : undefined}
                 className={`relative flex flex-col items-center justify-center gap-1 py-1.5 rounded-xl transition-colors cursor-pointer focus:outline-none focus-visible:ring-2 focus-visible:ring-terracotta/40 ${
                   activeTab === 'review'

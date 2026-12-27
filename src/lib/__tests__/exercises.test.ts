@@ -6,7 +6,10 @@ import {
   buildStudiedQueue,
   evaluateClozeAnswer,
   evaluateSentenceAnswer,
+  getWrongLanguageNotice,
+  pickScopedIds,
   planExerciseTypes,
+  planLearnSession,
   repeatQueue,
   sentenceTiles,
   shuffleTiles,
@@ -171,5 +174,52 @@ describe('default server address', () => {
     expect(loadServerConfig().serverUrl).toBe(DEFAULT_SERVER_URL);
     localStorage.setItem('murekkep_server_config', JSON.stringify({ serverUrl: 'http://10.0.0.5:8080' }));
     expect(loadServerConfig().serverUrl).toBe('http://10.0.0.5:8080');
+  });
+});
+
+describe('right word in the wrong language', () => {
+  const lighthouse = { english: 'lighthouse', turkish: 'deniz feneri' };
+
+  it('asks for the English word when the Turkish meaning was typed', () => {
+    for (const type of ['tr_to_en', 'dictation', 'speaking', 'cloze'] as const) {
+      expect(getWrongLanguageNotice('deniz feneri', lighthouse, type)).toContain('İngilizce');
+    }
+    expect(getWrongLanguageNotice(' Deniz Fenerı', lighthouse, 'dictation')).not.toBeNull();
+    expect(
+      getWrongLanguageNotice('ev', { english: 'home', turkish: 'yuva, ev' }, 'dictation'),
+    ).not.toBeNull();
+  });
+
+  it('asks for the meaning when the English word was repeated', () => {
+    expect(getWrongLanguageNotice('Lighthouse', lighthouse, 'en_to_tr')).toContain('Türkçe');
+  });
+
+  it('leaves real mistakes to the normal check', () => {
+    expect(getWrongLanguageNotice('fener', lighthouse, 'dictation')).toBeNull();
+    expect(getWrongLanguageNotice('lighthose', lighthouse, 'tr_to_en')).toBeNull();
+    expect(getWrongLanguageNotice('pusula', lighthouse, 'en_to_tr')).toBeNull();
+    expect(getWrongLanguageNotice('deniz feneri', lighthouse, 'sentence_dictation')).toBeNull();
+  });
+});
+
+describe('sessions over chosen words', () => {
+  it('drills each word for the right answers it still needs, harder every round', () => {
+    const words = [makeWord({ id: 'a' }), makeWord({ id: 'b', masteryCount: 2 }), makeWord({ id: 'c' })];
+    const { ids, types } = planLearnSession(words, 2);
+    expect(ids.filter((id) => id === 'a')).toHaveLength(3);
+    expect(ids.filter((id) => id === 'b')).toHaveLength(1);
+    expect(ids).not.toContain('c');
+    expect(types.filter((_, i) => ids[i] === 'a')).toEqual(['mcq', 'cloze_choice', 'tr_to_en']);
+    expect(types[ids.indexOf('b')]).toBe('tr_to_en');
+  });
+
+  it('asks only the given words, the longest unseen ones when they are too many', () => {
+    const words = [
+      makeWord({ id: 'new', lastReviewedAt: '2026-12-25T00:00:00.000Z' }),
+      makeWord({ id: 'old', lastReviewedAt: '2026-12-01T00:00:00.000Z' }),
+      makeWord({ id: 'never' }),
+    ];
+    expect(pickScopedIds(words, 0)).toEqual(['new', 'old', 'never']);
+    expect(pickScopedIds(words, 2)).toEqual(['never', 'old']);
   });
 });

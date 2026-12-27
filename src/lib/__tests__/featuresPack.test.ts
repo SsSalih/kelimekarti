@@ -167,12 +167,18 @@ describe('storiesData (#8)', () => {
       expect(levels.has(lvl)).toBe(true);
     }
     for (const story of MINI_STORIES) {
-      expect(story.lines.length).toBeGreaterThanOrEqual(5);
+      expect(story.titleTr.length).toBeGreaterThan(0);
+      expect(story.lines.length, story.id).toBeGreaterThanOrEqual(12);
+      for (const line of story.lines) {
+        expect(line.english.length, story.id).toBeGreaterThan(0);
+        expect(line.turkish.length, story.id).toBeGreaterThan(0);
+      }
       expect(story.keyWords.length).toBeGreaterThanOrEqual(4);
-      expect(story.questions.length).toBe(3);
+      expect(story.questions.length, story.id).toBe(5);
       for (const q of story.questions) {
         expect(q.correctIndex).toBeGreaterThanOrEqual(0);
         expect(q.correctIndex).toBeLessThan(q.options.length);
+        expect(new Set(q.options).size, q.prompt).toBe(q.options.length);
       }
     }
   });

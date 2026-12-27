@@ -1,6 +1,12 @@
 import type { WordLevel } from '../types/vocab';
+import { A1_STORIES_TEXT } from './stories/a1';
+import { A2_STORIES_TEXT } from './stories/a2';
+import { B_STORIES_TEXT } from './stories/b';
+import { C_STORIES_TEXT } from './stories/c';
+import { withParsedStories } from './stories/parseStories';
 
 export interface StoryLine {
+  /** Empty for the narrator. */
   speaker: string;
   english: string;
   turkish: string;
@@ -23,6 +29,8 @@ export interface MiniStory {
   id: string;
   level: WordLevel;
   title: string;
+  /** The Turkish name, shown as the name of the book. */
+  titleTr: string;
   subtitle: string;
   setting: string;
   lines: StoryLine[];
@@ -30,11 +38,12 @@ export interface MiniStory {
   questions: StoryQuestion[];
 }
 
-export const MINI_STORIES: readonly MiniStory[] = [
+const DIALOGUES: readonly MiniStory[] = [
   {
     id: 'story-a1-bakery',
     level: 'A1',
     title: 'Morning at the Bakery',
+    titleTr: 'Fırında Bir Sabah',
     subtitle: 'Fırında sıcak bir sabah diyaloğu',
     setting: 'Mahalle fırını · Sabah 08:15',
     lines: [
@@ -101,6 +110,7 @@ export const MINI_STORIES: readonly MiniStory[] = [
     id: 'story-a2-train',
     level: 'A2',
     title: 'The Delayed Train',
+    titleTr: 'Geciken Tren',
     subtitle: 'Geciken trende yeni bir tanışma',
     setting: 'İstasyon peronu · Yağmurlu akşam',
     lines: [
@@ -172,6 +182,7 @@ export const MINI_STORIES: readonly MiniStory[] = [
     id: 'story-b1-remote-job',
     level: 'B1',
     title: 'A New Remote Job',
+    titleTr: 'Evden Çalışmak',
     subtitle: 'Uzaktan çalışma üzerine bir kahve sohbeti',
     setting: 'Kütüphane kafesi · Öğleden sonra',
     lines: [
@@ -244,6 +255,7 @@ export const MINI_STORIES: readonly MiniStory[] = [
     id: 'story-b2-smart-cities',
     level: 'B2',
     title: 'Debating Smart Cities',
+    titleTr: 'Akıllı Şehirler Tartışması',
     subtitle: 'Teknoloji ve mahalle yaşamı dengesi',
     setting: 'Üniversite semineri · Soru-cevap bölümü',
     lines: [
@@ -315,6 +327,7 @@ export const MINI_STORIES: readonly MiniStory[] = [
     id: 'story-c1-quiet-algorithm',
     level: 'C1',
     title: 'The Quiet Algorithm',
+    titleTr: 'Sessiz Algoritma',
     subtitle: 'Seçimlerimizi sessizce şekillendiren öneri sistemleri',
     setting: 'Kitap kulübü tartışması',
     lines: [
@@ -381,6 +394,7 @@ export const MINI_STORIES: readonly MiniStory[] = [
     id: 'story-c2-paradox-memory',
     level: 'C2',
     title: 'The Paradox of Memory',
+    titleTr: 'Belleğin Paradoksu',
     subtitle: 'Unutmanın yaratıcı ve koruyucu yönü üzerine',
     setting: 'Radyo röportajı · Edebiyat ve biliş',
     lines: [
@@ -449,3 +463,11 @@ export const MINI_STORIES: readonly MiniStory[] = [
     ],
   },
 ];
+
+/** The dialogues and the retold public-domain tales, from A1 to C2. */
+export const MINI_STORIES: readonly MiniStory[] = withParsedStories(DIALOGUES, [
+  A1_STORIES_TEXT,
+  A2_STORIES_TEXT,
+  B_STORIES_TEXT,
+  C_STORIES_TEXT,
+]);

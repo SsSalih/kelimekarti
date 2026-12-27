@@ -1,4 +1,4 @@
-const CACHE_NAME = 'murekkep-cache-v32';
+const CACHE_NAME = 'murekkep-cache-v33';
 const APP_SHELL = ['/', '/index.html', '/manifest.webmanifest', '/icon.svg'];
 
 self.addEventListener('install', (event) => {
@@ -17,7 +17,8 @@ self.addEventListener('activate', (event) => {
       .then((keys) =>
         Promise.all(
           keys
-            .filter((key) => key !== CACHE_NAME)
+            // Other caches hold recordings, which stay valid across updates
+            .filter((key) => key.startsWith('murekkep-cache-') && key !== CACHE_NAME)
             .map((key) => caches.delete(key))
         )
       )

@@ -20,6 +20,7 @@ import { splitHighlights } from '../lib/highlight';
 import { speakEnglish } from '../lib/tts';
 import { playCardFlip, playHintClick, playStampCorrect, playStampWrong } from '../lib/audio';
 import { useVocab } from '../context/VocabContext';
+import { OrderTiles } from './OrderTiles';
 import { LevelBadge, StatusStamp, VitalityBar } from './TagBadge';
 
 export interface GrammarLessonViewProps {
@@ -83,7 +84,7 @@ function mapGrammarStatusToStamp(
 }
 
 function buildFilledSentence(exercise: GrammarExercise): string {
-  if (!exercise.sentence) return exercise.answer;
+  if (!exercise.sentence || exercise.kind === 'order') return exercise.answer;
   if (exercise.sentence.includes('___')) {
     return exercise.sentence.replace('___', exercise.answer);
   }
@@ -434,7 +435,7 @@ export function GrammarLessonView({
           {/* Highlighted Spoken Examples */}
           <section className="paper-card rounded-2xl p-5 space-y-3">
             <h2 className="font-serif text-lg font-semibold text-ink">Örneklerle Anla</h2>
-            <p className="-mt-2 text-xs text-ink-muted">En basitinden en karmaşığına doğru ilerler.</p>
+            <p className="-mt-2 text-xs text-ink-muted">Basitten karmaşığa ilerler, son örnekler kalıbı pekiştirir.</p>
             <div className="space-y-2.5">
               {rule.examples.map((ex, i) => (
                 <div
@@ -540,7 +541,9 @@ export function GrammarLessonView({
                   ? 'Boşluk Doldur'
                   : currentItem.ex.kind === 'fix'
                     ? 'Hatayı Düzelt'
-                    : 'Seç & Tamamla'}
+                    : currentItem.ex.kind === 'order'
+                      ? 'Cümleyi Kur'
+                      : 'Seç & Tamamla'}
               </span>
               <button
                 type="button"
@@ -603,6 +606,15 @@ export function GrammarLessonView({
                   })}
                 </div>
               )}
+
+            {currentItem.ex.kind === 'order' && (
+              <OrderTiles
+                key={index}
+                sentence={currentItem.ex.answer}
+                disabled={verdict !== null}
+                onSubmit={(answer) => void submitAnswer(answer)}
+              />
+            )}
 
             {/* Fill Input */}
             {currentItem.ex.kind === 'fill' && (

@@ -28,16 +28,18 @@ import { GrammarReviewSession } from './GrammarReviewSession';
 import { StoriesView } from './StoriesView';
 
 export interface GrammarViewProps {
+  /** Opens this lesson first. */
+  initialRuleId?: string | null;
   onToast: (msg: string) => void;
 }
 
 type CategoryFilter = 'all' | GrammarCategory;
 
-export function GrammarView({ onToast }: GrammarViewProps) {
+export function GrammarView({ initialRuleId = null, onToast }: GrammarViewProps) {
   const { grammarProgress, settings } = useVocab();
 
   const [mode, setMode] = useState<'lessons' | 'review' | 'stories'>('lessons');
-  const [selectedRuleId, setSelectedRuleId] = useState<string | null>(null);
+  const [selectedRuleId, setSelectedRuleId] = useState<string | null>(initialRuleId);
   const [categoryFilter, setCategoryFilter] = useState<CategoryFilter>('all');
   const [reviewFilter, setReviewFilter] = useState<GrammarReviewFilter>('due');
   // Levels the user opened or closed by hand; the others follow the current lesson

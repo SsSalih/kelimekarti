@@ -1,11 +1,12 @@
 import type { EvaluationOutcome, VocabWord } from '../types/vocab';
 import type { PracticeExerciseType } from './practiceModes';
+import { evaluateTurkishAnswer } from './evaluator';
 import { evaluateEnglishAnswer, normalizeEnglishAnswer } from './practiceModes';
 import { isReviewableWord, shuffleArray } from './sessionEngine';
 
-const MAX_DICTATION_TOKENS = 12;
+const MAX_DICTATION_TOKENS = 15;
 const MIN_ORDER_TOKENS = 4;
-const MAX_ORDER_TOKENS = 10;
+const MAX_ORDER_TOKENS = 15;
 
 /** Types answered by picking one of four options. */
 export const CHOICE_TYPES: ReadonlySet<PracticeExerciseType> = new Set([
@@ -181,6 +182,38 @@ export function repeatQueue(ids: readonly string[], times: number): string[] {
   return out;
 }
 
+/** What each round of the to-learn drill asks: recognise, use in a sentence, then write. */
+const LEARN_ROUNDS: readonly PracticeExerciseType[] = ['mcq', 'cloze_choice', 'tr_to_en'];
+
+/**
+ * The to-learn drill: every word comes back in later rounds, each time a little harder, until it
+ * has had the right answers it still needs to count as learned.
+ */
+export function planLearnSession(
+  words: readonly VocabWord[],
+  limit: number,
+): { ids: string[]; types: PracticeExerciseType[] } {
+  const picked = limit > 0 ? words.slice(0, limit) : words;
+  const ids: string[] = [];
+  const types: PracticeExerciseType[] = [];
+  LEARN_ROUNDS.forEach((type, round) => {
+    const due = shuffleArray(picked.filter((word) => (word.masteryCount ?? 0) <= round));
+    if (due.length > 1 && due[0].id === ids[ids.length - 1]) due.push(due.shift() as VocabWord);
+    for (const word of due) {
+      ids.push(word.id);
+      types.push(supportsExercise(word, type) ? type : 'listen_choice');
+    }
+  });
+  return { ids, types };
+}
+
+/** Exactly the given words; when there are too many, the ones not seen for longest. */
+export function pickScopedIds(words: readonly VocabWord[], limit: number): string[] {
+  if (limit <= 0 || words.length <= limit) return words.map((word) => word.id);
+  const lastSeen = (word: VocabWord) => Date.parse(word.lastReviewedAt ?? '') || 0;
+  return [...words].sort((a, b) => lastSeen(a) - lastSeen(b)).slice(0, limit).map((word) => word.id);
+}
+
 /** Words answered correctly at least once, including the ones already learned. */
 export function isStudiedWord(word: VocabWord): boolean {
   return (
@@ -215,6 +248,37 @@ export function evaluateClozeAnswer(
     };
   }
   return outcome;
+}
+
+/** Typed exercises whose answer is the English word. */
+const TYPED_ENGLISH_TYPES: ReadonlySet<PracticeExerciseType> = new Set([
+  'tr_to_en',
+  'dictation',
+  'speaking',
+  'cloze',
+]);
+
+/**
+ * Tells someone who gave the right word in the wrong language what is asked for. They know the
+ * word, so such an answer must not count as a mistake. Returns null for any other answer.
+ */
+export function getWrongLanguageNotice(
+  userInput: string,
+  word: Pick<VocabWord, 'english' | 'turkish'>,
+  type: PracticeExerciseType,
+): string | null {
+  if (TYPED_ENGLISH_TYPES.has(type)) {
+    // Distance 0 also covers an answer typed without Turkish letters
+    return evaluateTurkishAnswer(userInput, word.turkish, true).distance === 0
+      ? 'Anlamı doğru, ama bu soruda İngilizcesi isteniyor. Kelimeyi İngilizce yaz.'
+      : null;
+  }
+  if (type === 'en_to_tr') {
+    return evaluateEnglishAnswer(userInput, word.english, false).result === 'exact'
+      ? 'Bu soruda Türkçe anlamı isteniyor. Kelimenin Türkçesini yaz.'
+      : null;
+  }
+  return null;
 }
 
 function comparableTokens(sentence: string): string[] {

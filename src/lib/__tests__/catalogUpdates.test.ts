@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest';
 import updates from '../../data/catalogUpdates.json';
 import { enrichWithSeedMeta, refreshSyncedCatalogContent } from '../../context/VocabContext';
 import type { VocabWord } from '../../types/vocab';
-import { applyCatalogRenames, isFillerMnemonic } from '../catalogUpdates';
+import { applyCatalogRenames, isFillerMnemonic, isMisspelledCatalogCard } from '../catalogUpdates';
 import { SEED_WORDS } from '../seedData';
 
 const NOW = '2026-12-28T00:00:00.000Z';
@@ -125,7 +125,8 @@ describe('catalog quality', () => {
 
   it('spells headwords with English letters, once each, and marks verbs as verbs', () => {
     expect(SEED_WORDS.filter((word) => /[^\x20-\x7e]/.test(word.english))).toEqual([]);
-    expect(SEED_WORDS.filter((word) => updates.renames[word.english.toLowerCase() as 'single'])).toEqual([]);
+    // "single" and "self" are words of their own now, but the old half-word cards must not return
+    expect(SEED_WORDS.filter((word) => isMisspelledCatalogCard(word))).toEqual([]);
     const notVerbs = SEED_WORDS.filter(
       (word) => word.wordType === 'verb' && !/m[ae]k(?![a-zçğıöşü])/i.test(word.turkish),
     );

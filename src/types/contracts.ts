@@ -17,6 +17,7 @@ import type { GrammarProgress, RecordGrammarPracticeParams } from './grammar';
 export type ActiveTab =
   | 'deck'
   | 'notebook'
+  | 'tolearn'
   | 'learned'
   | 'grammar'
   | 'review'
@@ -35,6 +36,9 @@ export type SeedWordInput = Omit<
   | 'nextReviewAt'
   | 'createdAt'
   | 'updatedAt'
+  | 'learnListAt'
+  | 'listsUpdatedAt'
+  | 'progressUpdatedAt'
   | 'deletedAt'
 >;
 
@@ -64,6 +68,8 @@ export interface RecordReviewParams {
   hintCount: number;
   responseMs: number;
   isStickyRetry?: boolean;
+  /** Asked before in this session: counts for the to-learn list, not for the review interval. */
+  isRepeat?: boolean;
 }
 
 export type SrsBaseSnapshot = Pick<
@@ -108,6 +114,7 @@ export interface VocabContextValue {
   addToNotebook: (id: string) => Promise<VocabWord | null>;
   removeFromNotebook: (id: string) => Promise<VocabWord | null>;
   toggleNotebook: (id: string) => Promise<VocabWord | null>;
+  toggleLearnList: (id: string) => Promise<VocabWord | null>;
   recordReview: (params: RecordReviewParams) => Promise<RecordReviewOutcome>;
   promoteWordToKnown: (id: string) => Promise<void>;
   demoteWordToLearning: (id: string) => Promise<void>;

@@ -4,6 +4,7 @@ import {
   BookmarkCheck,
   Check,
   CheckCircle2,
+  ListTodo,
   Image as ImageIcon,
   Lightbulb,
   Pencil,
@@ -18,6 +19,7 @@ import { calculateDecay, getVitalityStyle } from '../lib/decay';
 import { formatNextReviewLabel, isSrsDue } from '../lib/srs';
 import { speakEnglish } from '../lib/tts';
 import { playCardFlip } from '../lib/audio';
+import { isToLearn } from '../lib/wordState';
 import { StatusStamp, TagBadge, VitalityBar, LevelBadge, WordTypeBadge } from './TagBadge';
 import { WordIllustration } from './WordIllustration';
 
@@ -42,7 +44,9 @@ export function FlashCard3D({
   compact = false,
   showFlipHint = false,
 }: FlashCard3DProps) {
-  const { settings } = useVocab();
+  const { settings, toggleLearnList } = useVocab();
+  const toLearn = isToLearn(word);
+  const stampStatus = word.status === 'known' ? 'known' : toLearn ? 'learning' : 'new';
   const [flipped, setFlipped] = useState(defaultFlipped);
   const [confirmingDelete, setConfirmingDelete] = useState(false);
   const [speaking, setSpeaking] = useState(false);
@@ -117,6 +121,32 @@ export function FlashCard3D({
     onToggleKnown?.(word);
   };
 
+  const handleToggleLearnClick = (e: React.MouseEvent) => {
+    e.stopPropagation();
+    void toggleLearnList(word.id);
+  };
+
+  const renderLearnButton = (size: string) => (
+    <button
+      type="button"
+      onClick={handleToggleLearnClick}
+      aria-pressed={toLearn}
+      aria-label={
+        toLearn
+          ? `${word.english} kelimesini Öğreneceklerimden çıkar`
+          : `${word.english} kelimesini Öğreneceklerime ekle`
+      }
+      className={`inline-flex shrink-0 items-center gap-1 rounded-full border font-sans font-semibold transition-all active:scale-95 ${size} ${
+        toLearn
+          ? 'border-amber bg-amber text-surface hover:opacity-90'
+          : 'border-amber/45 bg-[var(--amber-soft)] text-amber hover:border-amber/75'
+      }`}
+    >
+      <ListTodo className="h-3 w-3 shrink-0" />
+      <span>{toLearn ? 'Öğrenilecek' : 'Öğren'}</span>
+    </button>
+  );
+
   const masteryCount = Math.min(3, Math.max(0, word.masteryCount ?? 0));
   const nextReviewLabel = formatNextReviewLabel(word.nextReviewAt);
   const dueNow = isSrsDue(word);
@@ -151,7 +181,7 @@ export function FlashCard3D({
           <div className="flex items-start justify-between gap-2">
             <div className="flex flex-wrap items-center gap-1.5">
               <StatusStamp
-                status={word.status}
+                status={stampStatus}
                 decayState={word.status === 'known' ? decay.state : undefined}
               />
               {word.status !== 'known' && masteryCount > 0 && (
@@ -290,13 +320,14 @@ export function FlashCard3D({
               )}
               <div className="flex flex-wrap items-center justify-between gap-2">
                 {onToggleKnown ? (
+                  <div className="flex flex-wrap items-center gap-1.5">
                   <button
                     type="button"
                     onClick={handleToggleKnownClick}
                     aria-pressed={word.status === 'known'}
                     aria-label={
                       word.status === 'known'
-                        ? `${word.english} kelimesini öğrenileceklere geri al`
+                        ? `${word.english} kelimesini Öğrendiklerimden çıkar`
                         : `${word.english} kelimesini biliyorum olarak işaretle`
                     }
                     className={`inline-flex shrink-0 items-center gap-1 rounded-full border px-2.5 py-1 font-sans text-[11px] font-semibold transition-all active:scale-95 ${
@@ -317,6 +348,8 @@ export function FlashCard3D({
                       </>
                     )}
                   </button>
+                  {renderLearnButton('px-2.5 py-1 text-[11px]')}
+                  </div>
                 ) : !word.lastReviewedAt ? (
                   <span className="font-mono text-[10px] uppercase tracking-wider text-ink-muted/80">
                     Henüz tekrar edilmedi
@@ -351,7 +384,7 @@ export function FlashCard3D({
                 {word.english}
               </span>
               <StatusStamp
-                status={word.status}
+                status={stampStatus}
                 decayState={word.status === 'known' ? decay.state : undefined}
                 size="sm"
               />
@@ -463,7 +496,7 @@ export function FlashCard3D({
             </div>
 
             {(onToggleKnown || onEdit || onDelete) && (
-              <div className="flex shrink-0 items-center gap-1">
+              <div className="flex flex-wrap items-center gap-1">
                 {onToggleKnown && !confirmingDelete && (
                   <button
                     type="button"
@@ -471,7 +504,7 @@ export function FlashCard3D({
                     aria-pressed={word.status === 'known'}
                     aria-label={
                       word.status === 'known'
-                        ? `${word.english} kelimesini öğrenileceklere geri al`
+                        ? `${word.english} kelimesini Öğrendiklerimden çıkar`
                         : `${word.english} kelimesini biliyorum olarak işaretle`
                     }
                     className={`inline-flex h-7 shrink-0 items-center gap-1 rounded-full border px-2 font-sans text-[10.5px] font-semibold transition-all active:scale-95 ${
@@ -493,6 +526,7 @@ export function FlashCard3D({
                     )}
                   </button>
                 )}
+                {onToggleKnown && !confirmingDelete && renderLearnButton('h-7 px-2 text-[10.5px]')}
                 {onEdit && !confirmingDelete && (
                   <button
                     type="button"

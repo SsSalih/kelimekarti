@@ -1,18 +1,17 @@
 import { useMemo, useState } from 'react';
 import {
   BookCheck,
-  BookmarkCheck,
   Play,
   Search,
   X,
 } from 'lucide-react';
-import type { VocabWord, WordLevel, WordType } from '../types/vocab';
-import type { ReviewDeckFilter } from '../lib/sessionEngine';
+import type { VocabWord, WordLevel } from '../types/vocab';
 import { LEVEL_META, WORD_LEVELS, WORD_TYPE_META } from '../lib/levels';
 import { isNeedsRefresh } from '../lib/decay';
 import { parseTimestamp } from '../lib/sync';
 import { useVocab } from '../context/VocabContext';
 import { FlashCard3D } from './FlashCard3D';
+import { ListSwitcher, type WordListId } from './ListSwitcher';
 
 type LevelFilter = 'all' | WordLevel;
 const INITIAL_LIMIT = 24;
@@ -20,30 +19,21 @@ const LOAD_STEP = 24;
 
 export interface LearnedViewProps {
   onEditWord: (word: VocabWord) => void;
-  onStartReview: (
-    filter: ReviewDeckFilter,
-    level?: WordLevel | 'all',
-    wordType?: WordType | 'all',
-  ) => void;
-  onOpenNotebook: () => void;
+  onStudy: (words: readonly VocabWord[], label: string) => void;
+  onOpenList: (list: WordListId) => void;
   onToast: (msg: string) => void;
 }
 
 export function LearnedView({
   onEditWord,
-  onStartReview,
-  onOpenNotebook,
+  onStudy,
+  onOpenList,
   onToast,
 }: LearnedViewProps) {
   const { words, settings, deleteWord, toggleNotebook, toggleWordKnown } = useVocab();
   const [searchQuery, setSearchQuery] = useState('');
   const [levelFilter, setLevelFilter] = useState<LevelFilter>('all');
   const [visibleLimit, setVisibleLimit] = useState(INITIAL_LIMIT);
-
-  const notebookCount = useMemo(
-    () => words.filter((w) => Boolean(w.inNotebook) && w.status !== 'known').length,
-    [words],
-  );
 
   const learnedWords = useMemo(() => {
     return words
@@ -117,7 +107,7 @@ export function LearnedView({
     if (updated.status === 'known') {
       onToast(`“${word.english}” Öğrendiklerime aktarıldı`);
     } else {
-      onToast(`“${word.english}” Öğrendiklerimden çıkarılıp Öğrenileceklere alındı`);
+      onToast(`“${word.english}” Öğrendiklerimden çıkarıldı`);
     }
   };
 
@@ -125,7 +115,7 @@ export function LearnedView({
     const updated = await toggleNotebook(word.id);
     if (!updated) return;
     if (updated.inNotebook) {
-      onToast(`“${word.english}” Öğrendiklerimden çıkarılıp Kelime Defterime aktarıldı`);
+      onToast(`“${word.english}” Kelime Defterime eklendi`);
     } else {
       onToast(`“${word.english}” Kelime Defterimden çıkarıldı`);
     }
@@ -138,30 +128,7 @@ export function LearnedView({
 
   return (
     <div className="space-y-4 pb-4">
-      {/* Shared Notebook <-> Learned Switcher */}
-      <div className="grid grid-cols-2 gap-1 rounded-2xl border border-border bg-surface-elevated p-1">
-        <button
-          type="button"
-          onClick={onOpenNotebook}
-          className="flex min-w-0 items-center justify-center gap-1.5 rounded-xl px-2.5 py-2 text-xs font-semibold text-ink-muted transition-all hover:text-ink"
-        >
-          <BookmarkCheck className="h-3.5 w-3.5 shrink-0 text-terracotta" />
-          <span className="truncate">Kelime Defterim</span>
-          <span className="rounded-full bg-surface px-1.5 py-0.5 font-mono text-[10px] leading-none text-ink-muted">
-            {notebookCount}
-          </span>
-        </button>
-        <button
-          type="button"
-          className="flex min-w-0 items-center justify-center gap-1.5 rounded-xl bg-surface px-2.5 py-2 text-xs font-semibold text-ink shadow-sm"
-        >
-          <BookCheck className="h-3.5 w-3.5 shrink-0 text-emerald" />
-          <span className="truncate">Öğrendiklerim</span>
-          <span className="rounded-full bg-[var(--emerald-soft)] px-1.5 py-0.5 font-mono text-[10px] leading-none text-emerald">
-            {counts.total}
-          </span>
-        </button>
-      </div>
+      <ListSwitcher current="learned" onOpen={onOpenList} />
 
       {/* Editorial Header Card */}
       <section className="paper-card rounded-2xl px-4 py-4 md:px-6 md:py-5 space-y-4">
@@ -174,7 +141,7 @@ export function LearnedView({
               Öğrendiklerim
             </h2>
             <p className="mt-0.5 font-sans text-xs text-ink-muted">
-              &ldquo;Biliyorum&rdquo; olarak işaretlediğin veya 3 kez doğru bildiğin kelimeler Kelime Defterimden çıkarılıp buraya aktarılır.
+              &ldquo;Biliyorum&rdquo; olarak işaretlediğin veya 3 kez doğru bildiğin kelimeler burada toplanır. Defterindeki kelimeler defterinde de kalır.
             </p>
           </div>
 
@@ -203,12 +170,16 @@ export function LearnedView({
         <div className="flex flex-wrap items-center gap-2 border-t border-border/70 pt-3">
           <button
             type="button"
-            disabled={learnedWords.length === 0}
-            onClick={() => onStartReview('known', levelFilter)}
+            disabled={filteredWords.length === 0}
+            onClick={() =>
+              onStudy(filteredWords, levelFilter === 'all' ? 'Öğrendiklerim' : `Öğrendiklerim · ${levelFilter}`)
+            }
             className="inline-flex items-center gap-1.5 rounded-full border border-emerald/40 bg-[var(--emerald-soft)] px-4 py-2 font-sans text-xs font-semibold text-emerald transition-all hover:border-emerald/70 active:scale-95 disabled:cursor-not-allowed disabled:opacity-45"
           >
             <Play className="h-3 w-3 fill-current" />
-            Öğrendiklerimi Tazele
+            {filteredWords.length === learnedWords.length
+              ? 'Öğrendiklerimi Tekrar Et'
+              : `Seçili ${filteredWords.length} Kelimeyi Tekrar Et`}
           </button>
         </div>
       </section>

@@ -84,8 +84,27 @@ describe('buildStudyUnits', () => {
   });
 });
 
-describe('Notebook <-> Learned mutual exclusion', () => {
-  it('removes word from Kelime Defterim when mastered via 3 distinct correct reviews', () => {
+describe('unit colours', () => {
+  const unitOf = (...marks: Array<Partial<VocabWord>>) =>
+    buildStudyUnits(marks.map((mark, i) => makeWord(`w${i}`, `word${i}`, mark)));
+  const known = { status: 'known' } as const;
+  const toLearn = { learnListAt: '2026-12-25T10:00:00.000Z' };
+
+  it('is grey before anything is sorted, orange while learning and green when all are known', () => {
+    expect(unitOf({}, {}).allUnits[0]).toMatchObject({ tone: 'untouched', sorted: false });
+    expect(unitOf(known, {}).allUnits[0]).toMatchObject({ tone: 'started', sorted: false });
+    expect(unitOf(known, toLearn).allUnits[0]).toMatchObject({ tone: 'started', sorted: true });
+    expect(unitOf(known, { ...known, ...toLearn }).allUnits[0]).toMatchObject({ tone: 'done', toLearnCount: 0 });
+  });
+
+  it('moves on to the next unit once every word of this one is sorted', () => {
+    const summary = buildStudyUnits([makeWord('a', 'one', toLearn), makeWord('b', 'two')], 1);
+    expect(summary.currentUnit?.words[0].id).toBe('b');
+  });
+});
+
+describe('Notebook words that are learned', () => {
+  it('keeps a word in Kelime Defterim when it is mastered', () => {
     const start = makeWord('w1', 'lantern', {
       inNotebook: true,
       notebookAddedAt: '2026-12-20T10:00:00.000Z',
@@ -103,7 +122,7 @@ describe('Notebook <-> Learned mutual exclusion', () => {
 
     expect(outcome.movedToKnown).toBe(true);
     expect(nextWord.status).toBe('known');
-    expect(nextWord.inNotebook).toBe(false);
-    expect(nextWord.notebookAddedAt).toBeNull();
+    expect(nextWord.inNotebook).toBe(true);
+    expect(nextWord.notebookAddedAt).toBe('2026-12-20T10:00:00.000Z');
   });
 });

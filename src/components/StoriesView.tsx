@@ -1,5 +1,8 @@
-import { useMemo, useState } from 'react';
+import { useEffect, useMemo, useState } from 'react';
 import {
+  ArrowLeft,
+  ArrowRight,
+  BookOpen,
   BookmarkCheck,
   BookmarkPlus,
   CheckCircle2,
@@ -10,10 +13,10 @@ import {
   XCircle,
 } from 'lucide-react';
 import type { WordLevel } from '../types/vocab';
-import { WORD_LEVELS } from '../lib/levels';
-import { MINI_STORIES, type StoryKeyWord } from '../lib/storiesData';
+import { LEVEL_META, WORD_LEVELS } from '../lib/levels';
+import { MINI_STORIES, type MiniStory, type StoryKeyWord } from '../lib/storiesData';
 import { findExactExistingWord } from '../lib/wordSearch';
-import { speakEnglish, stopSpeaking } from '../lib/tts';
+import { preloadSpeech, speakEnglish, stopSpeaking } from '../lib/tts';
 import { useVocab } from '../context/VocabContext';
 import { LevelBadge } from './TagBadge';
 
@@ -21,58 +24,102 @@ export interface StoriesViewProps {
   onToast: (msg: string) => void;
 }
 
+const FINISHED_KEY = 'murekkep_finished_stories';
+
+function loadFinishedStories(): string[] {
+  try {
+    const ids: unknown = JSON.parse(localStorage.getItem(FINISHED_KEY) ?? '[]');
+    return Array.isArray(ids) ? ids.filter((id): id is string => typeof id === 'string') : [];
+  } catch {
+    return [];
+  }
+}
+
+function saveFinishedStories(ids: string[]): void {
+  try {
+    localStorage.setItem(FINISHED_KEY, JSON.stringify(ids));
+  } catch {
+    // Storage is full or blocked: the tick lasts until the page is closed
+  }
+}
+
+/** Learners read about a hundred words a minute. */
+function readingMinutes(story: MiniStory): number {
+  const count = story.lines.reduce((sum, line) => sum + line.english.split(/\s+/).length, 0);
+  return Math.max(1, Math.round(count / 100));
+}
+
 export function StoriesView({ onToast }: StoriesViewProps) {
   const { words, settings, addToNotebook, addWord } = useVocab();
   const [levelFilter, setLevelFilter] = useState<'all' | WordLevel>('all');
-  const [selectedStoryId, setSelectedStoryId] = useState<string>(MINI_STORIES[0].id);
+  const [activeStory, setActiveStory] = useState<MiniStory | null>(null);
+  const [finished, setFinished] = useState<string[]>(loadFinishedStories);
   const [showTranslations, setShowTranslations] = useState(true);
-  const [speakingAll, setSpeakingAll] = useState(false);
+  // The line that is being read aloud, or null when nothing is
+  const [readingLine, setReadingLine] = useState<number | null>(null);
   const [selectedKw, setSelectedKw] = useState<StoryKeyWord | null>(null);
   const [quizAnswers, setQuizAnswers] = useState<Record<number, number>>({});
 
-  const filteredStories = useMemo(
+  useEffect(() => stopSpeaking, []);
+
+  // Fetch the recordings of the open book ahead, so every line starts at once
+  useEffect(() => {
+    if (activeStory) preloadSpeech(activeStory.lines.map((l) => l.english), settings.ttsAccent);
+  }, [activeStory, settings.ttsAccent]);
+
+  const levelGroups = useMemo(
     () =>
-      levelFilter === 'all'
-        ? MINI_STORIES
-        : MINI_STORIES.filter((s) => s.level === levelFilter),
+      WORD_LEVELS.filter((level) => levelFilter === 'all' || level === levelFilter).map((level) => ({
+        level,
+        stories: MINI_STORIES.filter((story) => story.level === level),
+      })),
     [levelFilter],
   );
 
-  const activeStory = useMemo(() => {
-    return (
-      filteredStories.find((s) => s.id === selectedStoryId) ??
-      filteredStories[0] ??
-      MINI_STORIES[0]
-    );
-  }, [filteredStories, selectedStoryId]);
-
-  const selectStory = (id: string) => {
+  const openStory = (story: MiniStory | null) => {
     stopSpeaking();
-    setSpeakingAll(false);
-    setSelectedStoryId(id);
+    setReadingLine(null);
+    setActiveStory(story);
     setSelectedKw(null);
     setQuizAnswers({});
+    window.scrollTo({ top: 0 });
   };
 
   const handleSpeakLine = (text: string) => {
-    setSpeakingAll(false);
+    setReadingLine(null);
     speakEnglish(text, { rate: settings.ttsRate, accent: settings.ttsAccent });
   };
 
+  const readFrom = (story: MiniStory, index: number) => {
+    const line = story.lines[index];
+    const ok =
+      line !== undefined &&
+      speakEnglish(line.english, {
+        rate: Math.max(0.75, settings.ttsRate * 0.95),
+        accent: settings.ttsAccent,
+        onEnd: () => readFrom(story, index + 1),
+      });
+    setReadingLine(ok ? index : null);
+  };
+
   const handleToggleSpeakAll = () => {
-    if (speakingAll) {
-      stopSpeaking();
-      setSpeakingAll(false);
+    if (!activeStory) return;
+    if (readingLine === null) {
+      readFrom(activeStory, 0);
       return;
     }
-    const fullText = activeStory.lines.map((l) => l.english).join(' ');
-    const ok = speakEnglish(fullText, {
-      rate: Math.max(0.75, settings.ttsRate * 0.95),
-      accent: settings.ttsAccent,
-    });
-    if (ok) {
-      setSpeakingAll(true);
-      window.setTimeout(() => setSpeakingAll(false), Math.min(20000, fullText.length * 75));
+    stopSpeaking();
+    setReadingLine(null);
+  };
+
+  const handleAnswer = (question: number, option: number) => {
+    if (!activeStory || quizAnswers[question] !== undefined) return;
+    const next = { ...quizAnswers, [question]: option };
+    setQuizAnswers(next);
+    if (Object.keys(next).length === activeStory.questions.length && !finished.includes(activeStory.id)) {
+      const ids = [...finished, activeStory.id];
+      setFinished(ids);
+      saveFinishedStories(ids);
     }
   };
 
@@ -100,83 +147,89 @@ export function StoriesView({ onToast }: StoriesViewProps) {
 
   const quizScore = useMemo(() => {
     let correct = 0;
-    activeStory.questions.forEach((q, idx) => {
+    activeStory?.questions.forEach((q, idx) => {
       if (quizAnswers[idx] === q.correctIndex) correct += 1;
     });
     return {
       correct,
       answered: Object.keys(quizAnswers).length,
-      total: activeStory.questions.length,
+      total: activeStory?.questions.length ?? 0,
     };
   }, [activeStory, quizAnswers]);
 
-  return (
-    <div className="space-y-4">
-      {/* Level Filter */}
-      <div className="-mx-3.5 flex gap-1.5 overflow-x-auto px-3.5 pb-1 sm:mx-0 sm:flex-wrap sm:px-0 [scrollbar-width:none] [&::-webkit-scrollbar]:hidden">
-        <button
-          type="button"
-          onClick={() => setLevelFilter('all')}
-          className={`shrink-0 rounded-full border px-3 py-1.5 text-xs font-semibold transition-all ${
-            levelFilter === 'all'
-              ? 'border-ink bg-ink text-surface shadow-sm'
-              : 'border-border bg-surface text-ink-muted hover:text-ink'
-          }`}
-        >
-          Tümü ({MINI_STORIES.length})
-        </button>
-        {WORD_LEVELS.map((lvl) => {
-          const active = levelFilter === lvl;
-          return (
+  if (!activeStory) {
+    return (
+      <div className="space-y-5">
+        <div className="-mx-3.5 flex gap-1.5 overflow-x-auto px-3.5 pb-1 sm:mx-0 sm:flex-wrap sm:px-0 [scrollbar-width:none] [&::-webkit-scrollbar]:hidden">
+          {(['all', ...WORD_LEVELS] as const).map((level) => (
             <button
-              key={lvl}
+              key={level}
               type="button"
-              onClick={() => {
-                setLevelFilter(lvl);
-                const first = MINI_STORIES.find((s) => s.level === lvl);
-                if (first) selectStory(first.id);
-              }}
-              className={`shrink-0 rounded-full border px-3 py-1.5 font-mono text-xs font-semibold transition-all ${
-                active
+              aria-pressed={levelFilter === level}
+              onClick={() => setLevelFilter(level)}
+              className={`min-h-9 shrink-0 rounded-full border px-3.5 text-xs font-semibold transition-all ${
+                levelFilter === level
                   ? 'border-ink bg-ink text-surface shadow-sm'
                   : 'border-border bg-surface text-ink-muted hover:text-ink'
               }`}
             >
-              {lvl}
+              {level === 'all' ? `Tümü (${MINI_STORIES.length})` : level}
             </button>
-          );
-        })}
-      </div>
+          ))}
+        </div>
 
-      {/* Story Selector Cards */}
-      <div className="grid grid-cols-1 gap-2.5 sm:grid-cols-2 lg:grid-cols-3">
-        {filteredStories.map((story) => {
-          const active = story.id === activeStory.id;
-          return (
-            <button
-              key={story.id}
-              type="button"
-              onClick={() => selectStory(story.id)}
-              className={`rounded-2xl border p-3.5 text-left transition-all ${
-                active
-                  ? 'border-terracotta bg-surface shadow-sm ring-1 ring-terracotta/25'
-                  : 'border-border bg-surface-elevated/60 hover:border-ink/30'
-              }`}
-            >
-              <div className="flex items-center justify-between gap-2">
-                <LevelBadge level={story.level} size="sm" />
-                <span className="font-mono text-[10px] text-ink-muted">
-                  {story.lines.length} replik · {story.keyWords.length} kelime
-                </span>
-              </div>
-              <h3 className="mt-2 font-serif text-base font-semibold text-ink">
-                {story.title}
-              </h3>
-              <p className="mt-0.5 text-xs text-ink-muted">{story.subtitle}</p>
-            </button>
-          );
-        })}
+        {levelGroups.map(({ level, stories }) => (
+          <section key={level} aria-label={`${level} hikâyeleri`} className="space-y-2.5">
+            <div className="flex items-center gap-2">
+              <LevelBadge level={level} size="sm" />
+              <h2 className="font-serif text-lg font-semibold text-ink">{LEVEL_META[level].title}</h2>
+              <span className="text-xs text-ink-muted">
+                {stories.filter((story) => finished.includes(story.id)).length} / {stories.length} okundu
+              </span>
+            </div>
+            <div className="grid grid-cols-1 gap-2.5 sm:grid-cols-2 lg:grid-cols-3">
+              {stories.map((story) => (
+                <button
+                  key={story.id}
+                  type="button"
+                  onClick={() => openStory(story)}
+                  className="flex items-start gap-3 rounded-2xl border border-border bg-surface p-3.5 text-left transition-all hover:border-ink/30 active:scale-[0.99]"
+                >
+                  {finished.includes(story.id) ? (
+                    <CheckCircle2 className="mt-1 h-5 w-5 shrink-0 text-emerald" aria-label="Okundu" />
+                  ) : (
+                    <BookOpen className="mt-1 h-5 w-5 shrink-0 text-terracotta" aria-hidden="true" />
+                  )}
+                  <span className="min-w-0">
+                    <span className="block font-serif text-base font-semibold leading-snug text-ink">
+                      {story.titleTr}
+                    </span>
+                    <span className="mt-0.5 block text-xs text-ink-muted">{story.title}</span>
+                    <span className="mt-1.5 block text-xs text-ink-muted">
+                      {story.subtitle} · {readingMinutes(story)} dk · {story.questions.length} soru
+                    </span>
+                  </span>
+                </button>
+              ))}
+            </div>
+          </section>
+        ))}
       </div>
+    );
+  }
+
+  const nextStory = MINI_STORIES[MINI_STORIES.indexOf(activeStory) + 1];
+
+  return (
+    <div className="space-y-4">
+      <button
+        type="button"
+        onClick={() => openStory(null)}
+        className="inline-flex min-h-9 items-center gap-1.5 rounded-full border border-border bg-surface px-3.5 text-xs font-semibold text-ink-muted hover:text-ink"
+      >
+        <ArrowLeft className="h-3.5 w-3.5" aria-hidden="true" />
+        Kitaplığa Dön
+      </button>
 
       {/* Active Story Reader */}
       <article className="paper-card space-y-4 rounded-2xl p-4 sm:p-5">
@@ -189,9 +242,9 @@ export function StoriesView({ onToast }: StoriesViewProps) {
               </span>
             </div>
             <h2 className="mt-1.5 font-serif text-2xl font-medium text-ink">
-              {activeStory.title}
+              {activeStory.titleTr}
             </h2>
-            <p className="text-xs text-ink-muted">{activeStory.subtitle}</p>
+            <p className="text-xs text-ink-muted">{activeStory.title}</p>
           </div>
 
           <div className="flex flex-wrap items-center gap-2">
@@ -200,7 +253,7 @@ export function StoriesView({ onToast }: StoriesViewProps) {
               onClick={handleToggleSpeakAll}
               className="inline-flex items-center gap-1.5 rounded-full border border-emerald/40 bg-[var(--emerald-soft)] px-3 py-1.5 text-xs font-semibold text-emerald"
             >
-              {speakingAll ? (
+              {readingLine !== null ? (
                 <>
                   <Square className="h-3 w-3 fill-current" />
                   Durdur
@@ -238,20 +291,22 @@ export function StoriesView({ onToast }: StoriesViewProps) {
           {activeStory.lines.map((line, idx) => (
             <div
               key={`${activeStory.id}-line-${idx}`}
-              className="flex items-start gap-2.5 rounded-xl border border-border/80 bg-bg/65 px-3 py-2.5"
+              className={`flex items-start gap-2.5 rounded-xl border px-3 py-2.5 transition-colors ${
+                readingLine === idx ? 'border-emerald/50 bg-[var(--emerald-soft)]' : 'border-border/80 bg-bg/65'
+              }`}
             >
               <button
                 type="button"
                 onClick={() => handleSpeakLine(line.english)}
-                aria-label={`${line.speaker} repliğini dinle`}
+                aria-label={`${idx + 1}. bölümü dinle`}
                 className="mt-0.5 inline-flex h-7 w-7 shrink-0 items-center justify-center rounded-full border border-border bg-surface text-ink-muted hover:border-ink/35 hover:text-ink"
               >
                 <Volume2 className="h-3.5 w-3.5" />
               </button>
               <div className="min-w-0 flex-1">
-                <span className="font-mono text-[10px] font-semibold uppercase tracking-[0.12em] text-terracotta">
-                  {line.speaker}
-                </span>
+                {line.speaker && (
+                  <span className="text-xs font-semibold text-terracotta">{line.speaker}</span>
+                )}
                 <p className="mt-0.5 font-serif text-[15px] leading-relaxed text-ink">
                   {line.english}
                 </p>
@@ -387,7 +442,7 @@ export function StoriesView({ onToast }: StoriesViewProps) {
                           key={`${qIdx}-${optIdx}`}
                           type="button"
                           onClick={() =>
-                            setQuizAnswers((prev) => ({ ...prev, [qIdx]: optIdx }))
+                            handleAnswer(qIdx, optIdx)
                           }
                           className={`flex items-center justify-between gap-2 rounded-xl border px-3 py-2 text-left text-xs transition-colors ${cls}`}
                         >
@@ -412,6 +467,17 @@ export function StoriesView({ onToast }: StoriesViewProps) {
             })}
           </div>
         </section>
+
+        {nextStory && (
+          <button
+            type="button"
+            onClick={() => openStory(nextStory)}
+            className="flex min-h-12 w-full items-center justify-center gap-2 rounded-2xl bg-ink px-4 py-3 text-sm font-semibold text-surface"
+          >
+            Sonraki Hikâye: {nextStory.titleTr}
+            <ArrowRight className="h-4 w-4 shrink-0" aria-hidden="true" />
+          </button>
+        )}
       </article>
     </div>
   );

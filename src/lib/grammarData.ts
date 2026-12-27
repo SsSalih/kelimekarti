@@ -1,5 +1,6 @@
 import type { GrammarCategory, GrammarRule } from '../types/grammar';
 import type { WordLevel } from '../types/vocab';
+import { withExtras } from './grammarExtras';
 import { A1_GRAMMAR_RULES } from './grammarRules/a1';
 import { A2_GRAMMAR_RULES } from './grammarRules/a2';
 import { B1_GRAMMAR_RULES } from './grammarRules/b1';
@@ -1474,7 +1475,9 @@ export const GRAMMAR_RULES: GrammarRule[] = [
   ...B2_GRAMMAR_RULES,
   ...C1_GRAMMAR_RULES,
   ...C2_GRAMMAR_RULES,
-].sort((a, b) => a.order - b.order);
+]
+  .sort((a, b) => a.order - b.order)
+  .map(withExtras);
 
 export function getGrammarRuleById(id: string): GrammarRule | undefined {
   return GRAMMAR_RULES.find((rule) => rule.id === id);

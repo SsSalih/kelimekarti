@@ -27,12 +27,14 @@ import {
   calculateGrammarDecay,
   evaluateGrammarExercise,
   isGrammarNeedsRefresh,
+  type ExerciseKindFilter,
   type GrammarReviewItem,
 } from '../lib/grammarEngine';
 import { getVitalityStyle } from '../lib/decay';
 import { speakEnglish } from '../lib/tts';
 import { playCardFlip, playHintClick, playStampCorrect, playStampWrong } from '../lib/audio';
 import { useVocab } from '../context/VocabContext';
+import { OrderTiles } from './OrderTiles';
 import { LevelBadge } from './TagBadge';
 
 export interface GrammarReviewSessionProps {
@@ -46,6 +48,16 @@ interface ReviewQueueItem extends GrammarReviewItem {
   isRetry: boolean;
 }
 
+const KIND_OPTIONS: ReadonlyArray<{ id: ExerciseKindFilter; label: string }> = [
+  { id: 'all', label: 'Karışık' },
+  { id: 'order', label: 'Cümle Kur' },
+  { id: 'fill', label: 'Boşluk Doldur' },
+  { id: 'choice', label: 'Doğruyu Seç' },
+  { id: 'fix', label: 'Hatayı Bul' },
+];
+
+const LENGTH_OPTIONS = [12, 20, 40] as const;
+
 export function GrammarReviewSession({
   initialFilter = 'due',
   onExit,
@@ -55,6 +67,8 @@ export function GrammarReviewSession({
   const { grammarProgress, settings, recordGrammarPractice } = useVocab();
 
   const [filter, setFilter] = useState<GrammarReviewFilter>(initialFilter);
+  const [kind, setKind] = useState<ExerciseKindFilter>('all');
+  const [length, setLength] = useState<number>(12);
   const [phase, setPhase] = useState<'idle' | 'active' | 'summary'>('idle');
   const [queue, setQueue] = useState<ReviewQueueItem[]>([]);
   const [index, setIndex] = useState(0);
@@ -114,9 +128,10 @@ export function GrammarReviewSession({
         filter,
         settings.decayHalfLifeDays,
         Date.now(),
-        12,
+        length,
+        kind,
       ).length,
-    [grammarProgress, filter, settings.decayHalfLifeDays],
+    [grammarProgress, filter, settings.decayHalfLifeDays, length, kind],
   );
 
   const currentItem = phase === 'active' ? queue[index] ?? null : null;
@@ -144,7 +159,8 @@ export function GrammarReviewSession({
         targetFilter,
         settings.decayHalfLifeDays,
         Date.now(),
-        12,
+        length,
+        kind,
       );
       if (items.length === 0) {
         onToast('Bu filtrede tekrar bekleyen kural yok — Tüm Kurallar ile başlayabilirsin');
@@ -166,7 +182,7 @@ export function GrammarReviewSession({
       setPhase('active');
       playCardFlip(settings.soundEffects);
     },
-    [filter, grammarProgress, settings.decayHalfLifeDays, settings.soundEffects, onToast],
+    [filter, length, kind, grammarProgress, settings.decayHalfLifeDays, settings.soundEffects, onToast],
   );
 
   useEffect(() => {
@@ -356,6 +372,48 @@ export function GrammarReviewSession({
           })}
         </div>
 
+        <div className="space-y-2.5 border-t border-border/70 pt-4">
+          {[
+            {
+              title: 'Alıştırma türü',
+              options: KIND_OPTIONS.map((option) => ({
+                key: option.id,
+                label: option.label,
+                active: kind === option.id,
+                pick: () => setKind(option.id),
+              })),
+            },
+            {
+              title: 'Soru sayısı',
+              options: LENGTH_OPTIONS.map((value) => ({
+                key: String(value),
+                label: String(value),
+                active: length === value,
+                pick: () => setLength(value),
+              })),
+            },
+          ].map((group) => (
+            <div key={group.title} role="group" aria-label={group.title} className="flex flex-wrap items-center gap-1.5">
+              <span className="w-full text-xs text-ink-muted sm:w-28">{group.title}</span>
+              {group.options.map((option) => (
+                <button
+                  key={option.key}
+                  type="button"
+                  aria-pressed={option.active}
+                  onClick={option.pick}
+                  className={`min-h-9 rounded-full border px-3 text-xs font-semibold transition-all active:scale-95 ${
+                    option.active
+                      ? 'border-ink bg-ink text-surface shadow-sm'
+                      : 'border-border bg-surface-elevated text-ink-muted hover:text-ink'
+                  }`}
+                >
+                  {option.label}
+                </button>
+              ))}
+            </div>
+          ))}
+        </div>
+
         {previewQueueCount === 0 && (filter === 'due' || filter === 'decay' || filter === 'mastered') ? (
           <div className="rounded-2xl border border-emerald/30 bg-[var(--emerald-soft)] p-4 space-y-2.5">
             <p className="font-serif text-base font-medium text-emerald">
@@ -400,7 +458,7 @@ export function GrammarReviewSession({
   if (phase === 'active' && currentItem && currentDecay && currentVitalityStyle) {
     const catMeta = GRAMMAR_CATEGORIES[currentItem.rule.category];
     const ex = currentItem.exercise;
-    const speakTarget = ex.sentence?.includes('___')
+    const speakTarget = ex.kind !== 'order' && ex.sentence?.includes('___')
       ? ex.sentence.replace('___', ex.answer)
       : ex.answer;
 
@@ -539,6 +597,15 @@ export function GrammarReviewSession({
                 );
               })}
             </div>
+          )}
+
+          {ex.kind === 'order' && (
+            <OrderTiles
+              key={index}
+              sentence={ex.answer}
+              disabled={verdict !== null}
+              onSubmit={(answer) => void submitAnswer(answer)}
+            />
           )}
 
           {ex.kind === 'fill' && (

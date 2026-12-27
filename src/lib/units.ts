@@ -2,10 +2,18 @@ import type { VocabWord, WordLevel } from '../types/vocab';
 import { WORD_LEVELS } from './levels';
 import { sortWordsInCurriculumOrder } from './roadmap';
 import { isReviewableWord } from './sessionEngine';
+import { isToLearn } from './wordState';
 
 export const WORDS_PER_UNIT = 15;
 export const XP_PER_KNOWN_WORD = 10;
 export const XP_UNIT_COMPLETION_BONUS = 50;
+
+export type UnitTone = 'done' | 'started' | 'untouched';
+
+export function unitTone(knownCount: number, toLearnCount: number, totalCount: number): UnitTone {
+  if (totalCount > 0 && knownCount === totalCount) return 'done';
+  return knownCount + toLearnCount > 0 ? 'started' : 'untouched';
+}
 
 export interface StudyUnit {
   id: string;
@@ -17,9 +25,14 @@ export interface StudyUnit {
   totalCount: number;
   knownCount: number;
   inProgressCount: number;
+  toLearnCount: number;
   remainingCount: number;
   percent: number;
   completed: boolean;
+  /** Every word was sorted into learned or to learn, so the next lesson can start. */
+  sorted: boolean;
+  /** Green when all words are known, orange when some were sorted, grey when none were. */
+  tone: UnitTone;
   state: 'completed' | 'current' | 'upcoming';
   xpEarned: number;
   xpMax: number;
@@ -82,7 +95,9 @@ export function buildStudyUnits(
 
       let knownCount = 0;
       let inProgressCount = 0;
+      let toLearnCount = 0;
       for (const w of chunk) {
+        if (isToLearn(w)) toLearnCount += 1;
         if (w.status === 'known') {
           knownCount += 1;
         } else if ((w.masteryCount ?? 0) > 0) {
@@ -94,6 +109,7 @@ export function buildStudyUnits(
       const percent =
         totalCount > 0 ? Math.round((knownCount / totalCount) * 100) : 0;
       const completed = totalCount > 0 && knownCount === totalCount;
+      const sorted = totalCount > 0 && knownCount + toLearnCount === totalCount;
       const xpEarned =
         knownCount * XP_PER_KNOWN_WORD +
         (completed ? XP_UNIT_COMPLETION_BONUS : 0);
@@ -103,7 +119,7 @@ export function buildStudyUnits(
       if (completed) {
         state = 'completed';
         completedUnitsCount += 1;
-      } else if (!currentAssigned) {
+      } else if (!currentAssigned && !sorted) {
         state = 'current';
         currentAssigned = true;
       } else {
@@ -123,9 +139,12 @@ export function buildStudyUnits(
         totalCount,
         knownCount,
         inProgressCount,
+        toLearnCount,
         remainingCount,
         percent,
         completed,
+        sorted,
+        tone: unitTone(knownCount, toLearnCount, totalCount),
         state,
         xpEarned,
         xpMax,
@@ -136,7 +155,8 @@ export function buildStudyUnits(
   }
 
   const currentUnit =
-    allUnits.find((u) => u.state === 'current') ?? allUnits[allUnits.length - 1] ?? null;
+    allUnits.find((u) => u.state === 'current') ??
+    allUnits.find((u) => !u.completed) ?? allUnits[allUnits.length - 1] ?? null;
 
   return {
     unitsByLevel,

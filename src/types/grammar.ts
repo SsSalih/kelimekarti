@@ -37,7 +37,8 @@ export interface GrammarMistake {
 
 export interface GrammarExercise {
   id: string;
-  kind: 'choice' | 'fill' | 'fix';
+  /** `order`: put the words of `answer` in order; `sentence` is its Turkish meaning. */
+  kind: 'choice' | 'fill' | 'fix' | 'order';
   prompt: string;
   sentence?: string;
   options?: string[];

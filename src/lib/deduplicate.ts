@@ -104,6 +104,7 @@ export function deduplicateWords(
     const tagSet = new Set<string>(winner.tags);
     let inNotebook = Boolean(winner.inNotebook);
     let notebookAddedAt = winner.notebookAddedAt ?? null;
+    let learnListAt = winner.learnListAt ?? null;
     let imageUrl = winner.imageUrl;
     let visualMotif = winner.visualMotif;
     let exampleSentence = winner.exampleSentence;
@@ -133,6 +134,10 @@ export function deduplicateWords(
           notebookAddedAt = loser.notebookAddedAt;
           changedWinner = true;
         }
+      }
+      if (loser.learnListAt && !learnListAt && winner.status !== 'known') {
+        learnListAt = loser.learnListAt;
+        changedWinner = true;
       }
       if (!imageUrl && loser.imageUrl) {
         imageUrl = loser.imageUrl;
@@ -183,6 +188,8 @@ export function deduplicateWords(
         tags: Array.from(tagSet),
         inNotebook,
         notebookAddedAt,
+        learnListAt,
+        listsUpdatedAt: nowIso,
         imageUrl,
         visualMotif,
         exampleSentence,

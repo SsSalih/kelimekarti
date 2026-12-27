@@ -6,6 +6,8 @@ export interface SpeakOptions {
   rate?: number;
   accent?: 'en-US' | 'en-GB';
   voiceName?: string;
+  /** Called once when the text has been read to its end, not when it is stopped. */
+  onEnd?: () => void;
 }
 
 interface MurekkepTtsPlugin {
@@ -18,8 +20,16 @@ const NativeTts = registerPlugin<MurekkepTtsPlugin>('MurekkepTts');
 
 const MAX_AUDIO_CACHE_ENTRIES = 80;
 const TTS_FETCH_TIMEOUT_MS = 4500;
+/** How long a tap waits for the recording before the voice of the device speaks instead. */
+const RECORDING_PATIENCE_MS = 350;
+const SERVER_REST_MS = 30_000;
+/** Not one of the service worker's own caches, which are cleared on every update. */
+export const AUDIO_STORE = 'murekkep-tts-v1';
 
 const audioUrlCache = new Map<string, string>();
+const audioDownloads = new Map<string, Promise<string | null>>();
+let serverRestUntil = 0;
+let preloadRun = 0;
 let currentAudio: HTMLAudioElement | null = null;
 let activeSpeechSeq = 0;
 
@@ -129,42 +139,90 @@ export function pickBestEnglishVoice(
   return bestVoice;
 }
 
-function getCachedAudioUrl(key: string): string | null {
-  const existing = audioUrlCache.get(key);
-  if (!existing) return null;
-  // Refresh LRU recency
-  audioUrlCache.delete(key);
-  audioUrlCache.set(key, existing);
-  return existing;
+function rememberAudio(key: string, blob: Blob): string {
+  const objectUrl = URL.createObjectURL(blob);
+  audioUrlCache.set(key, objectUrl);
+  while (audioUrlCache.size > MAX_AUDIO_CACHE_ENTRIES) {
+    const [oldestKey, oldestUrl] = audioUrlCache.entries().next().value as [string, string];
+    audioUrlCache.delete(oldestKey);
+    URL.revokeObjectURL(oldestUrl);
+  }
+  return objectUrl;
 }
 
-function setCachedAudioUrl(key: string, objectUrl: string): void {
-  if (audioUrlCache.has(key)) {
-    const prev = audioUrlCache.get(key);
-    audioUrlCache.delete(key);
-    if (prev && prev !== objectUrl) {
-      try {
-        URL.revokeObjectURL(prev);
-      } catch {
-        // ignore
-      }
-    }
+async function openAudioStore(): Promise<Cache | null> {
+  try {
+    return typeof caches === 'undefined' ? null : await caches.open(AUDIO_STORE);
+  } catch {
+    return null;
   }
-  audioUrlCache.set(key, objectUrl);
+}
 
-  while (audioUrlCache.size > MAX_AUDIO_CACHE_ENTRIES) {
-    const oldestKey = audioUrlCache.keys().next().value;
-    if (oldestKey === undefined) break;
-    const oldestUrl = audioUrlCache.get(oldestKey);
-    audioUrlCache.delete(oldestKey);
-    if (oldestUrl) {
-      try {
-        URL.revokeObjectURL(oldestUrl);
-      } catch {
-        // ignore
-      }
-    }
+async function downloadAudio(text: string, accent: 'en-US' | 'en-GB', key: string): Promise<string | null> {
+  // Kept under an address of its own, so a recording survives a change of server address
+  const storeUrl = `https://murekkep.invalid/tts/${encodeURIComponent(key)}`;
+  const store = await openAudioStore();
+  const stored = await store?.match(storeUrl).catch(() => undefined);
+  if (stored) return rememberAudio(key, await stored.blob());
+
+  const config = loadServerConfig();
+  const base = normalizeServerUrl(config.serverUrl);
+  if (!config.enabled || !base || !isNavigatorOnline()) return null;
+  if (Date.now() < serverRestUntil) return null;
+
+  const controller = new AbortController();
+  const timer = window.setTimeout(() => controller.abort(), TTS_FETCH_TIMEOUT_MS);
+  try {
+    const apiKey = (config.apiKey ?? '').trim();
+    const endpoint = `${base}/api/tts?text=${encodeURIComponent(text)}&accent=${encodeURIComponent(accent)}`;
+    const res = await fetch(endpoint, {
+      headers: apiKey ? { 'X-Api-Key': apiKey } : {},
+      signal: controller.signal,
+    });
+    if (!res.ok) return null;
+    const blob = await res.blob();
+    if (blob.size <= 200) return null;
+    void store
+      ?.put(storeUrl, new Response(blob, { headers: { 'Content-Type': 'audio/mpeg' } }))
+      .catch(() => undefined);
+    return rememberAudio(key, blob);
+  } catch {
+    // Away from home every word would wait for the same dead address
+    serverRestUntil = Date.now() + SERVER_REST_MS;
+    return null;
+  } finally {
+    window.clearTimeout(timer);
   }
+}
+
+/** The recording for a text, downloaded once even when it is asked for several times. */
+function loadAudio(text: string, accent: 'en-US' | 'en-GB'): Promise<string | null> {
+  const key = `${accent}|${text.toLowerCase()}`;
+  const ready = audioUrlCache.get(key);
+  if (ready) {
+    audioUrlCache.delete(key);
+    audioUrlCache.set(key, ready);
+    return Promise.resolve(ready);
+  }
+  const running = audioDownloads.get(key);
+  if (running) return running;
+  const download = downloadAudio(text, accent, key)
+    .catch(() => null)
+    .finally(() => audioDownloads.delete(key));
+  audioDownloads.set(key, download);
+  return download;
+}
+
+/** Fetches recordings ahead of time, one after another, so they play the moment they are needed. */
+export function preloadSpeech(texts: readonly string[], accent: 'en-US' | 'en-GB' = 'en-US'): void {
+  if (typeof window === 'undefined' || typeof Audio === 'undefined') return;
+  const run = ++preloadRun;
+  void (async () => {
+    for (const text of texts) {
+      if (run !== preloadRun) return;
+      if (text.trim()) await loadAudio(text.trim(), accent);
+    }
+  })();
 }
 
 function stopCurrentPlayback(): void {
@@ -209,68 +267,31 @@ async function tryServerAudio(
   accent: 'en-US' | 'en-GB',
   rate: number,
   seq: number,
+  patienceMs: number,
+  onEnd?: () => void,
 ): Promise<boolean> {
-  if (typeof window === 'undefined' || typeof Audio === 'undefined') {
-    return false;
-  }
+  if (typeof window === 'undefined' || typeof Audio === 'undefined') return false;
 
-  const config = loadServerConfig();
-  const base = normalizeServerUrl(config.serverUrl);
-  if (!config.enabled || !base) return false;
-
-  const cacheKey = `${accent}|${text.toLowerCase()}`;
-  let objectUrl = getCachedAudioUrl(cacheKey);
-
-  if (!objectUrl) {
-    if (!isNavigatorOnline()) return false;
-
-    const controller = new AbortController();
-    const timer = window.setTimeout(() => controller.abort(), TTS_FETCH_TIMEOUT_MS);
-    try {
-      const headers: Record<string, string> = {};
-      const apiKey = (config.apiKey ?? '').trim();
-      if (apiKey) {
-        headers['X-Api-Key'] = apiKey;
-      }
-
-      const endpoint = `${base}/api/tts?text=${encodeURIComponent(text)}&accent=${encodeURIComponent(accent)}`;
-      const res = await fetch(endpoint, {
-        method: 'GET',
-        headers,
-        signal: controller.signal,
-      });
-
-      if (!res.ok) return false;
-      const blob = await res.blob();
-      if (!blob || blob.size <= 200) return false;
-      if (seq !== activeSpeechSeq) return true; // Superseded cleanly
-
-      objectUrl = URL.createObjectURL(blob);
-      setCachedAudioUrl(cacheKey, objectUrl);
-    } catch {
-      return false;
-    } finally {
-      window.clearTimeout(timer);
-    }
-  }
-
-  if (seq !== activeSpeechSeq) return true;
+  const objectUrl = await Promise.race([
+    loadAudio(text, accent),
+    new Promise<null>((resolve) => window.setTimeout(resolve, patienceMs, null)),
+  ]);
+  if (seq !== activeSpeechSeq) return true; // Superseded cleanly
+  if (!objectUrl) return false;
 
   try {
     const audio = new Audio(objectUrl);
     audio.playbackRate = rate;
     currentAudio = audio;
     audio.addEventListener('ended', () => {
-      if (currentAudio === audio) {
-        currentAudio = null;
-      }
+      if (currentAudio === audio) currentAudio = null;
+      if (seq === activeSpeechSeq) onEnd?.();
     });
     await audio.play();
     return true;
   } catch {
-    if (currentAudio) {
-      currentAudio = null;
-    }
+    if (seq !== activeSpeechSeq) return true;
+    currentAudio = null;
     return false;
   }
 }
@@ -280,11 +301,19 @@ async function tryNativeAndroidTts(
   accent: 'en-US' | 'en-GB',
   rate: number,
   seq: number,
+  onEnd?: () => void,
 ): Promise<boolean> {
   if (!isNativeCapacitor() || seq !== activeSpeechSeq) return false;
   try {
     const result = await NativeTts.speak({ text, lang: accent, rate });
-    return Boolean(result?.spoken);
+    if (!result?.spoken) return false;
+    // The plugin does not tell when it is done
+    if (onEnd) {
+      window.setTimeout(() => {
+        if (seq === activeSpeechSeq) onEnd();
+      }, 600 + (text.length * 70) / rate);
+    }
+    return true;
   } catch {
     return false;
   }
@@ -296,6 +325,7 @@ function tryWebSpeech(
   rate: number,
   seq: number,
   preferredVoiceName?: string,
+  onEnd?: () => void,
 ): boolean {
   if (!hasWebSpeech() || seq !== activeSpeechSeq) return false;
   try {
@@ -311,6 +341,11 @@ function tryWebSpeech(
       utterance.voice = bestVoice;
     }
 
+    if (onEnd) {
+      utterance.onend = () => {
+        if (seq === activeSpeechSeq) onEnd();
+      };
+    }
     synth.speak(utterance);
     return true;
   } catch {
@@ -324,17 +359,20 @@ async function playLayeredTts(
   rate: number,
   seq: number,
   preferredVoiceName?: string,
+  onEnd?: () => void,
 ): Promise<void> {
   // Layer 1: Server cached natural MP3 (dictionary human audio / neural TTS)
-  const serverOk = await tryServerAudio(text, accent, rate, seq);
+  const hasDeviceVoice = isNativeCapacitor() || hasWebSpeech();
+  const patience = hasDeviceVoice ? RECORDING_PATIENCE_MS : TTS_FETCH_TIMEOUT_MS;
+  const serverOk = await tryServerAudio(text, accent, rate, seq, patience, onEnd);
   if (serverOk || seq !== activeSpeechSeq) return;
 
   // Layer 2: Offline Android native TextToSpeech plugin
-  const nativeOk = await tryNativeAndroidTts(text, accent, rate, seq);
+  const nativeOk = await tryNativeAndroidTts(text, accent, rate, seq, onEnd);
   if (nativeOk || seq !== activeSpeechSeq) return;
 
   // Layer 3: Upgraded Web Speech API (honors manual voice selection or best Natural/Google voice)
-  tryWebSpeech(text, accent, rate, seq, preferredVoiceName);
+  tryWebSpeech(text, accent, rate, seq, preferredVoiceName, onEnd);
 }
 
 export function speakEnglish(text: string, opts: SpeakOptions = {}): boolean {
@@ -351,6 +389,6 @@ export function speakEnglish(text: string, opts: SpeakOptions = {}): boolean {
 
   stopCurrentPlayback();
   const seq = ++activeSpeechSeq;
-  void playLayeredTts(trimmed, accent, rate, seq, preferredVoiceName);
+  void playLayeredTts(trimmed, accent, rate, seq, preferredVoiceName, opts.onEnd);
   return true;
 }

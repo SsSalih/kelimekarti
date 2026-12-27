@@ -1,6 +1,7 @@
 import type { RecordReviewOutcome } from '../types/contracts';
 import type { EvalResult, VocabWord, WordStatus } from '../types/vocab';
 import { parseTimestamp } from './sync';
+import { isToLearn } from './wordState';
 
 export const MASTERY_TARGET_COUNT = 3;
 export const MASTERY_MIN_INTERVAL_MS = 60 * 60 * 1000; // 1 hour
@@ -22,6 +23,7 @@ export function evaluateMasteryProgression(
           lastMasteryAt: word.lastMasteryAt ?? null,
           strength: Math.min(60, word.strength + 20),
           lastReviewedAt: nowIso,
+          progressUpdatedAt: nowIso,
           updatedAt: nowIso,
         },
         outcome: {
@@ -48,8 +50,7 @@ export function evaluateMasteryProgression(
           masteryCount,
           lastMasteryAt: nowIso,
           lastReviewedAt: nowIso,
-          inNotebook: false,
-          notebookAddedAt: null,
+          progressUpdatedAt: nowIso,
           updatedAt: nowIso,
         },
         outcome: {
@@ -64,8 +65,9 @@ export function evaluateMasteryProgression(
     const prevCount = Math.max(0, word.masteryCount ?? 0);
     const prevAtMs = parseTimestamp(word.lastMasteryAt);
     const nowMs = parseTimestamp(nowIso) || Date.now();
+    // Words on the to-learn list are drilled on purpose, so every right answer counts there
     const countedDistinctTime =
-      prevAtMs === 0 || nowMs - prevAtMs >= MASTERY_MIN_INTERVAL_MS;
+      isToLearn(word) || prevAtMs === 0 || nowMs - prevAtMs >= MASTERY_MIN_INTERVAL_MS;
 
     let nextCount: number;
     let movedToKnown: boolean;
@@ -97,9 +99,11 @@ export function evaluateMasteryProgression(
         masteryCount: nextCount,
         lastMasteryAt,
         lastReviewedAt: nowIso,
-        ...(nextStatus === 'known'
-          ? { inNotebook: false, notebookAddedAt: null }
+        // The notebook is the user's own collection: only they take words out of it
+        ...(movedToKnown && word.learnListAt
+          ? { learnListAt: null, listsUpdatedAt: nowIso }
           : {}),
+        progressUpdatedAt: nowIso,
         updatedAt: nowIso,
       },
       outcome: {
@@ -112,6 +116,7 @@ export function evaluateMasteryProgression(
   }
 
   if (result === 'wrong') {
+    const masteryCount = isToLearn(word) ? Math.max(0, (word.masteryCount ?? 0) - 1) : 0;
     return {
       nextWord: {
         ...word,
@@ -119,14 +124,17 @@ export function evaluateMasteryProgression(
         streak: 0,
         wrongCount: word.wrongCount + 1,
         strength: Math.max(15, word.strength - 35),
-        masteryCount: 0,
-        lastMasteryAt: null,
+        masteryCount,
+        lastMasteryAt: masteryCount > 0 ? word.lastMasteryAt : null,
         lastReviewedAt: nowIso,
+        // A learned word that slipped has to be learned again
+        ...(word.status === 'known' ? { learnListAt: nowIso, listsUpdatedAt: nowIso } : {}),
+        progressUpdatedAt: nowIso,
         updatedAt: nowIso,
       },
       outcome: {
         nextStatus: 'learning',
-        masteryCount: 0,
+        masteryCount,
         countedDistinctTime: false,
         movedToKnown: false,
       },
@@ -139,6 +147,7 @@ export function evaluateMasteryProgression(
     nextWord: {
       ...word,
       lastReviewedAt: nowIso,
+      progressUpdatedAt: nowIso,
       updatedAt: nowIso,
     },
     outcome: {

@@ -37,6 +37,11 @@ export interface VocabWord {
   deletedAt?: string | null;
   inNotebook?: boolean;
   notebookAddedAt?: string | null;
+  /** When the word was put on the to-learn list; null when it is not on it. */
+  learnListAt?: string | null;
+  /** When the notebook or to-learn mark last changed, and when the progress did. */
+  listsUpdatedAt?: string | null;
+  progressUpdatedAt?: string | null;
   masteryCount?: number;
   lastMasteryAt?: string | null;
   srsIntervalDays?: number;

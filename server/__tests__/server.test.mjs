@@ -105,6 +105,32 @@ describe('server protection', () => {
   });
 });
 
+describe('lists and progress from two devices', () => {
+  const at = (minute) => `2026-12-05T10:0${minute}:00.000Z`;
+  const send = async (w) => (await sync({ words: [w] })).words.find((x) => x.id === w.id);
+
+  it('keeps a notebook mark when another device reviews its older copy of the word', async () => {
+    await send(word('nb', at(0)));
+    await send(word('nb', at(1), { inNotebook: true, notebookAddedAt: at(1), listsUpdatedAt: at(1) }));
+    const review = { correctCount: 1, lastReviewedAt: at(2), progressUpdatedAt: at(2) };
+    const stored = await send(word('nb', at(2), review));
+    expect(stored).toMatchObject({ inNotebook: true, correctCount: 1, updatedAt: at(2) });
+  });
+
+  it('accepts a mark that arrives late, and a later removal', async () => {
+    await send(word('late', at(3), { correctCount: 2, lastReviewedAt: at(3), progressUpdatedAt: at(3) }));
+    const marked = { learnListAt: at(2), listsUpdatedAt: at(2) };
+    expect(await send(word('late', at(2), marked))).toMatchObject({ learnListAt: at(2), correctCount: 2 });
+    const removed = await send(word('late', at(4), { learnListAt: null, listsUpdatedAt: at(4) }));
+    expect(removed).toMatchObject({ learnListAt: null, correctCount: 2 });
+  });
+
+  it('leaves learned words in the notebook', async () => {
+    const known = { status: 'known', inNotebook: true, notebookAddedAt: at(1), learnListAt: at(1) };
+    expect(await send(word('done', at(1), known))).toMatchObject({ inNotebook: true, learnListAt: null });
+  });
+});
+
 describe('syncing only what changed', () => {
   const T1 = '2026-12-02T00:00:00.000Z';
   const T2 = '2026-12-03T00:00:00.000Z';

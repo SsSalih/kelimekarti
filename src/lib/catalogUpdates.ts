@@ -5,7 +5,8 @@ import type { VocabWord } from '../types/vocab';
 /** Card texts that later catalog versions corrected, so cards already on a device follow. */
 interface CatalogUpdates {
   renames: Record<string, { to: string; turkish: string }>;
-  previous: Record<string, Partial<Record<CorrectedField, string>>>;
+  /** Every text a card had before; a field corrected more than once has a list. */
+  previous: Record<string, Partial<Record<CorrectedField, string | string[]>>>;
   /** Texts of misspelled second copies, by the spelling they now have. */
   removed: Record<string, Partial<Record<CorrectedField, string>>>;
 }
@@ -44,7 +45,7 @@ export function getCatalogCorrections(word: VocabWord, seed: SeedWordInput): Par
     const current = word[field];
     if (!next || !current || current === next) continue;
     const isOldText =
-      oldTexts.some((old) => old?.[field] === current) || (field === 'mnemonic' && isFillerMnemonic(current));
+      oldTexts.some((old) => [old?.[field]].flat().includes(current)) || (field === 'mnemonic' && isFillerMnemonic(current));
     if (isOldText) changes[field] = next;
   }
   return Object.keys(changes).length > 0 ? (changes as Partial<VocabWord>) : null;
@@ -60,16 +61,18 @@ function progressScore(word: VocabWord): number {
   );
 }
 
+/** A card from the old catalog whose English side was only the first half of the real word. */
+export function isMisspelledCatalogCard(word: Pick<VocabWord, 'english' | 'turkish'>): boolean {
+  const rename = renames[normalizeKey(word.english)];
+  return rename !== undefined && rename.turkish === word.turkish;
+}
+
 /**
  * Gives misspelled catalog cards their right spelling. When the right card exists as well, the
  * one with more progress stays. Keeps updatedAt on a rename, as with every catalog update.
  */
 export function applyCatalogRenames(words: VocabWord[], nowIso: string): VocabWord[] {
-  const misspelled = words.filter((word) => {
-    if (word.deletedAt) return false;
-    const rename = renames[normalizeKey(word.english)];
-    return rename !== undefined && rename.turkish === word.turkish;
-  });
+  const misspelled = words.filter((word) => !word.deletedAt && isMisspelledCatalogCard(word));
   if (misspelled.length === 0) return words;
 
   const replaced = new Map<string, VocabWord>();

@@ -11,6 +11,7 @@ import type {
 } from '../types/vocab';
 import { isWordLevel, isWordType } from './levels';
 import { sanitizeSettings } from './storage';
+import { isToLearn, mergeWordCopies } from './wordState';
 import type { GrammarProgress, GrammarStatus } from '../types/grammar';
 
 export interface RemoteWordRow {
@@ -424,7 +425,10 @@ export async function syncWithSupabase(
       const remoteTs = parseTimestamp(remote.updatedAt);
 
       if (remoteTs > localTs) {
-        mergedWordsMap.set(id, remote);
+        // The remote table has no column for the to-learn list, so that part stays local
+        const merged = mergeWordCopies(remote, local);
+        mergedWordsMap.set(id, { ...merged, learnListAt: isToLearn(local) ? local.learnListAt : null });
+        if (merged !== remote) wordsToPush.push(merged);
         pulledCount += 1;
       } else if (localTs > remoteTs) {
         mergedWordsMap.set(id, local);
@@ -788,6 +792,9 @@ function normalizeImportedWord(raw: unknown): VocabWord | null {
         : typeof obj.notebook_added_at === 'string'
           ? obj.notebook_added_at
           : null,
+    learnListAt: typeof obj.learnListAt === 'string' ? obj.learnListAt : null,
+    listsUpdatedAt: typeof obj.listsUpdatedAt === 'string' ? obj.listsUpdatedAt : null,
+    progressUpdatedAt: typeof obj.progressUpdatedAt === 'string' ? obj.progressUpdatedAt : null,
     masteryCount:
       typeof obj.masteryCount === 'number' && Number.isFinite(obj.masteryCount)
         ? Math.max(0, Math.round(obj.masteryCount))
