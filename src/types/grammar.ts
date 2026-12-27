@@ -1,10 +1,18 @@
 import type { WordLevel } from './vocab';
 
-export type GrammarCategory = 'past' | 'future' | 'verbs' | 'adjectives';
+export type GrammarCategory =
+  | 'nouns'
+  | 'present'
+  | 'past'
+  | 'future'
+  | 'verbs'
+  | 'adjectives'
+  | 'sentences'
+  | 'conditionals';
 
 export type GrammarStatus = 'new' | 'learning' | 'mastered';
 
-export type GrammarReviewFilter = 'due' | 'decay' | 'all' | 'mastered' | GrammarCategory;
+export type GrammarReviewFilter = 'due' | 'decay' | 'all' | 'mastered' | GrammarCategory | WordLevel;
 
 export interface GrammarFormula {
   affirmative: string;
@@ -15,6 +23,8 @@ export interface GrammarFormula {
 export interface GrammarExample {
   english: string;
   highlight: string;
+  /** Further highlighted parts, in the order they appear after `highlight`. */
+  moreHighlights?: string[];
   turkish: string;
   note?: string;
 }

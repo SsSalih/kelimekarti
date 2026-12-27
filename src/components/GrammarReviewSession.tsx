@@ -16,6 +16,7 @@ import {
   X,
 } from 'lucide-react';
 import type { GrammarReviewFilter, GrammarRule } from '../types/grammar';
+import { LEVEL_META, WORD_LEVELS } from '../lib/levels';
 import {
   GRAMMAR_CATEGORIES,
   GRAMMAR_CATEGORY_ORDER,
@@ -102,10 +103,6 @@ export function GrammarReviewSession({
       decay,
       mastered,
       all: studied > 0 ? studied : GRAMMAR_RULES.length,
-      past: GRAMMAR_RULES.filter((r) => r.category === 'past').length,
-      future: GRAMMAR_RULES.filter((r) => r.category === 'future').length,
-      verbs: GRAMMAR_RULES.filter((r) => r.category === 'verbs').length,
-      adjectives: GRAMMAR_RULES.filter((r) => r.category === 'adjectives').length,
     };
   }, [grammarProgress, settings.decayHalfLifeDays]);
 
@@ -287,10 +284,15 @@ export function GrammarReviewSession({
     { id: 'decay', label: 'Solanlar', count: counts.decay, icon: 'decay' },
     { id: 'all', label: 'Tüm Çalışılan / Karışık', count: counts.all },
     { id: 'mastered', label: 'Öğrenilenler', count: counts.mastered },
+    ...WORD_LEVELS.map((level) => ({
+      id: level,
+      label: `${level} · ${LEVEL_META[level].title}`,
+      count: GRAMMAR_RULES.filter((r) => r.level === level).length,
+    })),
     ...GRAMMAR_CATEGORY_ORDER.map((cat) => ({
       id: cat,
       label: GRAMMAR_CATEGORIES[cat].shortTitle,
-      count: counts[cat],
+      count: GRAMMAR_RULES.filter((r) => r.category === cat).length,
     })),
   ];
 

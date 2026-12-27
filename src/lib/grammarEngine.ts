@@ -222,14 +222,7 @@ export function buildGrammarReviewQueue(
     case 'mastered':
       matched = rules.filter((r) => progressMap[r.id]?.status === 'mastered');
       break;
-    case 'past':
-    case 'future':
-    case 'verbs':
-    case 'adjectives':
-      matched = rules.filter((r) => r.category === filter);
-      break;
-    case 'all':
-    default: {
+    case 'all': {
       const studied = rules.filter((r) => {
         const p = progressMap[r.id];
         return p && (p.status !== 'new' || p.lessonReadAt !== null);
@@ -237,6 +230,10 @@ export function buildGrammarReviewQueue(
       matched = studied.length > 0 ? studied : [...rules];
       break;
     }
+    default:
+      // A level (A1...C2) or a topic
+      matched = rules.filter((r) => r.level === filter || r.category === filter);
+      break;
   }
 
   if (matched.length === 0) return [];

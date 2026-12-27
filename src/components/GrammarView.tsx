@@ -3,19 +3,24 @@ import {
   ArrowRight,
   BookOpen,
   BookText,
+  Check,
+  ChevronDown,
   Droplets,
   GraduationCap,
   Play,
   RotateCcw,
 } from 'lucide-react';
 import type { GrammarCategory, GrammarReviewFilter } from '../types/grammar';
+import type { WordLevel } from '../types/vocab';
 import {
   GRAMMAR_CATEGORIES,
   GRAMMAR_CATEGORY_ORDER,
+  GRAMMAR_LEVEL_GOALS,
   GRAMMAR_RULES,
   getGrammarRuleById,
 } from '../lib/grammarData';
 import { calculateGrammarDecay, isGrammarNeedsRefresh } from '../lib/grammarEngine';
+import { LEVEL_META, WORD_LEVELS } from '../lib/levels';
 import { useVocab } from '../context/VocabContext';
 import { LevelBadge, VitalityBar } from './TagBadge';
 import { GrammarLessonView } from './GrammarLessonView';
@@ -35,6 +40,8 @@ export function GrammarView({ onToast }: GrammarViewProps) {
   const [selectedRuleId, setSelectedRuleId] = useState<string | null>(null);
   const [categoryFilter, setCategoryFilter] = useState<CategoryFilter>('all');
   const [reviewFilter, setReviewFilter] = useState<GrammarReviewFilter>('due');
+  // Levels the user opened or closed by hand; the others follow the current lesson
+  const [levelToggles, setLevelToggles] = useState<Partial<Record<WordLevel, boolean>>>({});
 
   const stats = useMemo(() => {
     let mastered = 0;
@@ -69,12 +76,27 @@ export function GrammarView({ onToast }: GrammarViewProps) {
     return GRAMMAR_RULES[idx + 1].id;
   }, [activeRule]);
 
-  const visibleCategories = useMemo(
+  // The next lesson on the path: the first rule that is not learned yet
+  const currentRule = useMemo(
+    () => GRAMMAR_RULES.find((r) => grammarProgress[r.id]?.status !== 'mastered') ?? null,
+    [grammarProgress],
+  );
+
+  const levelSections = useMemo(
     () =>
-      categoryFilter === 'all'
-        ? GRAMMAR_CATEGORY_ORDER
-        : GRAMMAR_CATEGORY_ORDER.filter((c) => c === categoryFilter),
-    [categoryFilter],
+      WORD_LEVELS.map((level) => {
+        const levelRules = GRAMMAR_RULES.filter((r) => r.level === level);
+        return {
+          level,
+          total: levelRules.length,
+          mastered: levelRules.filter((r) => grammarProgress[r.id]?.status === 'mastered').length,
+          rules:
+            categoryFilter === 'all'
+              ? levelRules
+              : levelRules.filter((r) => r.category === categoryFilter),
+        };
+      }).filter((section) => section.rules.length > 0),
+    [categoryFilter, grammarProgress],
   );
 
   // If a lesson is open, render the full 2-step Lesson + Practice flow
@@ -104,7 +126,7 @@ export function GrammarView({ onToast }: GrammarViewProps) {
               : stats.learning > 0
                 ? `${stats.learning} kural pekiştirme bekliyor`
                 : stats.mastered === stats.total
-                  ? 'Tüm temel kurallar tamamlandı!'
+                  ? 'Tüm kurallar tamamlandı!'
                   : 'Örneklerle öğren, çözerek pekiştir'}
           </h1>
         </div>
@@ -260,40 +282,85 @@ export function GrammarView({ onToast }: GrammarViewProps) {
             </button>
           </div>
 
-          {/* Categorized Rule Cards */}
-          <div className="space-y-6">
-            {visibleCategories.map((catId) => {
-              const meta = GRAMMAR_CATEGORIES[catId];
-              const rules = GRAMMAR_RULES.filter((r) => r.category === catId);
+          {/* Next lesson on the path */}
+          {currentRule && categoryFilter === 'all' && (
+            <button
+              type="button"
+              onClick={() => setSelectedRuleId(currentRule.id)}
+              className="group flex w-full items-center justify-between gap-3 rounded-2xl border border-terracotta/35 bg-[var(--terracotta-soft)] px-4 py-3 text-left transition-colors hover:border-terracotta/60"
+            >
+              <span className="min-w-0">
+                <span className="block font-mono text-[10px] font-semibold uppercase tracking-[0.14em] text-terracotta">
+                  Sıradaki ders · {currentRule.level}
+                </span>
+                <span className="block font-serif text-base font-semibold text-ink">
+                  {currentRule.order}. {currentRule.title}
+                </span>
+                <span className="block text-xs text-ink-muted">{currentRule.subtitle}</span>
+              </span>
+              <ArrowRight className="h-4 w-4 shrink-0 text-terracotta transition-transform group-hover:translate-x-0.5" />
+            </button>
+          )}
+
+          {/* Rule cards by level, from the simplest to the most complex */}
+          <div className="space-y-4">
+            {levelSections.map(({ level, total, mastered, rules }) => {
+              const meta = LEVEL_META[level];
+              const isOpen =
+                categoryFilter !== 'all' ||
+                (levelToggles[level] ?? level === (currentRule?.level ?? 'A1'));
+              const panelId = `grammar-level-${level}`;
 
               return (
-                <section key={catId} className="space-y-3">
+                <section key={level} className="space-y-3">
                   <div className="flex flex-wrap items-end justify-between gap-2 border-b border-border/70 pb-2">
-                    <div>
-                      <div className="flex items-center gap-2">
-                        <span className={`h-2 w-2 rounded-full ${meta.dotClass}`} />
-                        <h2 className="font-serif text-xl font-medium text-ink">{meta.title}</h2>
-                        <span className="rounded-full bg-surface-elevated px-2 py-0.5 font-mono text-[10px] text-ink-muted border border-border/70">
-                          {rules.length} kural
+                    <button
+                      type="button"
+                      aria-expanded={isOpen}
+                      aria-controls={panelId}
+                      disabled={categoryFilter !== 'all'}
+                      onClick={() => setLevelToggles((prev) => ({ ...prev, [level]: !isOpen }))}
+                      className="min-w-0 flex-1 text-left"
+                    >
+                      <span className="flex flex-wrap items-center gap-2">
+                        <LevelBadge level={level} size="sm" />
+                        <span className="font-serif text-xl font-medium text-ink">{meta.title}</span>
+                        <span className="inline-flex items-center gap-1 rounded-full border border-border/70 bg-surface-elevated px-2 py-0.5 font-mono text-[10px] text-ink-muted">
+                          {mastered === total && <Check className="h-3 w-3 text-emerald" />}
+                          {categoryFilter === 'all'
+                            ? `${mastered}/${total} öğrenildi`
+                            : `${rules.length} kural`}
                         </span>
-                      </div>
-                      <p className="mt-0.5 text-xs text-ink-muted">{meta.description}</p>
-                    </div>
+                        {categoryFilter === 'all' && (
+                          <ChevronDown
+                            className={`h-4 w-4 text-ink-muted transition-transform ${isOpen ? 'rotate-180' : ''}`}
+                          />
+                        )}
+                      </span>
+                      <span className="mt-0.5 block text-xs text-ink-muted">
+                        {GRAMMAR_LEVEL_GOALS[level]}
+                      </span>
+                    </button>
                     <button
                       type="button"
                       onClick={() => {
-                        setReviewFilter(catId);
+                        setReviewFilter(level);
                         setMode('review');
                       }}
                       className="inline-flex items-center gap-1 text-xs font-semibold text-ink-muted hover:text-ink"
                     >
                       <RotateCcw className="h-3 w-3" />
-                      Bu bölümü tekrar et
+                      Bu seviyeyi tekrar et
                     </button>
                   </div>
 
-                  <div className="grid grid-cols-1 gap-3.5 md:grid-cols-2 xl:grid-cols-3">
-                    {rules.map((rule) => {
+                  <div
+                    id={panelId}
+                    hidden={!isOpen}
+                    className={isOpen ? 'grid grid-cols-1 gap-3.5 md:grid-cols-2 xl:grid-cols-3' : undefined}
+                  >
+                    {isOpen && rules.map((rule) => {
+                      const category = GRAMMAR_CATEGORIES[rule.category];
                       const progress = grammarProgress[rule.id];
                       const decay = calculateGrammarDecay(progress, settings.decayHalfLifeDays);
                       const isMastered = progress?.status === 'mastered';
@@ -329,7 +396,10 @@ export function GrammarView({ onToast }: GrammarViewProps) {
                                 <span className="rounded bg-surface-elevated px-1.5 py-0.5 font-mono text-[10px] font-semibold text-ink-muted">
                                   {String(rule.order).padStart(2, '0')}
                                 </span>
-                                <LevelBadge level={rule.level} size="sm" />
+                                <span className="inline-flex items-center gap-1 text-[11px] font-medium text-ink-muted">
+                                  <span className={`h-1.5 w-1.5 rounded-full ${category.dotClass}`} />
+                                  {category.shortTitle}
+                                </span>
                               </div>
                               <span
                                 className={`inline-flex shrink-0 items-center gap-1 rounded-[4px] border-[1.5px] px-1.5 py-0.5 font-mono text-[9.5px] font-semibold uppercase tracking-[0.12em] ${badgeClass}`}

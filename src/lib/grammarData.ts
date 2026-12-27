@@ -1,4 +1,11 @@
 import type { GrammarCategory, GrammarRule } from '../types/grammar';
+import type { WordLevel } from '../types/vocab';
+import { A1_GRAMMAR_RULES } from './grammarRules/a1';
+import { A2_GRAMMAR_RULES } from './grammarRules/a2';
+import { B1_GRAMMAR_RULES } from './grammarRules/b1';
+import { B2_GRAMMAR_RULES } from './grammarRules/b2';
+import { C1_GRAMMAR_RULES } from './grammarRules/c1';
+import { C2_GRAMMAR_RULES } from './grammarRules/c2';
 
 export interface GrammarCategoryMeta {
   id: GrammarCategory;
@@ -11,13 +18,35 @@ export interface GrammarCategoryMeta {
 }
 
 export const GRAMMAR_CATEGORY_ORDER: readonly GrammarCategory[] = [
+  'nouns',
+  'present',
   'past',
   'future',
   'verbs',
   'adjectives',
+  'sentences',
+  'conditionals',
 ] as const;
 
 export const GRAMMAR_CATEGORIES: Record<GrammarCategory, GrammarCategoryMeta> = {
+  nouns: {
+    id: 'nouns',
+    title: 'İsimler & Zamirler',
+    shortTitle: 'İsimler',
+    description: 'Zamirler, sahiplik, a / an / the, çoğullar ve miktarlar',
+    badgeClass: 'border-ink/30 bg-surface-elevated text-ink',
+    dotClass: 'bg-ink',
+    accentText: 'text-ink',
+  },
+  present: {
+    id: 'present',
+    title: 'Şimdi & Geniş Zaman',
+    shortTitle: 'Şimdi',
+    description: 'Olmak ve sahip olmak, alışkanlıklar ve şu anda olanlar',
+    badgeClass: 'border-emerald/40 bg-[var(--emerald-soft)] text-emerald',
+    dotClass: 'bg-emerald',
+    accentText: 'text-emerald',
+  },
   past: {
     id: 'past',
     title: 'Geçmiş Zaman',
@@ -40,7 +69,7 @@ export const GRAMMAR_CATEGORIES: Record<GrammarCategory, GrammarCategoryMeta> = 
     id: 'verbs',
     title: 'Fiiller & Kipler',
     shortTitle: 'Fiiller',
-    description: 'Geniş/şimdiki ayrımı, can-should-must kipleri ve fiil kalıpları',
+    description: 'can-should-must kipleri, edilgen ve ettirgen çatı, fiil kalıpları',
     badgeClass: 'border-amber/40 bg-[var(--amber-soft)] text-amber',
     dotClass: 'bg-amber',
     accentText: 'text-amber',
@@ -54,15 +83,43 @@ export const GRAMMAR_CATEGORIES: Record<GrammarCategory, GrammarCategoryMeta> = 
     dotClass: 'bg-ink',
     accentText: 'text-ink',
   },
+  sentences: {
+    id: 'sentences',
+    title: 'Cümle Kurma',
+    shortTitle: 'Cümle',
+    description: 'Sorular, bağlaçlar, yan cümleler, aktarım ve vurgu',
+    badgeClass: 'border-terracotta/40 bg-[var(--terracotta-soft)] text-terracotta',
+    dotClass: 'bg-terracotta',
+    accentText: 'text-terracotta',
+  },
+  conditionals: {
+    id: 'conditionals',
+    title: 'Koşul & Dilek',
+    shortTitle: 'Koşul',
+    description: 'if cümleleri, hayali durumlar ve keşkeler',
+    badgeClass: 'border-amber/40 bg-[var(--amber-soft)] text-amber',
+    dotClass: 'bg-amber',
+    accentText: 'text-amber',
+  },
 };
 
-export const GRAMMAR_RULES: GrammarRule[] = [
+/** What each level of the grammar path teaches, from the simplest to the most complex. */
+export const GRAMMAR_LEVEL_GOALS: Record<WordLevel, string> = {
+  A1: 'İlk cümlelerin: kendini tanıt, soru sor, bugünü ve dünü anlat.',
+  A2: 'Cümleleri bağla, karşılaştır, planlarını ve alışkanlıklarını anlat.',
+  B1: 'Deneyimlerini, tahminlerini ve başkalarının sözlerini aktar.',
+  B2: 'Pişmanlık, varsayım ve zıtlık gibi ince anlamları kur.',
+  C1: 'Vurgulu, resmî ve akıcı yapılarla yaz ve konuş.',
+  C2: 'Ana dili gibi kısalt, yumuşat ve üslubunu seç.',
+};
+
+const CORE_GRAMMAR_RULES: GrammarRule[] = [
   // =========================================================================
   // GEÇMİŞ ZAMAN (past)
   // =========================================================================
   {
     id: 'past-simple',
-    order: 1,
+    order: 16,
     category: 'past',
     level: 'A1',
     title: 'Past Simple',
@@ -105,6 +162,19 @@ export const GRAMMAR_RULES: GrammarRule[] = [
         turkish: 'Defterimi masada gördün mü?',
         note: 'Soru cümlesinde Did başta, see yalın (V1).',
       },
+      {
+        english: 'I was so tired that I fell asleep on the bus and missed my stop.',
+        highlight: 'was',
+        moreHighlights: ['fell', 'missed'],
+        turkish: 'O kadar yorgundum ki otobüste uyuyakaldım ve durağımı kaçırdım.',
+        note: 'Peş peşe olaylar: fall → fell, miss → missed.',
+      },
+      {
+        english: 'Where did you go after the concert finished?',
+        highlight: 'did you go',
+        turkish: 'Konser bittikten sonra nereye gittin?',
+        note: 'Soru sözcüğü + did + özne + V1.',
+      },
     ],
     commonMistake: {
       wrong: "I didn't went to school yesterday.",
@@ -138,10 +208,10 @@ export const GRAMMAR_RULES: GrammarRule[] = [
         prompt: 'Hatalı cümlenin doğru halini seç:',
         sentence: 'Did she finished her homework on time?',
         options: [
+          'Did she finishing her homework on time?',
           'Did she finish her homework on time?',
           'Did she finishes her homework on time?',
           'Does she finished her homework on time?',
-          'Did she finishing her homework on time?',
         ],
         answer: 'Did she finish her homework on time?',
         explanation: '"Did" kullanıldığında fiil yalın (finish) kalmalıdır.',
@@ -160,7 +230,7 @@ export const GRAMMAR_RULES: GrammarRule[] = [
   },
   {
     id: 'past-continuous',
-    order: 2,
+    order: 25,
     category: 'past',
     level: 'A2',
     title: 'Past Continuous',
@@ -202,6 +272,20 @@ export const GRAMMAR_RULES: GrammarRule[] = [
         highlight: 'were you doing',
         turkish: 'Saat 7\'de ne yapıyordun?',
         note: 'you/we/they → were.',
+      },
+      {
+        english: 'I was just thinking about you!',
+        highlight: 'was',
+        moreHighlights: ['thinking'],
+        turkish: 'Ben de tam seni düşünüyordum!',
+        note: 'just yardımcı fiille -ing arasına girer.',
+      },
+      {
+        english: 'While my sister was studying, my brothers were making so much noise that she gave up.',
+        highlight: 'was studying',
+        moreHighlights: ['were making'],
+        turkish: 'Kız kardeşim ders çalışırken erkek kardeşlerim o kadar gürültü yapıyordu ki vazgeçti.',
+        note: 'İki uzun eylem, bir kısa sonuç.',
       },
     ],
     commonMistake: {
@@ -245,10 +329,10 @@ export const GRAMMAR_RULES: GrammarRule[] = [
         prompt: 'Hatalı cümlenin doğru halini seç:',
         sentence: 'The children was playing in the garden.',
         options: [
-          'The children were playing in the garden.',
-          'The children is playing in the garden.',
           'The children were play in the garden.',
           'The children playeding in the garden.',
+          'The children were playing in the garden.',
+          'The children is playing in the garden.',
         ],
         answer: 'The children were playing in the garden.',
         explanation: '"children" çoğul olduğu için "was" değil "were" kullanılır.',
@@ -257,7 +341,7 @@ export const GRAMMAR_RULES: GrammarRule[] = [
   },
   {
     id: 'present-perfect',
-    order: 3,
+    order: 30,
     category: 'past',
     level: 'B1',
     title: 'Present Perfect',
@@ -299,6 +383,20 @@ export const GRAMMAR_RULES: GrammarRule[] = [
         highlight: 'Have you ever tried',
         turkish: 'Hiç Türk kahvesi denedin mi?',
         note: 'Hayat boyu deneyim sorusunda "ever" kullanılır.',
+      },
+      {
+        english: 'I have just made some tea.',
+        highlight: 'have',
+        moreHighlights: ['made'],
+        turkish: 'Az önce çay yaptım.',
+        note: 'just = az önce.',
+      },
+      {
+        english: 'She has never been abroad, but she has read dozens of books about other countries.',
+        highlight: 'has never been',
+        moreHighlights: ['has read'],
+        turkish: 'Hiç yurt dışına çıkmadı ama başka ülkeler hakkında onlarca kitap okudu.',
+        note: 'Tarihi belirtilmeyen deneyimler.',
       },
     ],
     commonMistake: {
@@ -342,10 +440,10 @@ export const GRAMMAR_RULES: GrammarRule[] = [
         prompt: 'Hatalı cümlenin doğru halini seç:',
         sentence: 'She has went to the library.',
         options: [
-          'She has gone to the library.',
           'She have gone to the library.',
           'She gone to the library.',
           'She has going to the library.',
+          'She has gone to the library.',
         ],
         answer: 'She has gone to the library.',
         explanation: 'Present Perfect\'te V2 (went) değil V3 (gone) kullanılır.',
@@ -358,7 +456,7 @@ export const GRAMMAR_RULES: GrammarRule[] = [
   // =========================================================================
   {
     id: 'future-will',
-    order: 4,
+    order: 17,
     category: 'future',
     level: 'A1',
     title: 'Will (Future Simple)',
@@ -401,6 +499,18 @@ export const GRAMMAR_RULES: GrammarRule[] = [
         turkish: 'Yarın sabah yağmur yağacak mı?',
         note: 'Gelecek tahmini sorusu.',
       },
+      {
+        english: "I won't tell anyone.",
+        highlight: "won't",
+        turkish: 'Kimseye söylemeyeceğim.',
+        note: 'Söz verme.',
+      },
+      {
+        english: 'Perhaps robots will do most of the housework by the time our children grow up.',
+        highlight: 'will do',
+        turkish: 'Belki çocuklarımız büyüdüğünde ev işlerinin çoğunu robotlar yapacak.',
+        note: 'Uzak gelecek tahmini.',
+      },
     ],
     commonMistake: {
       wrong: 'He will comes to our house tomorrow.',
@@ -434,10 +544,10 @@ export const GRAMMAR_RULES: GrammarRule[] = [
         prompt: 'Hatalı cümleyi düzelt:',
         sentence: 'Will you to come with us?',
         options: [
-          'Will you come with us?',
-          'Will you coming with us?',
           'Do you will come with us?',
           'Will you came with us?',
+          'Will you come with us?',
+          'Will you coming with us?',
         ],
         answer: 'Will you come with us?',
         explanation: 'will ile fiil arasına "to" konmaz; doğrudan yalın fiil (come) gelir.',
@@ -456,7 +566,7 @@ export const GRAMMAR_RULES: GrammarRule[] = [
   },
   {
     id: 'future-going-to',
-    order: 5,
+    order: 24,
     category: 'future',
     level: 'A2',
     title: 'Be Going To',
@@ -499,6 +609,18 @@ export const GRAMMAR_RULES: GrammarRule[] = [
         turkish: 'Gelecek hafta Ankara\'yı ziyaret edecek misin?',
         note: 'Soru kurarken am/is/are başa gelir.',
       },
+      {
+        english: 'What are you going to cook tonight?',
+        highlight: 'are you going to',
+        turkish: 'Bu akşam ne pişireceksin?',
+        note: 'Plan sorusu.',
+      },
+      {
+        english: 'We were going to call you, but the battery died.',
+        highlight: 'were going to',
+        turkish: 'Seni arayacaktık ama şarj bitti.',
+        note: 'was / were going to: gerçekleşmemiş plan.',
+      },
     ],
     commonMistake: {
       wrong: 'She going to study tonight.',
@@ -532,10 +654,10 @@ export const GRAMMAR_RULES: GrammarRule[] = [
         prompt: 'Hatalı cümleyi düzelt:',
         sentence: 'Is they going to join the lesson?',
         options: [
+          'Is they going to joins the lesson?',
           'Are they going to join the lesson?',
           'Do they going to join the lesson?',
           'Are they go to join the lesson?',
-          'Is they going to joins the lesson?',
         ],
         answer: 'Are they going to join the lesson?',
         explanation: '"they" öznesi çoğul olduğundan "Are" ile sorulur.',
@@ -554,7 +676,7 @@ export const GRAMMAR_RULES: GrammarRule[] = [
   },
   {
     id: 'future-compare',
-    order: 6,
+    order: 33,
     category: 'future',
     level: 'B1',
     title: 'Will vs. Going To vs. -ing',
@@ -596,6 +718,19 @@ export const GRAMMAR_RULES: GrammarRule[] = [
         highlight: "I'm flying",
         turkish: 'Bu akşam Berlin\'e uçuyorum — biletim bile hazır.',
         note: 'Bilet/organizasyon tamam → am flying.',
+      },
+      {
+        english: 'The train leaves at six tomorrow.',
+        highlight: 'leaves',
+        turkish: 'Tren yarın altıda kalkıyor.',
+        note: 'Tarifelerde geniş zaman.',
+      },
+      {
+        english: "We're having dinner with Ece tonight; I think she'll love the gift you're going to give her.",
+        highlight: "'re having",
+        moreHighlights: ["'ll", "'re going to"],
+        turkish: "Bu akşam Ece'yle yemek yiyoruz; bence ona vereceğin hediyeye bayılacak.",
+        note: 'Üç yapı tek cümlede: randevu, tahmin, niyet.',
       },
     ],
     commonMistake: {
@@ -639,10 +774,10 @@ export const GRAMMAR_RULES: GrammarRule[] = [
         prompt: 'Söz verme cümlesinin doğru halini seç:',
         sentence: 'I promise I am calling you when I arrive.',
         options: [
-          'I promise I will call you when I arrive.',
-          'I promise I called you when I arrive.',
           'I promise I going to call you when I arrive.',
           'I promise I will calling you when I arrive.',
+          'I promise I will call you when I arrive.',
+          'I promise I called you when I arrive.',
         ],
         answer: 'I promise I will call you when I arrive.',
         explanation: '"I promise" ile söz verirken "will + V1" kullanılır.',
@@ -655,8 +790,8 @@ export const GRAMMAR_RULES: GrammarRule[] = [
   // =========================================================================
   {
     id: 'present-verbs-stative',
-    order: 7,
-    category: 'verbs',
+    order: 13,
+    category: 'present',
     level: 'A1',
     title: 'Geniş vs. Şimdiki Zaman & Durum Fiilleri',
     subtitle: 'Alışkanlık, Şu An ve "-ing" Almayan Fiiller',
@@ -698,6 +833,19 @@ export const GRAMMAR_RULES: GrammarRule[] = [
         turkish: 'Şu an kahve istemiyor.',
         note: 'want bir durum fiilidir; "isn\'t wanting" denmez.',
       },
+      {
+        english: 'This soup tastes great.',
+        highlight: 'tastes',
+        turkish: 'Bu çorbanın tadı harika.',
+        note: 'taste burada durum fiili: -ing almaz.',
+      },
+      {
+        english: "I usually have lunch at home, but today I'm having it with a friend who needs my advice.",
+        highlight: 'have',
+        moreHighlights: ["'m having", 'needs'],
+        turkish: 'Genellikle öğle yemeğini evde yerim ama bugün tavsiyeme ihtiyacı olan bir arkadaşımla yiyorum.',
+        note: 'Alışkanlık, geçici durum ve durum fiili birlikte.',
+      },
     ],
     commonMistake: {
       wrong: 'I am knowing the answer right now.',
@@ -712,10 +860,10 @@ export const GRAMMAR_RULES: GrammarRule[] = [
         prompt: 'Doğru fiil biçimini seç:',
         sentence: 'Mert usually ___ to work by bus, but today he ___ .',
         options: [
-          'goes / is walking',
-          'is going / walks',
           'go / is walking',
           'goes / walks',
+          'goes / is walking',
+          'is going / walks',
         ],
         answer: 'goes / is walking',
         explanation: 'Alışkanlık (usually) → goes; bugüne özel geçici durum → is walking.',
@@ -726,10 +874,10 @@ export const GRAMMAR_RULES: GrammarRule[] = [
         prompt: 'Durum fiili hatasını düzelt:',
         sentence: 'Are you believing this story?',
         options: [
-          'Do you believe this story?',
           'Does you believe this story?',
           'Are you believe this story?',
           'Is you believing this story?',
+          'Do you believe this story?',
         ],
         answer: 'Do you believe this story?',
         explanation: '"believe" durum fiilidir; "Do you believe...?" şeklinde sorulur.',
@@ -758,7 +906,7 @@ export const GRAMMAR_RULES: GrammarRule[] = [
   },
   {
     id: 'modal-verbs',
-    order: 8,
+    order: 23,
     category: 'verbs',
     level: 'A2',
     title: 'Yardımcı Kipler (Modals)',
@@ -800,6 +948,19 @@ export const GRAMMAR_RULES: GrammarRule[] = [
         highlight: 'Can she speak',
         turkish: 'Üç dili akıcı konuşabiliyor mu?',
         note: 'can sonrasında she olsa da speak yalın kalır.',
+      },
+      {
+        english: "You shouldn't eat so late.",
+        highlight: "shouldn't",
+        turkish: 'Bu kadar geç yememelisin.',
+        note: "Öneri: shouldn't.",
+      },
+      {
+        english: 'Visitors must leave their bags at the entrance, but they can take photos inside.',
+        highlight: 'must',
+        moreHighlights: ['can'],
+        turkish: 'Ziyaretçiler çantalarını girişte bırakmak zorunda ama içeride fotoğraf çekebilirler.',
+        note: 'Kural ve izin bir arada.',
       },
     ],
     commonMistake: {
@@ -855,7 +1016,7 @@ export const GRAMMAR_RULES: GrammarRule[] = [
   },
   {
     id: 'gerund-vs-infinitive',
-    order: 9,
+    order: 32,
     category: 'verbs',
     level: 'B1',
     title: 'Fiil + Fiil: V-ing mi, to V1 mi?',
@@ -897,6 +1058,19 @@ export const GRAMMAR_RULES: GrammarRule[] = [
         highlight: 'for helping',
         turkish: 'Bugün bana yardım ettiğin için teşekkürler.',
         note: 'Edat (for) sonrası daima V-ing!',
+      },
+      {
+        english: 'I want to sleep.',
+        highlight: 'to sleep',
+        turkish: 'Uyumak istiyorum.',
+        note: 'want + to V1.',
+      },
+      {
+        english: "I stopped to buy water, and then I remembered locking the door, so I didn't go back.",
+        highlight: 'to buy',
+        moreHighlights: ['locking'],
+        turkish: 'Su almak için durdum, sonra kapıyı kilitlediğimi hatırladım ve geri dönmedim.',
+        note: 'stop to = yapmak için durmak; remember -ing = yaptığını hatırlamak.',
       },
     ],
     commonMistake: {
@@ -940,10 +1114,10 @@ export const GRAMMAR_RULES: GrammarRule[] = [
         prompt: 'Hatalı cümleyi düzelt:',
         sentence: 'They avoided to talk about the problem.',
         options: [
+          'They avoided to talking about the problem.',
           'They avoided talking about the problem.',
           'They avoided talk about the problem.',
           'They avoided talked about the problem.',
-          'They avoided to talking about the problem.',
         ],
         answer: 'They avoided talking about the problem.',
         explanation: '"avoid" fiilinden sonra V-ing (talking) kullanılır.',
@@ -956,7 +1130,7 @@ export const GRAMMAR_RULES: GrammarRule[] = [
   // =========================================================================
   {
     id: 'adjective-basics',
-    order: 10,
+    order: 7,
     category: 'adjectives',
     level: 'A1',
     title: 'Sıfatların Yeri ve Temel Kuralları',
@@ -998,6 +1172,18 @@ export const GRAMMAR_RULES: GrammarRule[] = [
         highlight: 'calm and ready',
         turkish: 'Yolculuk için sakin ve hazır görünüyor.',
         note: 'seem + sıfat.',
+      },
+      {
+        english: 'They live in a quiet village.',
+        highlight: 'quiet',
+        turkish: 'Sessiz bir köyde yaşıyorlar.',
+        note: 'Sıfat + isim; sıfat -s almaz.',
+      },
+      {
+        english: "She wore a beautiful long blue dress to her brother's wedding.",
+        highlight: 'beautiful long blue',
+        turkish: 'Kardeşinin düğününde güzel, uzun, mavi bir elbise giydi.',
+        note: 'Sıra: görüş, boyut, renk.',
       },
     ],
     commonMistake: {
@@ -1046,10 +1232,10 @@ export const GRAMMAR_RULES: GrammarRule[] = [
         prompt: 'Hatalı cümleyi düzelt:',
         sentence: 'These apples are very sweets.',
         options: [
+          'These apples are very sweetly.',
           'These apples are very sweet.',
           'This apples are very sweet.',
           'These apples is very sweet.',
-          'These apples are very sweetly.',
         ],
         answer: 'These apples are very sweet.',
         explanation: 'Sıfat "sweet" çoğul eki -s almaz.',
@@ -1058,7 +1244,7 @@ export const GRAMMAR_RULES: GrammarRule[] = [
   },
   {
     id: 'comparatives-superlatives',
-    order: 11,
+    order: 22,
     category: 'adjectives',
     level: 'A2',
     title: 'Karşılaştırma & En Üstünlük',
@@ -1100,6 +1286,19 @@ export const GRAMMAR_RULES: GrammarRule[] = [
         highlight: 'the best',
         turkish: 'O fırın şehirdeki en iyi ekmeği yapıyor.',
         note: 'Düzensiz: good → better → the best.',
+      },
+      {
+        english: 'My room is as big as yours.',
+        highlight: 'as big as',
+        turkish: 'Benim odam seninki kadar büyük.',
+        note: 'Eşitlik: as ... as.',
+      },
+      {
+        english: 'The more you practise, the easier it becomes, even if the first weeks are the hardest.',
+        highlight: 'The more',
+        moreHighlights: ['the easier', 'the hardest'],
+        turkish: 'Ne kadar çok pratik yaparsan o kadar kolaylaşır, ilk haftalar en zoru olsa bile.',
+        note: 'the more ..., the easier ... = ne kadar, o kadar.',
       },
     ],
     commonMistake: {
@@ -1143,10 +1342,10 @@ export const GRAMMAR_RULES: GrammarRule[] = [
         prompt: 'Çift karşılaştırma hatasını düzelt:',
         sentence: 'English is more easier with daily practice.',
         options: [
-          'English is easier with daily practice.',
           'English is more easyer with daily practice.',
           'English is most easier with daily practice.',
           'English is easy than daily practice.',
+          'English is easier with daily practice.',
         ],
         answer: 'English is easier with daily practice.',
         explanation: 'easy → easier zaten "daha kolay" demektir; "more" eklenmez.',
@@ -1155,7 +1354,7 @@ export const GRAMMAR_RULES: GrammarRule[] = [
   },
   {
     id: 'ed-ing-adjectives-adverbs',
-    order: 12,
+    order: 31,
     category: 'adjectives',
     level: 'B1',
     title: '-ed / -ing Sıfatları & Sıfat-Zarf Ayrımı',
@@ -1197,6 +1396,20 @@ export const GRAMMAR_RULES: GrammarRule[] = [
         highlight: 'well',
         turkish: 'Piyanoyu gerçekten iyi çalıyor.',
         note: 'good sıfatının zarf hali "well"dir!',
+      },
+      {
+        english: 'The lesson was boring, so we were bored.',
+        highlight: 'boring',
+        moreHighlights: ['bored'],
+        turkish: 'Ders sıkıcıydı, bu yüzden sıkıldık.',
+        note: 'Neden olan -ing, hisseden -ed.',
+      },
+      {
+        english: 'He worked hard all year, yet he could hardly believe the surprising result.',
+        highlight: 'hard',
+        moreHighlights: ['hardly', 'surprising'],
+        turkish: 'Bütün yıl çok çalıştı, yine de şaşırtıcı sonuca zor inandı.',
+        note: 'hard = çok, hardly = neredeyse hiç.',
       },
     ],
     commonMistake: {
@@ -1251,6 +1464,17 @@ export const GRAMMAR_RULES: GrammarRule[] = [
     ],
   },
 ];
+
+/** The whole curriculum in teaching order: A1 to C2, easier lessons first within a level. */
+export const GRAMMAR_RULES: GrammarRule[] = [
+  ...CORE_GRAMMAR_RULES,
+  ...A1_GRAMMAR_RULES,
+  ...A2_GRAMMAR_RULES,
+  ...B1_GRAMMAR_RULES,
+  ...B2_GRAMMAR_RULES,
+  ...C1_GRAMMAR_RULES,
+  ...C2_GRAMMAR_RULES,
+].sort((a, b) => a.order - b.order);
 
 export function getGrammarRuleById(id: string): GrammarRule | undefined {
   return GRAMMAR_RULES.find((rule) => rule.id === id);

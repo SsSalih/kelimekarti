@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import { Fragment, useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import {
   AlertTriangle,
   ArrowLeft,
@@ -12,10 +12,11 @@ import {
   Volume2,
   X,
 } from 'lucide-react';
-import type { GrammarExercise, GrammarProgress, GrammarRule } from '../types/grammar';
+import type { GrammarExample, GrammarExercise, GrammarProgress, GrammarRule } from '../types/grammar';
 import { GRAMMAR_CATEGORIES } from '../lib/grammarData';
 import { calculateGrammarDecay, evaluateGrammarExercise } from '../lib/grammarEngine';
 import { getVitalityStyle } from '../lib/decay';
+import { splitHighlights } from '../lib/highlight';
 import { speakEnglish } from '../lib/tts';
 import { playCardFlip, playHintClick, playStampCorrect, playStampWrong } from '../lib/audio';
 import { useVocab } from '../context/VocabContext';
@@ -29,24 +30,21 @@ export interface GrammarLessonViewProps {
   onToast: (msg: string) => void;
 }
 
-function renderHighlightedSentence(sentence: string, highlight: string) {
-  const target = highlight.trim();
-  if (!target) return sentence;
-  const idx = sentence.toLowerCase().indexOf(target.toLowerCase());
-  if (idx === -1) return sentence;
-
-  const before = sentence.slice(0, idx);
-  const match = sentence.slice(idx, idx + target.length);
-  const after = sentence.slice(idx + target.length);
-
-  return (
-    <>
-      {before}
-      <mark className="rounded bg-[var(--amber-soft)] px-1 py-0.5 font-semibold not-italic text-ink underline decoration-amber/70 decoration-2 underline-offset-4">
-        {match}
+function renderHighlightedSentence(example: GrammarExample) {
+  return splitHighlights(example.english, [
+    example.highlight,
+    ...(example.moreHighlights ?? []),
+  ]).map((part, i) =>
+    part.marked ? (
+      <mark
+        key={i}
+        className="rounded bg-[var(--amber-soft)] px-1 py-0.5 font-semibold not-italic text-ink underline decoration-amber/70 decoration-2 underline-offset-4"
+      >
+        {part.text}
       </mark>
-      {after}
-    </>
+    ) : (
+      <Fragment key={i}>{part.text}</Fragment>
+    ),
   );
 }
 
@@ -436,6 +434,7 @@ export function GrammarLessonView({
           {/* Highlighted Spoken Examples */}
           <section className="paper-card rounded-2xl p-5 space-y-3">
             <h2 className="font-serif text-lg font-semibold text-ink">Örneklerle Anla</h2>
+            <p className="-mt-2 text-xs text-ink-muted">En basitinden en karmaşığına doğru ilerler.</p>
             <div className="space-y-2.5">
               {rule.examples.map((ex, i) => (
                 <div
@@ -444,7 +443,7 @@ export function GrammarLessonView({
                 >
                   <div className="min-w-0 space-y-1">
                     <p className="font-serif text-[16px] leading-snug text-ink sm:text-[17px]">
-                      {renderHighlightedSentence(ex.english, ex.highlight)}
+                      {renderHighlightedSentence(ex)}
                     </p>
                     <p className="font-sans text-xs font-medium text-ink-muted">{ex.turkish}</p>
                     {ex.note && (

@@ -12,7 +12,8 @@ import {
   isGrammarNeedsRefresh,
 } from '../grammarEngine';
 import { buildBackupJson, parseBackupJson } from '../sync';
-import { isWordLevel } from '../levels';
+import { splitHighlights } from '../highlight';
+import { WORD_LEVELS, getLevelOrder, isWordLevel } from '../levels';
 import { DEFAULT_SETTINGS } from '../../types/contracts';
 import type { GrammarProgress } from '../../types/grammar';
 
@@ -20,12 +21,58 @@ const MS_PER_DAY = 86_400_000;
 const NOW = Date.parse('2026-12-25T12:00:00Z');
 
 describe('GRAMMAR_RULES curriculum integrity', () => {
-  it('contains 12 rules evenly split across past, future, verbs, and adjectives', () => {
-    expect(GRAMMAR_RULES).toHaveLength(12);
-    for (const category of GRAMMAR_CATEGORY_ORDER) {
-      const catRules = GRAMMAR_RULES.filter((r) => r.category === category);
-      expect(catRules).toHaveLength(3);
+  it('is ordered from A1 to C2 with no gaps, and covers every level and topic', () => {
+    expect(GRAMMAR_RULES.map((r) => r.order)).toEqual(GRAMMAR_RULES.map((_, i) => i + 1));
+    const levelOrders = GRAMMAR_RULES.map((r) => getLevelOrder(r.level));
+    expect(levelOrders).toEqual([...levelOrders].sort((a, b) => a - b));
+    for (const level of WORD_LEVELS) {
+      expect(GRAMMAR_RULES.filter((r) => r.level === level).length).toBeGreaterThanOrEqual(3);
     }
+    for (const category of GRAMMAR_CATEGORY_ORDER) {
+      expect(GRAMMAR_RULES.filter((r) => r.category === category).length).toBeGreaterThanOrEqual(3);
+    }
+  });
+
+  it('keeps the ids of the first 12 rules, which saved progress points to', () => {
+    for (const id of [
+      'past-simple', 'past-continuous', 'present-perfect', 'future-will', 'future-going-to',
+      'future-compare', 'present-verbs-stative', 'modal-verbs', 'gerund-vs-infinitive',
+      'adjective-basics', 'comparatives-superlatives', 'ed-ing-adjectives-adverbs',
+    ]) {
+      expect(getGrammarRuleById(id)).toBeDefined();
+    }
+  });
+
+  it('marks every highlighted part, and never repeats an example or always lists the answer first', () => {
+    const examples = GRAMMAR_RULES.flatMap((r) => r.examples);
+    for (const ex of examples) {
+      const highlights = [ex.highlight, ...(ex.moreHighlights ?? [])];
+      const parts = splitHighlights(ex.english, highlights);
+      expect(parts.map((p) => p.text).join('')).toBe(ex.english);
+      expect(parts.filter((p) => p.marked)).toHaveLength(highlights.length);
+    }
+    expect(new Set(examples.map((ex) => ex.english)).size).toBe(examples.length);
+
+    const withOptions = GRAMMAR_RULES.flatMap((r) => r.exercises).filter((ex) => ex.options);
+    const answerFirst = withOptions.filter((ex) => ex.options![0] === ex.answer).length;
+    expect(answerFirst / withOptions.length).toBeLessThan(0.45);
+  });
+
+  it('builds a review for a single level or topic', () => {
+    const b2 = buildGrammarReviewQueue(GRAMMAR_RULES, {}, 'B2', 7, NOW, 12);
+    expect(b2).toHaveLength(12);
+    expect(b2.every((item) => item.rule.level === 'B2')).toBe(true);
+    const nouns = buildGrammarReviewQueue(GRAMMAR_RULES, {}, 'nouns', 7, NOW, 12);
+    expect(nouns.length).toBeGreaterThan(0);
+    expect(nouns.every((item) => item.rule.category === 'nouns')).toBe(true);
+  });
+
+  it('highlights whole words only', () => {
+    expect(splitHighlights('This is it.', ['is'])).toEqual([
+      { text: 'This ', marked: false },
+      { text: 'is', marked: true },
+      { text: ' it.', marked: false },
+    ]);
   });
 
   it('ensures every rule has unique id, valid level, formulas, valid highlights, and exercises', () => {
