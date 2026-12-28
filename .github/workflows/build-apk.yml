@@ -15,7 +15,7 @@ jobs:
 
     steps:
       - name: Checkout repository
-        uses: actions/checkout@v4
+        uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
 
       - name: Compute release version
         id: version
@@ -29,19 +29,23 @@ jobs:
           echo "tag_name=${TAG_NAME}" >> "$GITHUB_OUTPUT"
           echo "apk_name=${APK_NAME}" >> "$GITHUB_OUTPUT"
 
-      - name: Set up Node.js 22
-        uses: actions/setup-node@v4
+      - name: Set up Node.js 24
+        uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4
         with:
-          node-version: '22'
+          node-version: '24'
+          cache: 'npm'
 
       - name: Set up Java 21
-        uses: actions/setup-java@v4
+        uses: actions/setup-java@cf277c60eb25467037889841efdb72551f06f6c3 # v4
         with:
           distribution: 'temurin'
           java-version: '21'
 
       - name: Install dependencies
-        run: npm install --no-audit --no-fund
+        run: npm ci --no-audit --no-fund
+
+      - name: Run tests
+        run: npm test
 
       - name: Build web app
         env:
@@ -55,7 +59,7 @@ jobs:
       - name: Make Gradle wrapper executable
         run: chmod +x android/gradlew
 
-      - name: Build APK (fixed release signing when secrets exist, debug fallback)
+      - name: Build APK with the fixed release signature
         id: build_apk
         env:
           ANDROID_VERSION_NAME: ${{ steps.version.outputs.version_name }}
@@ -74,13 +78,12 @@ jobs:
             echo "signing_note=Sabit Release İmzalı — eski sürümü silmeden doğrudan üzerine güncellenebilir." >> "$GITHUB_OUTPUT"
             rm -f android/app/release.keystore
           else
-            (cd android && ./gradlew assembleDebug --no-daemon)
-            cp android/app/build/outputs/apk/debug/app-debug.apk "$APK_NAME"
-            echo "signing_note=Debug İmzalı — sabit release imza için GitHub Secrets (ANDROID_KEYSTORE_*) eklenebilir." >> "$GITHUB_OUTPUT"
+            echo "::error::İmza anahtarı (ANDROID_KEYSTORE_* gizli değerleri) eksik. Başka imzalı bir APK eski sürümün üstüne kurulamayacağı için yayın durduruldu."
+            exit 1
           fi
 
       - name: Upload APK artifact
-        uses: actions/upload-artifact@v4
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
         with:
           name: murekkep-android-apk
           path: ${{ steps.version.outputs.apk_name }}

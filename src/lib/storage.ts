@@ -1,3 +1,4 @@
+import { reportStorageProblem } from './errorLog';
 import { DEFAULT_SETTINGS } from '../types/contracts';
 import type { AppSettings, ReviewLog, SyncConfig, VocabWord } from '../types/vocab';
 
@@ -146,8 +147,9 @@ export async function getAllWords(): Promise<VocabWord[]> {
       ...w,
       tags: Array.isArray(w.tags) ? [...w.tags] : [],
     }));
-  } catch {
+  } catch (error) {
     useMemoryFallback = true;
+    reportStorageProblem(error);
     return Array.from(memoryWords.values()).map((w) => ({ ...w, tags: [...w.tags] }));
   }
 }
@@ -163,8 +165,9 @@ export async function putWord(word: VocabWord): Promise<void> {
     const tx = db.transaction(STORE_WORDS, 'readwrite');
     tx.objectStore(STORE_WORDS).put(copy);
     await waitForTransaction(tx);
-  } catch {
+  } catch (error) {
     useMemoryFallback = true;
+    reportStorageProblem(error);
   }
 }
 
@@ -186,8 +189,9 @@ export async function putWords(words: VocabWord[]): Promise<void> {
       store.put(copy);
     }
     await waitForTransaction(tx);
-  } catch {
+  } catch (error) {
     useMemoryFallback = true;
+    reportStorageProblem(error);
   }
 }
 
@@ -201,8 +205,9 @@ export async function clearWords(): Promise<void> {
     const tx = db.transaction(STORE_WORDS, 'readwrite');
     tx.objectStore(STORE_WORDS).clear();
     await waitForTransaction(tx);
-  } catch {
+  } catch (error) {
     useMemoryFallback = true;
+    reportStorageProblem(error);
   }
 }
 
@@ -221,8 +226,9 @@ export async function getAllLogs(): Promise<ReviewLog[]> {
     const store = tx.objectStore(STORE_LOGS);
     const items = (await runRequest(store.getAll())) as ReviewLog[];
     return items.map((l) => ({ ...l }));
-  } catch {
+  } catch (error) {
     useMemoryFallback = true;
+    reportStorageProblem(error);
     return Array.from(memoryLogs.values()).map((l) => ({ ...l }));
   }
 }
@@ -238,8 +244,9 @@ export async function putLog(log: ReviewLog): Promise<void> {
     const tx = db.transaction(STORE_LOGS, 'readwrite');
     tx.objectStore(STORE_LOGS).put(copy);
     await waitForTransaction(tx);
-  } catch {
+  } catch (error) {
     useMemoryFallback = true;
+    reportStorageProblem(error);
   }
 }
 
@@ -261,8 +268,9 @@ export async function putLogs(logs: ReviewLog[]): Promise<void> {
       store.put(copy);
     }
     await waitForTransaction(tx);
-  } catch {
+  } catch (error) {
     useMemoryFallback = true;
+    reportStorageProblem(error);
   }
 }
 
@@ -276,8 +284,9 @@ export async function clearLogs(): Promise<void> {
     const tx = db.transaction(STORE_LOGS, 'readwrite');
     tx.objectStore(STORE_LOGS).clear();
     await waitForTransaction(tx);
-  } catch {
+  } catch (error) {
     useMemoryFallback = true;
+    reportStorageProblem(error);
   }
 }
 
@@ -300,8 +309,9 @@ export async function getMeta<T>(key: string): Promise<T | null> {
     const tx = db.transaction(STORE_META, 'readonly');
     const record = (await runRequest(tx.objectStore(STORE_META).get(key))) as MetaRecord<T> | undefined;
     return record ? record.value : null;
-  } catch {
+  } catch (error) {
     useMemoryFallback = true;
+    reportStorageProblem(error);
     return memoryMeta.has(key) ? (memoryMeta.get(key) as T) : null;
   }
 }
@@ -316,8 +326,9 @@ export async function setMeta<T>(key: string, value: T): Promise<void> {
     const tx = db.transaction(STORE_META, 'readwrite');
     tx.objectStore(STORE_META).put({ key, value } satisfies MetaRecord<T>);
     await waitForTransaction(tx);
-  } catch {
+  } catch (error) {
     useMemoryFallback = true;
+    reportStorageProblem(error);
   }
 }
 
@@ -335,8 +346,9 @@ export async function clearAllStores(): Promise<void> {
     tx.objectStore(STORE_LOGS).clear();
     tx.objectStore(STORE_META).clear();
     await waitForTransaction(tx);
-  } catch {
+  } catch (error) {
     useMemoryFallback = true;
+    reportStorageProblem(error);
   }
 }
 
@@ -361,8 +373,9 @@ function writeLocalStorage(key: string, value: string | null): void {
     } else {
       window.localStorage.setItem(key, value);
     }
-  } catch {
-    // Ignore storage quota or private mode failures
+  } catch (error) {
+    // Full storage or private mode
+    if (value !== null) reportStorageProblem(error);
   }
 }
 
@@ -446,6 +459,8 @@ export function sanitizeSettings(raw: unknown): AppSettings {
       ).slice(0, 30)
     : [];
 
+  const hideSensitiveWords = input.hideSensitiveWords === true;
+
   const ttsVoiceName = typeof input.ttsVoiceName === 'string' ? input.ttsVoiceName.trim() : '';
 
   return {
@@ -478,6 +493,7 @@ export function sanitizeSettings(raw: unknown): AppSettings {
     streakFreezeCredits,
     streakFreezeDates,
     customFolders,
+    hideSensitiveWords,
     ttsVoiceName,
   };
 }

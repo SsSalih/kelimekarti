@@ -29,6 +29,7 @@ import {
 } from '../lib/wordImageApi';
 import { LevelBadge, StatusStamp, TagBadge, WordTypeBadge } from './TagBadge';
 import { WordIllustration } from './WordIllustration';
+import { NO_PHOTO, hasPhoto } from '../lib/wordVisuals';
 
 const PRESET_TAGS = [
   'Günlük',
@@ -163,7 +164,7 @@ export function AddWordSheet({
       setTurkish(editingWord.turkish);
       setLevel(editingWord.level);
       setWordType(editingWord.wordType);
-      setImageUrl(editingWord.imageUrl ?? '');
+      setImageUrl(hasPhoto(editingWord.imageUrl) ? editingWord.imageUrl : '');
       setPhonetic(editingWord.phonetic ?? '');
       setExampleSentence(editingWord.exampleSentence ?? '');
       setExampleTranslation(editingWord.exampleTranslation ?? '');
@@ -171,7 +172,7 @@ export function AddWordSheet({
       setTags(editingWord.tags ?? []);
       const hasExtras = Boolean(
         editingWord.phonetic ||
-          editingWord.imageUrl ||
+          hasPhoto(editingWord.imageUrl) ||
           editingWord.exampleSentence ||
           editingWord.exampleTranslation ||
           editingWord.mnemonic ||
@@ -444,7 +445,7 @@ export function AddWordSheet({
       turkish: cleanTurkish,
       level: level || undefined,
       wordType: wordType || undefined,
-      imageUrl: imageUrl.trim() || undefined,
+      imageUrl: imageUrl.trim() || (editingWord?.imageUrl === NO_PHOTO ? NO_PHOTO : undefined),
       phonetic: phonetic.trim() || undefined,
       exampleSentence: exampleSentence.trim() || undefined,
       exampleTranslation: exampleTranslation.trim() || undefined,
@@ -555,7 +556,7 @@ export function AddWordSheet({
               {isEditing ? 'Kelimeyi Düzenle' : 'Yeni Kelime Ekle'}
             </h2>
             {justAdded && (
-              <span className="animate-stamp-pop inline-flex items-center rounded-full border border-emerald/40 bg-[var(--emerald-soft)] px-2 py-0.5 font-mono text-[10px] font-semibold text-emerald">
+              <span className="animate-stamp-pop inline-flex items-center rounded-full border border-emerald/40 bg-[var(--emerald-soft)] px-2 py-0.5 font-mono text-[11px] font-semibold text-emerald">
                 Eklendi ✓
               </span>
             )}
@@ -583,7 +584,7 @@ export function AddWordSheet({
                   <ArrowLeft className="h-3.5 w-3.5" />
                   Farklı kelime ara
                 </button>
-                <span className="font-mono text-[10px] font-medium uppercase tracking-[0.14em] text-ink-muted">
+                <span className="font-mono text-[11px] font-medium uppercase tracking-[0.14em] text-ink-muted">
                   Kayıtlı Kelime
                 </span>
               </div>
@@ -644,7 +645,7 @@ export function AddWordSheet({
                   <div className="flex items-start gap-2 rounded-xl border border-amber/25 bg-[var(--amber-soft)] px-3 py-2">
                     <Lightbulb className="mt-0.5 h-3.5 w-3.5 shrink-0 text-amber" />
                     <div className="min-w-0">
-                      <span className="block font-mono text-[9.5px] font-semibold uppercase tracking-[0.12em] text-amber">
+                      <span className="block font-mono text-[11px] font-semibold uppercase tracking-[0.12em] text-amber">
                         Çağrışım İpucu
                       </span>
                       <p className="mt-0.5 font-sans text-xs leading-relaxed text-ink/90">
@@ -693,7 +694,7 @@ export function AddWordSheet({
           {/* Live mini index-card preview */}
           <div>
             <div className="mb-1.5 flex items-center justify-between">
-              <span className="font-mono text-[10px] font-medium uppercase tracking-[0.14em] text-ink-muted">
+              <span className="font-mono text-[11px] font-medium uppercase tracking-[0.14em] text-ink-muted">
                 Canlı Kart Önizleme
               </span>
               <button
@@ -725,7 +726,7 @@ export function AddWordSheet({
                       {wordType && <WordTypeBadge wordType={wordType} size="sm" />}
                     </div>
                     {phonetic.trim() && (
-                      <span className="truncate font-mono text-[10px] text-ink-muted">
+                      <span className="truncate font-mono text-[11px] text-ink-muted">
                         {phonetic.trim()}
                       </span>
                     )}
@@ -745,7 +746,7 @@ export function AddWordSheet({
                             <TagBadge key={t} label={t} size="sm" />
                           ))}
                           {tags.length > 2 && (
-                            <span className="font-mono text-[10px] text-ink-muted">
+                            <span className="font-mono text-[11px] text-ink-muted">
                               +{tags.length - 2}
                             </span>
                           )}
@@ -820,7 +821,7 @@ export function AddWordSheet({
                 className="mb-1 flex items-center justify-between text-xs font-semibold text-ink"
               >
                 <span>İngilizce</span>
-                <span className="font-mono text-[10px] font-normal text-terracotta">
+                <span className="font-mono text-[11px] font-normal text-terracotta">
                   Zorunlu
                 </span>
               </label>
@@ -875,7 +876,7 @@ export function AddWordSheet({
                               {word.english}
                             </span>
                             {word.phonetic && (
-                              <span className="truncate font-mono text-[10px] text-ink-muted">
+                              <span className="truncate font-mono text-[11px] text-ink-muted">
                                 {word.phonetic}
                               </span>
                             )}
@@ -889,7 +890,7 @@ export function AddWordSheet({
                           </p>
                         </div>
                         <span
-                          className={`inline-flex shrink-0 items-center gap-1 rounded-full border px-2 py-0.5 font-sans text-[10px] font-semibold ${
+                          className={`inline-flex shrink-0 items-center gap-1 rounded-full border px-2 py-0.5 font-sans text-[11px] font-semibold ${
                             word.inNotebook
                               ? 'border-emerald/35 bg-[var(--emerald-soft)] text-emerald'
                               : 'border-border bg-surface-elevated text-ink'
@@ -910,7 +911,7 @@ export function AddWordSheet({
                 className="mb-1 flex items-center justify-between text-xs font-semibold text-ink"
               >
                 <span>Türkçe Anlamı</span>
-                <span className="font-mono text-[10px] font-normal text-terracotta">
+                <span className="font-mono text-[11px] font-normal text-terracotta">
                   Zorunlu
                 </span>
               </label>
@@ -1041,7 +1042,7 @@ export function AddWordSheet({
                     className="mb-1 flex items-center justify-between text-xs font-medium text-ink-muted"
                   >
                     <span>Kart Görseli</span>
-                    <span className="font-mono text-[10px] font-normal opacity-80">
+                    <span className="font-mono text-[11px] font-normal opacity-80">
                       URL veya yükle
                     </span>
                   </label>
@@ -1087,7 +1088,7 @@ export function AddWordSheet({
                       <span className="text-[11px] font-semibold text-ink">
                         İnternetten Görsel Bul
                       </span>
-                      <span className="font-mono text-[9.5px] text-ink-muted">
+                      <span className="font-mono text-[11px] text-ink-muted">
                         Boyut artmaz
                       </span>
                     </div>
@@ -1156,7 +1157,7 @@ export function AddWordSheet({
                                 referrerPolicy="no-referrer"
                                 className="h-full w-full object-cover"
                               />
-                              <span className="absolute bottom-1 left-1 rounded bg-ink/70 px-1 py-0.5 font-mono text-[8.5px] font-medium leading-none text-white backdrop-blur-sm">
+                              <span className="absolute bottom-1 left-1 rounded bg-ink/70 px-1 py-0.5 font-mono text-[11px] font-medium leading-none text-white backdrop-blur-sm">
                                 {formatImageSourceLabel(item.source)}
                               </span>
                               {isSelected && (
@@ -1171,7 +1172,7 @@ export function AddWordSheet({
                     )}
 
                     {imageSearchRan && !imageSearching && (
-                      <p className="mt-1.5 font-sans text-[10px] leading-snug text-ink-muted">
+                      <p className="mt-1.5 font-sans text-[11px] leading-snug text-ink-muted">
                         Seçilen görsel internet bağlantısıyla yüklenir, uygulama dosya boyutu artmaz.
                       </p>
                     )}
@@ -1195,7 +1196,7 @@ export function AddWordSheet({
                             onError={() => setImageError(true)}
                             className="h-12 w-20 shrink-0 rounded-lg border border-border/80 bg-surface-elevated object-cover"
                           />
-                          <span className="truncate font-mono text-[10.5px] text-ink-muted">
+                          <span className="truncate font-mono text-[11px] text-ink-muted">
                             {trimmedImageUrl.startsWith('data:')
                               ? 'Yüklenen görsel (JPEG, max 480px)'
                               : trimmedImageUrl}

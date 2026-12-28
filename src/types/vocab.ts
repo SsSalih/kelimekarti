@@ -2,7 +2,7 @@ export type WordStatus = 'new' | 'learning' | 'known';
 
 export type WordLevel = 'A1' | 'A2' | 'B1' | 'B2' | 'C1' | 'C2';
 
-export type WordType = 'term' | 'adjective' | 'verb';
+export type WordType = 'term' | 'adjective' | 'verb' | 'adverb' | 'connector' | 'phrase';
 
 export type DecayState = 'fresh' | 'fading' | 'decayed';
 
@@ -69,6 +69,7 @@ export interface AppSettings {
   decayHalfLifeDays: number;
   stickyRetryEnabled: boolean;
   soundEffects: boolean;
+  hideSensitiveWords?: boolean;
   dailyGoalWords?: number;
   reminderEnabled?: boolean;
   reminderTime?: string;

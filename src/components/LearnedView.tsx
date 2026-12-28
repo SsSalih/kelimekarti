@@ -10,6 +10,9 @@ import { LEVEL_META, WORD_LEVELS, WORD_TYPE_META } from '../lib/levels';
 import { isNeedsRefresh } from '../lib/decay';
 import { parseTimestamp } from '../lib/sync';
 import { useVocab } from '../context/VocabContext';
+import { useCardLayout } from '../lib/cardLayout';
+import { CardLayoutButton } from './CardLayoutButton';
+import { CardRail } from './CardRail';
 import { FlashCard3D } from './FlashCard3D';
 import { ListSwitcher, type WordListId } from './ListSwitcher';
 
@@ -21,7 +24,7 @@ export interface LearnedViewProps {
   onEditWord: (word: VocabWord) => void;
   onStudy: (words: readonly VocabWord[], label: string) => void;
   onOpenList: (list: WordListId) => void;
-  onToast: (msg: string) => void;
+  onToast: (msg: string, undo?: () => void) => void;
 }
 
 export function LearnedView({
@@ -30,9 +33,10 @@ export function LearnedView({
   onOpenList,
   onToast,
 }: LearnedViewProps) {
-  const { words, settings, deleteWord, toggleNotebook, toggleWordKnown } = useVocab();
+  const { words, settings, deleteWord, toggleNotebook, toggleWordKnown, restoreProgress } = useVocab();
   const [searchQuery, setSearchQuery] = useState('');
   const [levelFilter, setLevelFilter] = useState<LevelFilter>('all');
+  const isList = useCardLayout() === 'list';
   const [visibleLimit, setVisibleLimit] = useState(INITIAL_LIMIT);
 
   const learnedWords = useMemo(() => {
@@ -105,9 +109,9 @@ export function LearnedView({
     const updated = await toggleWordKnown(word.id);
     if (!updated) return;
     if (updated.status === 'known') {
-      onToast(`“${word.english}” Öğrendiklerime aktarıldı`);
+      onToast(`“${word.english}” Öğrendiklerime aktarıldı`, () => void restoreProgress(word));
     } else {
-      onToast(`“${word.english}” Öğrendiklerimden çıkarıldı`);
+      onToast(`“${word.english}” Öğrendiklerimden çıkarıldı`, () => void restoreProgress(word));
     }
   };
 
@@ -134,7 +138,7 @@ export function LearnedView({
       <section className="paper-card rounded-2xl px-4 py-4 md:px-6 md:py-5 space-y-4">
         <div className="flex flex-col gap-3 md:flex-row md:items-center md:justify-between md:gap-6">
           <div>
-            <p className="font-mono text-[10px] font-medium uppercase tracking-[0.16em] text-emerald">
+            <p className="font-mono text-[11px] font-medium uppercase tracking-[0.16em] text-emerald">
               Kazanılan Kelimeler
             </p>
             <h2 className="font-serif text-xl font-medium text-ink md:text-2xl">
@@ -150,19 +154,19 @@ export function LearnedView({
               <span className="block font-mono text-base font-semibold tabular-nums text-emerald">
                 {counts.total}
               </span>
-              <span className="font-sans text-[10px] text-ink-muted">Öğrenilen</span>
+              <span className="font-sans text-[11px] text-ink-muted">Öğrenilen</span>
             </div>
             <div className="px-2 text-center">
               <span className="block font-mono text-base font-semibold tabular-nums text-ink">
                 {counts.fresh}
               </span>
-              <span className="font-sans text-[10px] text-ink-muted">Canlı</span>
+              <span className="font-sans text-[11px] text-ink-muted">Canlı</span>
             </div>
             <div className="pl-2 text-center">
               <span className="block font-mono text-base font-semibold tabular-nums text-amber">
                 {counts.decay}
               </span>
-              <span className="font-sans text-[10px] text-ink-muted">Solan</span>
+              <span className="font-sans text-[11px] text-ink-muted">Solan</span>
             </div>
           </div>
         </div>
@@ -238,7 +242,7 @@ export function LearnedView({
                 }`}
               >
                 <span>Tümü</span>
-                <span className="rounded-full bg-current/15 px-1.5 py-0.5 font-mono text-[10px] leading-none tabular-nums">
+                <span className="rounded-full bg-current/15 px-1.5 py-0.5 font-mono text-[11px] leading-none tabular-nums">
                   {learnedWords.length}
                 </span>
               </button>
@@ -267,7 +271,7 @@ export function LearnedView({
                       }`}
                     />
                     <span>{level}</span>
-                    <span className="rounded-full bg-current/15 px-1.5 py-0.5 text-[10px] leading-none tabular-nums">
+                    <span className="rounded-full bg-current/15 px-1.5 py-0.5 text-[11px] leading-none tabular-nums">
                       {count}
                     </span>
                   </button>
@@ -295,7 +299,13 @@ export function LearnedView({
             </section>
           ) : (
             <div className="space-y-4">
-              <div className="grid grid-cols-1 items-start gap-3.5 md:grid-cols-2 md:gap-4">
+              <CardLayoutButton />
+              <CardRail
+                key={`${levelFilter}-${searchQuery}`}
+                gridClassName="md:grid-cols-2 md:gap-4"
+                total={filteredWords.length}
+                onNearEnd={() => setVisibleLimit((prev) => prev + LOAD_STEP)}
+              >
                 {visibleWords.map((word, index) => (
                   <FlashCard3D
                     key={word.id}
@@ -307,10 +317,10 @@ export function LearnedView({
                     showFlipHint={index === 0}
                   />
                 ))}
-              </div>
+              </CardRail>
 
               {filteredWords.length > visibleWords.length && (
-                <div className="flex justify-center">
+                <div className={`${isList ? 'flex' : 'hidden md:flex'} justify-center`}>
                   <button
                     type="button"
                     onClick={() => setVisibleLimit((prev) => prev + LOAD_STEP)}

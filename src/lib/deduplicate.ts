@@ -1,5 +1,6 @@
 import type { VocabWord } from '../types/vocab';
 import { parseTimestamp } from './sync';
+import { hasPhoto } from './wordVisuals';
 
 export function normalizeDuplicateKey(english: string): string {
   return english.trim().toLowerCase().replace(/\s+/g, ' ');
@@ -17,7 +18,7 @@ function scoreWordCandidate(word: VocabWord): number {
     10;
 
   if (word.inNotebook) score += 120;
-  if (word.imageUrl?.trim()) score += 40;
+  if (hasPhoto(word.imageUrl)) score += 40;
   if (word.exampleSentence?.trim()) score += 20;
   if (word.mnemonic?.trim()) score += 15;
   if (word.phonetic?.trim()) score += 10;
@@ -139,7 +140,7 @@ export function deduplicateWords(
         learnListAt = loser.learnListAt;
         changedWinner = true;
       }
-      if (!imageUrl && loser.imageUrl) {
+      if (!hasPhoto(imageUrl) && hasPhoto(loser.imageUrl)) {
         imageUrl = loser.imageUrl;
         changedWinner = true;
       }

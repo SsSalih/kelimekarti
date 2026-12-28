@@ -50,7 +50,7 @@ export function ListSwitcher({
             <span className="inline-flex items-center gap-1">
               <Icon className={`h-3.5 w-3.5 shrink-0 ${tone}`} aria-hidden="true" />
               <span
-                className={`rounded-full px-1.5 py-0.5 font-mono text-[10px] leading-none tabular-nums ${
+                className={`rounded-full px-1.5 py-0.5 font-mono text-[11px] leading-none tabular-nums ${
                   active ? `${soft} ${tone}` : 'bg-surface text-ink-muted'
                 }`}
               >

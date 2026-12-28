@@ -3,15 +3,21 @@ import { createRoot } from 'react-dom/client';
 import { Capacitor } from '@capacitor/core';
 import { VocabProvider } from './context/VocabContext';
 import { App } from './App';
+import { ErrorBoundary } from './components/ErrorBoundary';
+import { watchForErrors } from './lib/errorLog';
 import './index.css';
+
+watchForErrors();
 
 const rootElement = document.getElementById('root');
 if (rootElement) {
   createRoot(rootElement).render(
     <StrictMode>
-      <VocabProvider>
-        <App />
-      </VocabProvider>
+      <ErrorBoundary>
+        <VocabProvider>
+          <App />
+        </VocabProvider>
+      </ErrorBoundary>
     </StrictMode>
   );
 }

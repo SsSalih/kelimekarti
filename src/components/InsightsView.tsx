@@ -478,12 +478,12 @@ export function InsightsView({
                   >
                     <AchievementIcon icon={badge.icon} unlocked={badge.unlocked} />
                   </div>
-                  <span className="font-mono text-[10px] font-semibold text-ink-muted">
+                  <span className="font-mono text-[11px] font-semibold text-ink-muted">
                     {badge.current}/{badge.target}
                   </span>
                 </div>
                 <p className="mt-2 text-xs font-semibold text-ink">{badge.title}</p>
-                <p className="mt-0.5 text-[10.5px] leading-snug text-ink-muted">
+                <p className="mt-0.5 text-[11px] leading-snug text-ink-muted">
                   {badge.description}
                 </p>
                 <div className="mt-2 h-1.5 w-full overflow-hidden rounded-full bg-surface-elevated">

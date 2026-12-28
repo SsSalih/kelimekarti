@@ -52,6 +52,36 @@ function parseExercise(line: string, id: string, seed: number): GrammarExercise 
   };
 }
 
+/** How many sentences of each lesson are met first as an ordering exercise. */
+const HELD_BACK = 2;
+
+const TIME =
+  "(?:(?:on|in|at) (?:the )?(?:morning|afternoon|evening|night|weekend|moment|(?:mon|tues|wednes|thurs|fri|satur|sun)days?|spring|summer|autumn|winter|\\d{4})|every (?:day|week|month|year|morning|evening|night|summer|winter)|last (?:night|week|month|year|summer|winter)|next (?:week|month|year|summer)|this (?:morning|week|evening|year)|today|tonight|tomorrow|yesterday|now|sometimes|usually|please)";
+const TIME_FIRST = new RegExp(`^(${TIME}),? (.+)$`, 'i');
+const TIME_LAST = new RegExp(`^(.+?),? (${TIME})$`, 'i');
+const CLAUSE_FIRST = /^((?:if|when|while|after|before|because|although|unless|as soon as|until|since) [^,]+), ([^,]+)$/i;
+const CLAUSE_LAST = /^([^,]+?),? ((?:if|when|while|after|before|because|although|unless|as soon as|until) [^,]+)$/i;
+
+/** Every order of the words that is also correct: time words and side clauses can move. */
+export function orderAlternatives(sentence: string): string[] {
+  const text = sentence.trim().replace(/[.!?]+$/, '');
+  const isQuestion = /\?$/.test(sentence.trim());
+  const orders = [text];
+  const add = (match: RegExpExecArray | null) => {
+    if (match) orders.push(`${match[2]} ${match[1]}`);
+  };
+  if (isQuestion) {
+    const please = /^(.+?),? (please)$/i.exec(text);
+    if (please) orders.push(please[1] + ' please');
+  } else {
+    add(TIME_FIRST.exec(text));
+    add(TIME_LAST.exec(text));
+    add(CLAUSE_FIRST.exec(text));
+    add(CLAUSE_LAST.exec(text));
+  }
+  return [...new Set(orders.map((order) => sentenceWords(order).join(' ')))];
+}
+
 function buildOrderExercise(example: GrammarExample, id: string): GrammarExercise {
   return {
     id,
@@ -59,7 +89,7 @@ function buildOrderExercise(example: GrammarExample, id: string): GrammarExercis
     prompt: 'Kelimeleri sıraya koyup cümleyi kur:',
     sentence: example.turkish,
     answer: example.english,
-    acceptedAnswers: [sentenceWords(example.english).join(' ')],
+    acceptedAnswers: orderAlternatives(example.english),
     explanation: example.note ?? `Kalıp: ${[example.highlight, ...(example.moreHighlights ?? [])].join(' … ')}`,
   };
 }
@@ -76,10 +106,14 @@ const EXTRAS: ReadonlyMap<string, { examples: GrammarExample[]; exercises: Gramm
         const exercises = lines
           .filter(isExercise)
           .map((line, i) => parseExercise(line, `${ruleId}-x${i + 1}`, blockIndex + i * 2 + 1));
-        const orders = examples
+        // These sentences are kept out of the lesson, so ordering them is not just copying
+        const held = examples
           .filter((example) => sentenceWords(example.english).length <= MAX_TILES)
-          .map((example, i) => buildOrderExercise(example, `${ruleId}-o${i + 1}`));
-        return [ruleId, { examples, exercises: [...exercises, ...orders] }] as const;
+          .slice(-HELD_BACK);
+        const shown = examples.filter((example) => !held.includes(example));
+        const orders = held.map((example, i) => buildOrderExercise(example, `${ruleId}-o${i + 1}`),
+        );
+        return [ruleId, { examples: shown, exercises: [...exercises, ...orders] }] as const;
       }),
   );
 

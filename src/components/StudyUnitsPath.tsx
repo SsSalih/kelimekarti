@@ -17,7 +17,11 @@ import { buildStudyUnits, unitTone, type StudyUnit, type UnitTone } from '../lib
 import { isToLearn } from '../lib/wordState';
 import { preloadSpeech } from '../lib/tts';
 import { useVocab } from '../context/VocabContext';
+import { CardLayoutButton } from './CardLayoutButton';
+import { CardRail } from './CardRail';
+import { OfflinePicturesButton } from './OfflinePicturesButton';
 import { FlashCard3D } from './FlashCard3D';
+import { useBackHandler, useRememberedState } from '../lib/backButton';
 
 export interface StudyUnitsPathProps {
   words: VocabWord[];
@@ -59,14 +63,17 @@ export function StudyUnitsPath({
   const { settings } = useVocab();
   const detailRef = useRef<HTMLElement | null>(null);
 
-  const [selectedLevel, setSelectedLevel] = useState<WordLevel>(
+  const [selectedLevel, setSelectedLevel] = useRememberedState<WordLevel>(
+    'unit-level',
     () => summary.currentUnit?.level ?? 'A1',
   );
-  const [selectedUnitId, setSelectedUnitId] = useState<string | null>(
+  const [selectedUnitId, setSelectedUnitId] = useRememberedState<string | null>(
+    'unit-id',
     () => summary.currentUnit?.id ?? null,
   );
   const [wordFilter, setWordFilter] = useState<UnitWordFilter>('all');
   const [pathOpen, setPathOpen] = useState(false);
+  useBackHandler(pathOpen, () => setPathOpen(false));
 
   const resolvedLevel = useMemo<WordLevel>(() => {
     if ((summary.unitsByLevel[selectedLevel] ?? []).length > 0) {
@@ -163,7 +170,7 @@ export function StudyUnitsPath({
       <section className="paper-card relative overflow-hidden rounded-3xl p-4 sm:p-5">
         <div className="flex flex-col gap-4 md:flex-row md:items-center md:justify-between">
           <div className="min-w-0 space-y-1.5">
-            <div className="inline-flex items-center gap-1.5 rounded-full border border-terracotta/30 bg-[var(--terracotta-soft)] px-2.5 py-0.5 text-[10px] font-semibold uppercase tracking-[0.14em] text-terracotta">
+            <div className="inline-flex items-center gap-1.5 rounded-full border border-terracotta/30 bg-[var(--terracotta-soft)] px-2.5 py-0.5 text-[11px] font-semibold uppercase tracking-[0.14em] text-terracotta">
               <Flame className="h-3 w-3" />
               <span>Ünite Yolculuğu</span>
             </div>
@@ -184,7 +191,7 @@ export function StudyUnitsPath({
                 <span className="block font-mono text-sm font-bold leading-none tabular-nums text-ink">
                   {summary.totalXp} XP
                 </span>
-                <span className="font-sans text-[10px] text-ink-muted">Skor</span>
+                <span className="font-sans text-[11px] text-ink-muted">Skor</span>
               </div>
             </div>
 
@@ -194,7 +201,7 @@ export function StudyUnitsPath({
                 <span className="block font-mono text-sm font-bold leading-none tabular-nums text-ink">
                   {summary.completedUnitsCount}/{summary.totalUnitsCount}
                 </span>
-                <span className="font-sans text-[10px] text-ink-muted">Yeşil Ünite</span>
+                <span className="font-sans text-[11px] text-ink-muted">Yeşil Ünite</span>
               </div>
             </div>
 
@@ -255,7 +262,7 @@ export function StudyUnitsPath({
               <span className="hidden sm:inline font-sans text-[11px] font-medium opacity-85">
                 {meta.title}
               </span>
-              <span className="rounded-full bg-current/15 px-1.5 py-0.5 text-[10px] leading-none tabular-nums">
+              <span className="rounded-full bg-current/15 px-1.5 py-0.5 text-[11px] leading-none tabular-nums">
                 {completedInLevel}/{units.length}
               </span>
             </button>
@@ -283,7 +290,7 @@ export function StudyUnitsPath({
                     {resolvedLevel} Ünite Yolu
                   </h3>
                   {activeUnit && (
-                    <span className="rounded-full border border-border bg-surface-elevated px-2 py-0.5 font-mono text-[10.5px] font-semibold text-ink">
+                    <span className="rounded-full border border-border bg-surface-elevated px-2 py-0.5 font-mono text-[11px] font-semibold text-ink">
                       {activeUnit.code} ({activeUnit.knownCount}/{activeUnit.totalCount})
                     </span>
                   )}
@@ -401,11 +408,11 @@ export function StudyUnitsPath({
                           {unit.code}
                         </span>
                         {unit.completed ? (
-                          <span className="rounded-full bg-emerald/15 px-1.5 py-0.5 font-mono text-[9.5px] font-bold text-emerald">
+                          <span className="rounded-full bg-emerald/15 px-1.5 py-0.5 font-mono text-[11px] font-bold text-emerald">
                             +{unit.xpEarned} XP
                           </span>
                         ) : unit.state === 'current' ? (
-                          <span className="rounded-full bg-terracotta px-1.5 py-0.5 font-sans text-[9px] font-bold text-[#FFFDF8]">
+                          <span className="rounded-full bg-terracotta px-1.5 py-0.5 font-sans text-[11px] font-bold text-[#FFFDF8]">
                             Sıradaki
                           </span>
                         ) : (
@@ -419,7 +426,7 @@ export function StudyUnitsPath({
                       </p>
 
                       {!unit.completed && unit.xpEarned > 0 && (
-                        <p className="mt-0.5 font-mono text-[10px] font-semibold text-amber">
+                        <p className="mt-0.5 font-mono text-[11px] font-semibold text-amber">
                           +{unit.xpEarned} XP
                         </p>
                       )}
@@ -528,9 +535,16 @@ export function StudyUnitsPath({
                     }`}
                   >
                     <span>{chip.label}</span>
-                    <span className="font-mono text-[10px] opacity-80">{chip.count}</span>
+                    <span className="font-mono text-[11px] opacity-80">{chip.count}</span>
                   </button>
                 ))}
+              </div>
+            </div>
+
+            <div className="flex flex-wrap items-center justify-between gap-2">
+              <OfflinePicturesButton words={activeUnit.words} />
+              <div className="ml-auto">
+                <CardLayoutButton />
               </div>
             </div>
 
@@ -539,7 +553,10 @@ export function StudyUnitsPath({
                 Bu filtrede gösterilecek kelime yok.
               </div>
             ) : (
-              <div className="grid grid-cols-1 items-start gap-3.5 md:grid-cols-2 md:gap-4">
+              <CardRail
+                key={`${activeUnit.id}-${wordFilter}`}
+                gridClassName="md:grid-cols-2 md:gap-4"
+              >
                 {visibleUnitWords.map((word, index) => (
                   <FlashCard3D
                     key={word.id}
@@ -551,7 +568,7 @@ export function StudyUnitsPath({
                     showFlipHint={index === 0}
                   />
                 ))}
-              </div>
+              </CardRail>
             )}
 
             {activeUnit.sorted ? (

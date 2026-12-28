@@ -2,10 +2,13 @@ import { useEffect, useMemo, useState } from 'react';
 import { ChevronDown, ListTodo, Play } from 'lucide-react';
 import type { VocabWord } from '../types/vocab';
 import { useVocab } from '../context/VocabContext';
+import { useCardLayout } from '../lib/cardLayout';
 import { getLevelOrder } from '../lib/levels';
 import { MASTERY_TARGET_COUNT } from '../lib/mastery';
 import { preloadSpeech } from '../lib/tts';
 import { LEARN_GROUPS, isToLearn, learnGroupOf, type LearnGroupId } from '../lib/wordState';
+import { CardLayoutButton } from './CardLayoutButton';
+import { CardRail } from './CardRail';
 import { FlashCard3D } from './FlashCard3D';
 import { ListSwitcher, type WordListId } from './ListSwitcher';
 
@@ -16,7 +19,7 @@ export interface LearnListViewProps {
   onStudy: (words: readonly VocabWord[], label: string, drill: boolean) => void;
   onOpenList: (list: WordListId) => void;
   onBrowseUnits: () => void;
-  onToast: (msg: string) => void;
+  onToast: (msg: string, undo?: () => void) => void;
 }
 
 export function LearnListView({
@@ -26,7 +29,8 @@ export function LearnListView({
   onBrowseUnits,
   onToast,
 }: LearnListViewProps) {
-  const { words, settings, deleteWord, toggleNotebook, toggleWordKnown } = useVocab();
+  const { words, settings, deleteWord, toggleNotebook, toggleWordKnown, restoreProgress } = useVocab();
+  const isList = useCardLayout() === 'list';
   const [closed, setClosed] = useState<ReadonlySet<LearnGroupId>>(new Set());
   const [shown, setShown] = useState<Record<string, number>>({});
 
@@ -63,7 +67,7 @@ export function LearnListView({
 
   const handleToggleKnown = async (word: VocabWord) => {
     const updated = await toggleWordKnown(word.id);
-    if (updated?.status === 'known') onToast(`“${word.english}” Öğrendiklerime aktarıldı`);
+    if (updated?.status === 'known') onToast(`“${word.english}” Öğrendiklerime aktarıldı`, () => void restoreProgress(word));
   };
 
   const handleToggleNotebook = async (word: VocabWord) => {
@@ -88,6 +92,8 @@ export function LearnListView({
           geçer. Yanlış cevap sayacı bir geri alır.
         </p>
       </section>
+
+      {total > 0 && <CardLayoutButton />}
 
       {total === 0 ? (
         <section className="paper-card flex flex-col items-center gap-3 rounded-3xl px-6 py-10 text-center">
@@ -149,7 +155,11 @@ export function LearnListView({
               </div>
 
               {open && group.words.length > 0 && (
-                <div className="grid grid-cols-1 items-start gap-3.5 md:grid-cols-2 md:gap-4">
+                <CardRail
+                  gridClassName="md:grid-cols-2 md:gap-4"
+                  total={group.words.length}
+                  onNearEnd={() => setShown((prev) => ({ ...prev, [group.id]: limit + PAGE }))}
+                >
                   {group.words.slice(0, limit).map((word) => (
                     <FlashCard3D
                       key={word.id}
@@ -160,10 +170,10 @@ export function LearnListView({
                       onToggleKnown={(w) => void handleToggleKnown(w)}
                     />
                   ))}
-                </div>
+                </CardRail>
               )}
               {open && group.words.length > limit && (
-                <div className="flex justify-center">
+                <div className={`${isList ? 'flex' : 'hidden md:flex'} justify-center`}>
                   <button
                     type="button"
                     onClick={() => setShown((prev) => ({ ...prev, [group.id]: limit + PAGE }))}

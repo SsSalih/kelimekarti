@@ -13,6 +13,7 @@ import {
   XCircle,
 } from 'lucide-react';
 import type { WordLevel } from '../types/vocab';
+import { useBackHandler } from '../lib/backButton';
 import { LEVEL_META, WORD_LEVELS } from '../lib/levels';
 import { MINI_STORIES, type MiniStory, type StoryKeyWord } from '../lib/storiesData';
 import { findExactExistingWord } from '../lib/wordSearch';
@@ -84,6 +85,8 @@ export function StoriesView({ onToast }: StoriesViewProps) {
     setQuizAnswers({});
     window.scrollTo({ top: 0 });
   };
+
+  useBackHandler(activeStory !== null, () => openStory(null));
 
   const handleSpeakLine = (text: string) => {
     setReadingLine(null);
@@ -237,7 +240,7 @@ export function StoriesView({ onToast }: StoriesViewProps) {
           <div className="min-w-0">
             <div className="flex flex-wrap items-center gap-2">
               <LevelBadge level={activeStory.level} size="sm" />
-              <span className="font-mono text-[10px] uppercase tracking-[0.12em] text-ink-muted">
+              <span className="font-mono text-[11px] uppercase tracking-[0.12em] text-ink-muted">
                 {activeStory.setting}
               </span>
             </div>
@@ -322,7 +325,7 @@ export function StoriesView({ onToast }: StoriesViewProps) {
 
         {/* Key Vocabulary Strip */}
         <section className="space-y-2.5 border-t border-border/70 pt-4">
-          <p className="font-mono text-[10px] font-semibold uppercase tracking-[0.14em] text-ink-muted">
+          <p className="font-mono text-[11px] font-semibold uppercase tracking-[0.14em] text-ink-muted">
             Anahtar Kelimeler — Deftere eklemek için tıkla
           </p>
           <div className="flex flex-wrap gap-1.5">

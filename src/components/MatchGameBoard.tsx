@@ -328,7 +328,7 @@ export function MatchGameBoard({
         <div className="grid grid-cols-2 gap-2.5">
           {/* Left column: English */}
           <div className="min-w-0 space-y-2">
-            <p className="text-center font-mono text-[10px] font-semibold uppercase tracking-[0.14em] text-ink-muted">
+            <p className="text-center font-mono text-[11px] font-semibold uppercase tracking-[0.14em] text-ink-muted">
               {isAudio ? 'Ses' : 'İngilizce'}
             </p>
             {board.leftItems.map((item, itemIdx) => {
@@ -388,7 +388,7 @@ export function MatchGameBoard({
 
           {/* Right column: Turkish */}
           <div className="min-w-0 space-y-2">
-            <p className="text-center font-mono text-[10px] font-semibold uppercase tracking-[0.14em] text-ink-muted">
+            <p className="text-center font-mono text-[11px] font-semibold uppercase tracking-[0.14em] text-ink-muted">
               Türkçe
             </p>
             {board.rightItems.map((item) => {

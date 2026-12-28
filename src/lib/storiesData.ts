@@ -94,7 +94,7 @@ const DIALOGUES: readonly MiniStory[] = [
       },
       {
         prompt: 'Elif kahvesini genellikle nerede içer?',
-        options: ['Fırında', 'Ofiste', 'Balkonda', 'Parkta'],
+        options: ['Fırının önünde', 'Ofiste', 'Balkonda', 'Parkta'],
         correctIndex: 2,
         explanation: '"I usually drink coffee on the balcony" diyor.',
       },
@@ -131,8 +131,8 @@ const DIALOGUES: readonly MiniStory[] = [
       },
       {
         speaker: 'Mark',
-        english: 'Don’t worry, we can wait under the roof near the cafe.',
-        turkish: 'Endişelenme, kafenin yanındaki çatının altında bekleyebiliriz.',
+        english: 'Don’t worry, we can wait under the roof on the platform.',
+        turkish: 'Endişelenme, perondaki çatının altında bekleyebiliriz.',
       },
       {
         speaker: 'Deniz',
@@ -161,14 +161,14 @@ const DIALOGUES: readonly MiniStory[] = [
       },
       {
         prompt: 'Deniz neyini unutmuş?',
-        options: ['Biletini', 'Şemsiyesini', 'Telefonunu', 'Çantasını'],
+        options: ['Tren biletini', 'Şemsiyesini', 'Telefonunu', 'Çantasını'],
         correctIndex: 1,
         explanation: '"I forgot my umbrella" ifadesi şemsiyeyi unuttuğunu söyler.',
       },
       {
         prompt: 'Mark neden seyahat ediyor?',
         options: [
-          'İş toplantısı için',
+          "Ankara'daki önemli bir iş toplantısı için",
           'Hafta sonu eski bir arkadaşını görmek için',
           'Üniversite sınavı için',
           'Tatile gitmek için',
@@ -231,7 +231,7 @@ const DIALOGUES: readonly MiniStory[] = [
         options: [
           'Daha fazla mesai yapmak için',
           'İşin akşamlarına taşmasını önlemek için',
-          'İki işte birden çalışmak için',
+          'Aynı anda iki ayrı şirkette birden çalışabilmek için',
           'Ofise erken gitmek için',
         ],
         correctIndex: 1,
@@ -299,7 +299,7 @@ const DIALOGUES: readonly MiniStory[] = [
           'Trafik ışıklarının maliyeti',
           'Sürekli gözetim ve veri gizliliği',
           'Otobüs saatleri',
-          'İnternet hızı',
+          'İnternet bağlantısının yavaş olması',
         ],
         correctIndex: 1,
         explanation: '"constant surveillance and data privacy" konusunu öne çıkarıyor.',
@@ -376,7 +376,7 @@ const DIALOGUES: readonly MiniStory[] = [
         options: [
           'Zorluk öğrenmeyi tamamen durdurur',
           'Zorluk öğrenmeyi derinleştiren mekanizmadır',
-          'Okumak gereksizdir',
+          'Okumak, artık vakit kaybettiren bir alışkanlıktır',
           'Algoritmalar her zaman doğrudur',
         ],
         correctIndex: 1,
@@ -384,7 +384,7 @@ const DIALOGUES: readonly MiniStory[] = [
       },
       {
         prompt: '"Catalyst" bu bağlamda ne anlama gelir?',
-        options: ['Engel', 'Hızlandırıcı etken', 'Sonuç', 'İstisna'],
+        options: ['Engel', 'Hızlandırıcı etken', 'Kaçınılmaz sonuç', 'İstisna'],
         correctIndex: 1,
         explanation: 'Catalyst bir süreci başlatan veya hızlandıran etken demektir.',
       },
@@ -436,7 +436,7 @@ const DIALOGUES: readonly MiniStory[] = [
         prompt: 'Prof. Demir’e göre "yanılmaz bir hafıza" neye yol açardı?',
         options: [
           'Bizi önemsiz ayrıntılar içinde boğardı',
-          'Mutlak mutluluğu sağlardı',
+          'Bizi her zaman haklı ve mutlu kılardı, hiç üzülmezdik',
           'Dil öğrenmeyi tamamen bitirirdi',
           'Uyku ihtiyacını azaltırdı',
         ],
@@ -449,7 +449,7 @@ const DIALOGUES: readonly MiniStory[] = [
           'Her ayrıntıyı ezberlemeye',
           'Gürültüyü eleyip kalıcı anlamı korumaya',
           'Hiçbir şey hatırlamamaya',
-          'Sadece sesleri tekrar etmeye',
+          'Duyulan sesleri tekrar ederek ezberde tutmaya',
         ],
         correctIndex: 1,
         explanation: '"discarding noise while preserving enduring meaning" diyor.',

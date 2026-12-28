@@ -35,6 +35,7 @@ import { DAILY_GOAL_OPTIONS, DEFAULT_DAILY_GOAL } from '../lib/roadmap';
 import { findDuplicateSummary } from '../lib/deduplicate';
 import { exportWordsToCsv, parseTabularWords } from '../lib/csvImport';
 import { sendTestReminderNotification } from '../lib/reminders';
+import { HelpSettings } from './HelpSettings';
 import { PlacementTestModal } from './PlacementTestModal';
 import type { AppSettings, SyncStatus } from '../types/vocab';
 
@@ -196,6 +197,21 @@ export function SettingsView({ onToast }: SettingsViewProps) {
   const [serverBusy, setServerBusy] = useState(false);
   const [serverError, setServerError] = useState<string | null>(null);
   const [supabaseOpen, setSupabaseOpen] = useState(false);
+  const [serverIsOpen, setServerIsOpen] = useState(false);
+
+  useEffect(() => {
+    if (!serverConfig.enabled || !serverConfig.serverUrl) {
+      setServerIsOpen(false);
+      return;
+    }
+    let active = true;
+    void testServerConnection(serverConfig).then((check) => {
+      if (active) setServerIsOpen(check.ok && check.authRequired === false);
+    });
+    return () => {
+      active = false;
+    };
+  }, [serverConfig, testServerConnection]);
 
   const [supabaseUrl, setSupabaseUrl] = useState(syncConfig?.supabaseUrl ?? '');
   const [supabaseAnonKey, setSupabaseAnonKey] = useState(syncConfig?.supabaseAnonKey ?? '');
@@ -389,7 +405,7 @@ export function SettingsView({ onToast }: SettingsViewProps) {
   const handleLoadSeeds = async () => {
     const added = await loadSeedDeck(undefined, { status: 'learning', shuffle: false });
     if (added > 0) {
-      onToast(`${added} resimli örnek kelime desteye eklendi`);
+      onToast(`${added} örnek kelime desteye eklendi`);
     } else {
       onToast('Örnek kelimelerin tamamı zaten destende mevcut');
     }
@@ -527,6 +543,13 @@ export function SettingsView({ onToast }: SettingsViewProps) {
             }}
           />
         </div>
+
+        {serverIsOpen && (
+          <p className="mt-2 rounded-xl border border-amber/40 bg-[var(--amber-soft)] px-3 py-2 text-xs leading-relaxed text-ink">
+            Sunucunda API anahtarı yok: adresini bilen herkes kelimelerini okuyup değiştirebilir. Sunucuda{' '}
+            <code className="font-mono">MUREKKEP_API_KEY</code> tanımla, aynı anahtarı aşağıya yaz.
+          </p>
+        )}
 
         {(serverError || syncStatus.errorMessage) && (
           <p className="mt-2 rounded-xl border border-terracotta/30 bg-[var(--terracotta-soft)] px-3 py-2 text-xs text-terracotta">
@@ -862,7 +885,7 @@ export function SettingsView({ onToast }: SettingsViewProps) {
 
         <p className="mt-3 text-[11px] leading-relaxed text-ink-muted">
           Obtainium ile otomatik takip için repo adresi:{' '}
-          <code className="rounded bg-surface-elevated px-1 py-0.5 font-mono text-[10px] text-ink break-all">
+          <code className="rounded bg-surface-elevated px-1 py-0.5 font-mono text-[11px] text-ink break-all">
             https://github.com/{GITHUB_REPO}
           </code>
         </p>
@@ -896,6 +919,13 @@ export function SettingsView({ onToast }: SettingsViewProps) {
             description="Yanlış bilinen kelimeleri aynı seans içinde 2–3 kart sonra pekiştirme için yeniden önüne getirir."
             checked={settings.stickyRetryEnabled}
             onChange={(stickyRetryEnabled) => updateSettings({ stickyRetryEnabled })}
+          />
+
+          <ToggleRow
+            label="Hassas Kelimeleri Gizle"
+            description="Şiddet, cinsellik ve küfür içeren kelimeler listelerde ve tekrarlarda görünmez. İlerlemeleri silinmez."
+            checked={settings.hideSensitiveWords === true}
+            onChange={(hideSensitiveWords) => updateSettings({ hideSensitiveWords })}
           />
 
           {/* Daily Goal selector */}
@@ -1015,7 +1045,7 @@ export function SettingsView({ onToast }: SettingsViewProps) {
               aria-label="Hafıza bozunumu yarı ömrü"
               className="mt-3 h-2 w-full cursor-pointer appearance-none rounded-full bg-surface-elevated accent-[var(--ink)]"
             />
-            <div className="mt-1 flex justify-between font-mono text-[10px] text-ink-muted">
+            <div className="mt-1 flex justify-between font-mono text-[11px] text-ink-muted">
               <span>3 gün (Sıkı)</span>
               <span>15 gün</span>
               <span>30 gün (Rahat)</span>
@@ -1229,7 +1259,7 @@ export function SettingsView({ onToast }: SettingsViewProps) {
             <CheckCircle2 className="h-4 w-4 shrink-0" />
             <span>{dedupBusy ? 'Temizleniyor…' : 'Mükerrer Kayıtları Temizle'}</span>
           </span>
-          <span className="rounded-full bg-surface px-2 py-0.5 font-mono text-[10px] font-semibold text-ink">
+          <span className="rounded-full bg-surface px-2 py-0.5 font-mono text-[11px] font-semibold text-ink">
             {duplicateSummary.removableCount > 0
               ? `${duplicateSummary.removableCount} mükerrer`
               : 'Temiz'}
@@ -1242,7 +1272,7 @@ export function SettingsView({ onToast }: SettingsViewProps) {
           className="mt-2 inline-flex w-full items-center justify-center gap-2 rounded-xl border border-amber/35 bg-[var(--amber-soft)] px-3 py-2.5 text-xs font-semibold text-amber transition-transform active:scale-[0.99]"
         >
           <Sparkles className="h-4 w-4" />
-          Seviye Seviye {SEED_WORDS.length} Resimli Kelime Yükle
+          Seviye Seviye {SEED_WORDS.length} Kelimeyi Yükle
         </button>
 
         <div className="mt-4 border-t border-border pt-3">
@@ -1280,6 +1310,8 @@ export function SettingsView({ onToast }: SettingsViewProps) {
           )}
         </div>
       </section>
+
+      <HelpSettings onToast={onToast} />
       </div>
       </div>
 

@@ -8,11 +8,12 @@ interface CatalogUpdates {
   /** Every text a card had before; a field corrected more than once has a list. */
   previous: Record<string, Partial<Record<CorrectedField, string | string[]>>>;
   /** Texts of misspelled second copies, by the spelling they now have. */
-  removed: Record<string, Partial<Record<CorrectedField, string>>>;
+  removed: Record<string, Partial<Record<CorrectedField, string | string[]>>>;
 }
 
 const CORRECTED_FIELDS = [
   'turkish',
+  'level',
   'wordType',
   'phonetic',
   'exampleSentence',
@@ -21,7 +22,7 @@ const CORRECTED_FIELDS = [
 ] as const;
 type CorrectedField = (typeof CORRECTED_FIELDS)[number];
 
-const { renames, previous, removed } = updatesRaw as CatalogUpdates;
+const { renames, previous, removed } = updatesRaw as unknown as CatalogUpdates;
 
 /** Hints that were the same sentence on hundreds of cards. */
 const FILLER_MNEMONIC_RE =
@@ -39,13 +40,17 @@ export function isFillerMnemonic(mnemonic: string | undefined): boolean {
 export function getCatalogCorrections(word: VocabWord, seed: SeedWordInput): Partial<VocabWord> | null {
   const key = normalizeKey(seed.english);
   const oldTexts = [previous[key], removed[key]];
-  const changes: Partial<Record<CorrectedField, string>> = {};
+  const changes: Partial<Record<CorrectedField | 'english', string>> = {};
+  if (word.english !== seed.english && normalizeKey(word.english) === key) changes.english = seed.english;
   for (const field of CORRECTED_FIELDS) {
     const next = seed[field]?.trim();
     const current = word[field];
     if (!next || !current || current === next) continue;
     const isOldText =
-      oldTexts.some((old) => [old?.[field]].flat().includes(current)) || (field === 'mnemonic' && isFillerMnemonic(current));
+      oldTexts.some((old) => [old?.[field]].flat().includes(current)) ||
+      (field === 'mnemonic' && isFillerMnemonic(current)) ||
+      // The catalog once wrote headwords and meanings with a capital letter
+      (field === 'turkish' && current.toLocaleLowerCase('tr') === next.toLocaleLowerCase('tr'));
     if (isOldText) changes[field] = next;
   }
   return Object.keys(changes).length > 0 ? (changes as Partial<VocabWord>) : null;

@@ -53,9 +53,9 @@ A woman: Poor child! She only wanted to be warm.|Zavallı çocuk! Yalnızca ıs�
 Nobody knows about the beautiful things in the light. And nobody forgets her.|Işıktaki güzel şeyleri kimse bilmez. Ve onu kimse unutmaz.
 *bright=parlak;cold=soğuk;snow=kar;wall=duvar;star=yıldız;grandmother=büyükanne;street=sokak
 ?Kız sokakta ne satıyor?|Kibrit|Çiçek|Ekmek|Şapka|"She sells matches."
-?Kız neden eve gidemiyor?|Parası yok ve babası sert biri|Evin yolunu bilmiyor|Evi çok uzak|Arkadaşını bekliyor|"She has no money, and her father is a hard man."
-?İkinci kibritte ne görüyor?|Yemek dolu bir masa|Bir soba|Bir ağaç|Büyükannesini|İkinci kibritte beyaz örtülü, yemekli masayı görür.
-?Kız neden bütün kibritleri yakar?|Büyükannesi gitmesin diye|Hepsini satamadığı için|Yolu görmek için|Babası istediği için|Büyükannesine "Please stay with me!" der.
+?Kız neden eve gidemiyor?|Parası yok ve babası sert biri|Evin yolunu bilmiyor|Evi şehrin öbür ucunda, çok uzakta|Arkadaşını bekliyor|"She has no money, and her father is a hard man."
+?İkinci kibritte ne görüyor?|Yemek dolu bir masa|Bir soba|Işıklı kocaman bir ağaç|Büyükannesini|İkinci kibritte beyaz örtülü, yemekli masayı görür.
+?Kız neden bütün kibritleri yakar?|Büyükannesi gitmesin diye|Hepsini satamadığı için|Karanlıkta yolunu görebilmek için|Babası istediği için|Büyükannesine "Please stay with me!" der.
 ?"The match goes out" ne demektir?|Kibrit söner|Kibrit düşer|Kibrit yanar|Kibrit kaybolur|Go out, ışık ve ateş için "sönmek" demektir.
 
 #three-bears|A1|Goldilocks and the Three Bears|Altın Saçlı Kız ve Üç Ayı|Boş bir eve giren meraklı bir kız|Ormandaki ev · Sabah
@@ -83,9 +83,9 @@ Baby Bear: Thank you! Now you can eat with us. But please knock on the door firs
 *bear=ayı;bowl=kâse;chair=sandalye;bed=yatak;soup=çorba;hard=sert;soft=yumuşak
 ?Ayılar neden yürüyüşe çıkar?|Çorba çok sıcak olduğu için|Hava güzel olduğu için|Kızı aramak için|Ekmek almak için|Baby Bear "My soup is too hot!" der.
 ?Kız hangi çorbayı bitirir?|Küçük kâsedekini|Büyük kâsedekini|Ortanca kâsedekini|Hiçbirini|Küçük kâse "just right" olduğu için hepsini içer.
-?İkinci sandalye nasıldır?|Çok yumuşak|Çok sert|Çok küçük|Kırık|"The second chair is too soft."
-?Ayılar kızı nerede bulur?|Yavru Ayı'nın yatağında|Mutfakta|Bahçede|Dolapta|"There is a girl in my bed!" diyen Yavru Ayı'dır.
-?Kız ertesi gün ne getirir?|Yeni bir sandalye ve kek|Üç kâse çorba|Bir yatak|Çiçek|"She brings the bears a new chair and a big cake."
+?İkinci sandalye nasıldır?|Çok yumuşak|Çok sert|Çok küçük ve kırık|Kırık|"The second chair is too soft."
+?Ayılar kızı nerede bulur?|Yavru Ayı'nın yatağında|Mutfaktaki masanın altında|Bahçede|Dolapta|"There is a girl in my bed!" diyen Yavru Ayı'dır.
+?Kız ertesi gün ne getirir?|Yeni bir sandalye ve kek|Üç kâse sıcak çorba ve ekmek|Bir yatak|Çiçek|"She brings the bears a new chair and a big cake."
 
 #three-pigs|A1|The Three Little Pigs|Üç Küçük Domuz|Saman, tahta ve tuğladan üç ev|Kır · Yaz
 Three little pigs live with their mother. One day she says, "You are big now. You can have your own houses."|Üç küçük domuz anneleriyle yaşar. Bir gün anneleri "Artık büyüdünüz. Kendi evleriniz olabilir." der.
@@ -97,7 +97,7 @@ First pig: Come and play with us! Why do you work all day?|Gel, bizimle oyna! Ne
 Third pig: I want a strong house. You can play. I can play later.|Sağlam bir ev istiyorum. Siz oynayın. Ben sonra oynarım.
 One night the wolf comes to the house of straw.|Bir gece kurt samandan eve gelir.
 Wolf: Little pig, little pig, open the door!|Küçük domuz, küçük domuz, aç kapıyı!
-First pig: No, no! I don't open the door to you!|Hayır, hayır! Sana kapıyı açmam!
+First pig: No, no! I won't open the door to you!|Hayır, hayır! Sana kapıyı açmam!
 The wolf blows and blows. The straw house falls down. The first pig runs to his brother.|Kurt üfler de üfler. Saman ev yıkılır. Birinci domuz kardeşine koşar.
 Now two pigs are in the house of wood. They close the door and the windows.|Şimdi iki domuz tahta evdedir. Kapıyı ve pencereleri kapatırlar.
 Wolf: Open the door! I am hungry, and you are two!|Açın kapıyı! Ben açım, siz de iki kişisiniz!
@@ -113,7 +113,7 @@ The three pigs laugh and dance. The next morning, the first pig and the second p
 ?İkinci domuzun evi neden yapılmıştır?|Tahtadan|Samandan|Tuğladan|Taştan|"He makes a house of wood."
 ?Kurt tuğla eve üfleyince ne olur?|Ev kıpırdamaz|Ev yıkılır|Kapı açılır|Pencere kırılır|"The house does not move."
 ?Kurt eve nasıl girmeye çalışır?|Bacadan|Pencereden|Kapıdan|Bahçeden|"The wolf comes down the chimney."
-?İlk iki domuz sonunda ne öğrenir?|Sağlam bir ev için çalışmak gerekir|Şarkı söylemek güzeldir|Kurt iyi biridir|Saman pahalıdır|Yeni evleri için çok sayıda tuğla alırlar.
+?İlk iki domuz sonunda ne öğrenir?|Sağlam bir ev için çalışmak gerekir|Şarkı söylemek güzeldir|Kurt aslında iyi bir komşudur, ondan korkulmaz|Saman pahalıdır|Yeni evleri için çok sayıda tuğla alırlar.
 
 #hare-and-tortoise|A1|The Hare and the Tortoise|Tavşan ile Kaplumbağa|Yavaş ama sabırlı olan kazanır|Orman yolu · İlkbahar
 There is a hare in the forest. He is very fast. Every day he says the same thing.|Ormanda bir tavşan vardır. Çok hızlıdır. Her gün aynı şeyi söyler.
@@ -140,10 +140,10 @@ The hare looks at his feet. Then he gives his hand to the tortoise.|Tavşan ayak
 Hare: You are the winner. I am sorry about my jokes.|Kazanan sensin. Şakalarım için özür dilerim.
 *fast=hızlı;slow=yavaş;race=yarış;sleep=uyumak;river=nehir;winner=kazanan;joke=şaka
 ?Yarış nerede biter?|Nehirde|Yaşlı ağaçta|Köyde|Tepede|"From the old tree to the river."
-?Tavşan neden uyur?|Çok vakti olduğunu sandığı için|Hasta olduğu için|Yarış bittiği için|Yağmur yağdığı için|"He is so slow! I have a lot of time." der.
-?Kaplumbağa yorulunca ne der?|"One more step."|"I am sorry."|"Go!"|"I can sleep."|"He is tired, but he says, 'One more step.'"
+?Tavşan neden uyur?|Çok vakti olduğunu sandığı için|Hasta olduğu için|Yarış bittiği için|Yağmur yağıp yol kapandığı için|"He is so slow! I have a lot of time." der.
+?Kaplumbağa yorulunca ne der?|"One more step."|"I am very sorry."|"Go!"|"I can sleep."|"He is tired, but he says, 'One more step.'"
 ?Tavşan ne zaman uyanır?|Akşam|Öğlen|Sabah|Gece yarısı|"In the evening, the hare wakes up."
-?Hikâye bize ne anlatır?|Durmadan çalışan sonunda başarır|Hızlı olan hep kazanır|Yarışmak kötüdür|Uyku önemlidir|Kaplumbağa: "I am slow, but I don't stop."
+?Hikâye bize ne anlatır?|Durmadan çalışan sonunda başarır|Hızlı olan hep kazanır|Yarışmak kötüdür|Yarıştan önce iyi uyumak gerekir|Kaplumbağa: "I am slow, but I don't stop."
 
 #enormous-turnip|A1|The Enormous Turnip|Kocaman Şalgam|Küçücük bir yardım her şeyi değiştirir|Köy bahçesi · Sonbahar
 An old man has a small garden. One day in spring, he puts a turnip seed in the ground.|Yaşlı bir adamın küçük bir bahçesi vardır. İlkbaharda bir gün toprağa bir şalgam tohumu eker.
@@ -172,7 +172,7 @@ In the evening, there is a big pot of soup on the table. The first bowl is for t
 ?Yaşlı adam şalgamla ne yapmak ister?|Çorba|Salata|Kek|Satmak|"I want turnip soup for dinner."
 ?Kedi neden yardım eder?|Çorbayı sevdiği için|Köpeği sevdiği için|Kız istediği için|Fareyi yakalamak için|"The cat does not like the dog, but she likes soup."
 ?Fareye kim "sen ayağımdan küçüksün" der?|Kedi|Köpek|Kız|Yaşlı adam|Bu sözü kedi söyler.
-?Şalgam ne zaman çıkar?|Fare yardım edince|Yağmur yağınca|Köpek gelince|Ertesi gün|Fare de çekince şalgam yerinden çıkar.
+?Şalgam ne zaman çıkar?|Fare yardım edince|Yağmur yağınca|Köpek gelince|Ertesi gün öğleden sonra|Fare de çekince şalgam yerinden çıkar.
 ?İlk kâse çorba kimindir?|Farenin|Kedinin|Yaşlı adamın|Kızın|"The first bowl is for the mouse."
 
 #nasreddin-pot|A1|The Pot That Had a Baby|Kazan Doğurdu|Nasreddin Hoca ve açgözlü komşusu|Akşehir · Bir köy evi
@@ -199,9 +199,9 @@ Neighbour: Dead? Are you crazy? A pot cannot die!|Öldü mü? Sen deli misin? Ka
 Hodja: My dear neighbour, last week your pot had a baby, and you were very happy. A pot can have a baby. Why can't it die?|Sevgili komşum, geçen hafta kazanın doğurdu ve sen çok sevindin. Kazan doğurabiliyor da neden ölemesin?
 The neighbour opens his mouth, but he has no answer. Hodja smiles and closes the door.|Komşu ağzını açar ama verecek yanıtı yoktur. Hoca gülümser ve kapıyı kapatır.
 *pot=tencere, kazan;neighbour=komşu;guest=misafir;clever=zeki;free=bedava;news=haber;die=ölmek
-?Hoca kazanı neden ister?|Çok misafiri olduğu için|Kazanı kaybolduğu için|Satmak için|Su taşımak için|"He has many guests, but his pot is too small."
-?Büyük kazanın içinde ne vardır?|Küçük bir tencere|Çorba|Para|Bir mektup|"There is a very small pot inside it."
-?Komşu neden "kazan doğurdu" sözüne inanmış gibi yapar?|Bedava bir tencere kazandığı için|Hoca'dan korktuğu için|Gördüğü için|Uykusu olduğu için|"It is a nice pot, and it is free!"
+?Hoca kazanı neden ister?|Çok misafiri olduğu için|Kazanı kaybolduğu için|Pazarda satıp para kazanmak için|Su taşımak için|"He has many guests, but his pot is too small."
+?Büyük kazanın içinde ne vardır?|Küçük bir tencere|Çorba|Para|Hoca'dan bir teşekkür mektubu|"There is a very small pot inside it."
+?Komşu neden "kazan doğurdu" sözüne inanmış gibi yapar?|Bedava bir tencere kazandığı için|Hoca'dan korktuğu için|Gördüğü için|Hoca'yı üzüp utandırmak istemediği için|"It is a nice pot, and it is free!"
 ?Hoca ikinci seferde ne söyler?|Kazanın öldüğünü|Kazanın kaybolduğunu|Kazanı sattığını|Kazanın yine doğurduğunu|"Your pot is dead."
 ?Komşunun hatası nedir?|Açgözlü davranması|Geç kalması|Kapıyı açmaması|Yalnız yaşaması|İşine gelince doğuran kazana inanır, gelmeyince ölen kazana inanmaz.
 
@@ -218,6 +218,6 @@ Mother: How much is it, please?|Ne kadar, lütfen?
 Baker: The cake is twenty liras, and the bread is a present for the boy.|Pasta yirmi lira, ekmek de çocuğa hediye.
 Boy: Thank you! This is the best bakery in the town!|Teşekkürler! Burası kasabanın en iyi fırını!
 Elif walks home in the sun. She sits on her balcony with her coffee and her warm muffin. It is a good day.|Elif güneşte eve yürür. Kahvesi ve sıcak kekiyle balkonuna oturur. Güzel bir gündür.
-?Pasta kimin için alınıyor?|Çocuğun babası için|Elif için|Fırıncı için|Anne için|"Can we buy a cake for Dad? It is his birthday!"
+?Pasta kimin için alınıyor?|Çocuğun babası için|Elif'in annesi için|Fırıncı için|Anne için|"Can we buy a cake for Dad? It is his birthday!"
 ?Fırıncı çocuğa ne hediye eder?|Peynirli ekmek|Çikolatalı pasta|Kahve|Beyaz kutu|"The bread is a present for the boy."
 `;

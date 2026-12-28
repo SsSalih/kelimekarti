@@ -23,10 +23,10 @@ Boy: The music told us about a land where flowers never die and nobody is ever i
 The mayor sent men in every direction and offered all the gold in the town, but it was too late. The piper and the children were never seen again.|Başkan her yöne adamlar gönderdi ve kasabadaki bütün altını teklif etti ama çok geçti. Kavalcıyı ve çocukları bir daha gören olmadı.
 People say that no music is played in that street even today, and that in Hamelin a promise is always kept.|O sokakta bugün bile müzik çalınmadığı ve Hamelin'de verilen sözün her zaman tutulduğu söylenir.
 *rat=sıçan;promise=söz vermek, söz;crowd=kalabalık;follow=takip etmek;stranger=yabancı;grateful=minnettar;threaten=tehdit etmek
-?What had the people tried before the piper came?|Cats, traps and poison|Music and dancing|Leaving the town|Paying a hunter|"The people had tried cats, traps and poison, but nothing had worked."
-?Why did the mayor refuse to pay?|He wanted to spend the money on dinners and wine|The town had no money|The rats came back|The piper asked for more|Kasabanın parası vardı ama başkan onu başka şeylere harcamak istiyordu.
-?Why couldn't the parents stop their children?|They couldn't move or speak|They were asleep|They were at the river|They didn't notice|"They couldn't move or speak, as if they had been turned to stone."
-?Why was one boy left behind?|He couldn't walk as fast as the others|He didn't like the music|He was hiding|His mother held him|"He had a bad leg, and he hadn't been able to keep up."
+?What had the people tried before the piper came?|Cats, traps and poison|Music and dancing|Leaving the town|Paying hunters from the next town|"The people had tried cats, traps and poison, but nothing had worked."
+?Why did the mayor refuse to pay?|He wanted to spend the money on dinners and wine|The town had already spent all its money on food|The rats came back|The piper asked for more|Kasabanın parası vardı ama başkan onu başka şeylere harcamak istiyordu.
+?Why couldn't the parents stop their children?|They couldn't move or speak|They were asleep|They were all down at the river|They didn't notice|"They couldn't move or speak, as if they had been turned to stone."
+?Why was one boy left behind?|He couldn't walk as fast as the others|He didn't like the music|He was hiding|His mother held him tightly and locked the door|"He had a bad leg, and he hadn't been able to keep up."
 ?What is the main lesson of the story?|Keep your promises|Never trust music|Rats are dangerous|Rich people are always happy|Başkan sözünü tutmadığı için kasaba en değerli şeyini kaybetti.
 
 #emperors-clothes|B1|The Emperor's New Clothes|Kralın Yeni Giysileri|Kimsenin söylemeye cesaret edemediği gerçek|Zengin bir başkent
@@ -54,9 +54,9 @@ For a second there was complete silence. Then the words passed from one person t
 The emperor turned red because he knew they were right. However, he thought that the parade had to go on, so he walked even more proudly, while his servants carried the coat that wasn't there.|İmparator kızardı çünkü haklı olduklarını biliyordu. Ancak törenin sürmesi gerektiğini düşündü ve daha da gururlu yürüdü; hizmetçileri ise orada olmayan paltoyu taşıyordu.
 *emperor=imparator;cloth=kumaş;honesty=dürüstlük;pretend=... gibi yapmak;silence=sessizlik;foolish=aptalca;proudly=gururla
 ?What did the thieves say about the cloth?|Stupid people couldn't see it|It was very heavy|It never got dirty|Only children could see it|Kumaşı aptalların ve işini hak etmeyenlerin göremeyeceğini söylediler.
-?Why did the minister lie?|He was afraid of looking stupid|He was a friend of the thieves|He really saw the cloth|He wanted to steal the silk|"Am I stupid? Nobody must ever know this."
-?What happened to the silk?|The thieves put it in their own bags|It was made into a coat|It was sold in the market|The minister kept it|"The two men put the silk in their own bags."
-?Why could the child tell the truth?|He wasn't worried about what others thought|He knew the thieves|He was the emperor's son|He couldn't see well|Çocuk, büyüklerin aksine aptal görünmekten korkmuyordu.
+?Why did the minister lie?|He was afraid of looking stupid|He was a friend of the thieves|He really saw the cloth|He wanted to steal the expensive silk|"Am I stupid? Nobody must ever know this."
+?What happened to the silk?|The thieves put it in their own bags|It was made into a coat|It was sold secretly in the market|The minister kept it|"The two men put the silk in their own bags."
+?Why could the child tell the truth?|He wasn't worried about what others thought|He had seen the thieves working at night|He was the emperor's son|He couldn't see well|Çocuk, büyüklerin aksine aptal görünmekten korkmuyordu.
 ?What did the emperor do at the end?|He continued walking proudly|He ran back to the palace|He punished the child|He laughed with the crowd|"He walked even more proudly."
 
 #rumpelstiltskin|B1|Rumpelstiltskin|Rumpelstiltskin: Adı Bilinmeyen Cüce|Samanı altına çeviren tuhaf bir adam|Kral sarayı
@@ -86,10 +86,10 @@ Queen: Is your name Tom? ... Is it Harry? ... Then perhaps it is Rumpelstiltskin
 Little man: Somebody told you! Somebody told you!|Sana biri söyledi! Sana biri söyledi!
 He was so angry that he hit the floor with his foot, and it went right through. He pulled it out, ran into the dark and never came back.|Öyle öfkelendi ki ayağını yere vurdu ve ayağı yeri delip geçti. Ayağını çekip çıkardı, karanlığa koştu ve bir daha dönmedi.
 *straw=saman;greedy=açgözlü;lock=kilitlemek;choice=seçenek;messenger=haberci;talent=yetenek;agree=kabul etmek
-?Why did the miller lie to the king?|He wanted to seem important|He needed gold|He was afraid of the king|His daughter asked him to|"He wanted to seem important, so he told a foolish lie."
+?Why did the miller lie to the king?|He wanted to seem important|He needed gold|He was afraid that the king would punish him|His daughter asked him to|"He wanted to seem important, so he told a foolish lie."
 ?What did the girl give on the second night?|Her ring|Her necklace|Her shoes|Her first child|İlk gece kolyesini, ikinci gece yüzüğünü verdi.
-?Why did she promise her first child?|She had nothing left and no other choice|She didn't like children|The king told her to|She wanted more gold|"She had no other choice, so she agreed."
-?How did the queen learn the name?|A messenger heard the man singing it|She guessed it|The king knew it|She found it in a book|Haberci adamı ateşin çevresinde şarkı söylerken duymuştu.
+?Why did she promise her first child?|She had nothing left and no other choice|She didn't like children|The king had ordered her to accept any offer|She wanted more gold|"She had no other choice, so she agreed."
+?How did the queen learn the name?|A messenger heard the man singing it|She guessed it|The king knew it|She found it in an old book in the palace|Haberci adamı ateşin çevresinde şarkı söylerken duymuştu.
 ?How did the little man feel at the end?|Furious|Relieved|Proud|Bored|"He was so angry that he hit the floor with his foot."
 
 #aladdin|B1|Aladdin and the Magic Lamp|Alaaddin'in Sihirli Lambası|Karanlık bir mağara ve bir lambanın sırrı|Doğuda bir şehir · Çarşı
@@ -116,11 +116,11 @@ When Aladdin came home, there was only empty ground. He still had the ring, howe
 Aladdin: Invite him to dinner tonight and put this powder in his drink. He will sleep, and I will take back the lamp.|Bu akşam onu yemeğe davet et ve bu tozu içeceğine koy. O uyuyacak, ben de lambayı geri alacağım.
 The plan worked perfectly. By morning, the palace was back in its old place. Aladdin told his wife the whole truth, and they never kept secrets from each other again.|Plan kusursuz işledi. Sabaha saray eski yerine dönmüştü. Alaaddin karısına bütün gerçeği anlattı ve bir daha birbirlerinden hiç sır saklamadılar.
 *lamp=lamba;magician=büyücü, sihirbaz;rub=ovmak;wish=dilek;secret=sır;jewel=mücevher;disappear=kaybolmak
-?Who was the stranger really?|A magician from far away|Aladdin's uncle|The sultan's servant|A tailor|"He was really a magician who had come from far away."
-?Why did the magician leave Aladdin in the dark?|Aladdin wouldn't give him the lamp first|Aladdin lost the ring|Aladdin ate the fruit|The door broke|Alaaddin lambayı ancak dışarı çıkınca vereceğini söyledi.
+?Who was the stranger really?|A magician from far away|Aladdin's uncle|A servant sent by the sultan|A tailor|"He was really a magician who had come from far away."
+?Why did the magician leave Aladdin in the dark?|Aladdin wouldn't give him the lamp first|Aladdin had lost the ring that he gave him|Aladdin ate the fruit|The door broke|Alaaddin lambayı ancak dışarı çıkınca vereceğini söyledi.
 ?What was the "glass" fruit?|Valuable jewels|Poison|Sweets|Ordinary glass|Sultan onların gördüğü en büyük mücevherler olduğunu anladı.
 ?Why did the princess give away the lamp?|She didn't know it was magic|She was angry with Aladdin|She needed money|The genie told her to|"The princess didn't know the secret."
-?What did Aladdin learn at the end?|To share the truth with his wife|To make lamps|To live alone|To trust strangers|"They never kept secrets from each other again."
+?What did Aladdin learn at the end?|To share the truth with his wife|To make lamps|To live alone|To trust strangers who offer him gifts|"They never kept secrets from each other again."
 
 +story-b1-remote-job
 Three months later, they met at the same café. Selin looked tired and was checking her phone every few minutes.|Üç ay sonra aynı kafede buluştular. Selin yorgun görünüyordu ve birkaç dakikada bir telefonuna bakıyordu.
@@ -134,8 +134,8 @@ Selin: If I had a separate desk and a fixed finishing time, I would probably fee
 Can: Then do it this week. And go for a walk every day at the time when you used to travel to work.|O zaman bunu bu hafta yap. Bir de eskiden işe gittiğin saatte her gün yürüyüşe çık.
 The next month, Selin sent him a photo. It showed a small desk, a plant and a closed laptop. The time on the wall clock was six o'clock.|Ertesi ay Selin ona bir fotoğraf gönderdi. Küçük bir masa, bir bitki ve kapalı bir dizüstü bilgisayar görünüyordu. Duvar saatinde saat altıydı.
 Under the photo she had written, "The office is closed. Dinner at my place on Friday?"|Fotoğrafın altına "Ofis kapandı. Cuma akşamı bende yemek?" yazmıştı.
-?Selin neden yorgundu?|Akşam geç saatlere kadar çalıştığı için|Yolda çok vakit kaybettiği için|İşten çıkarıldığı için|Yeni bir eve taşındığı için|"Soon I was still working at ten in the evening."
-?Son fotoğraf neyi gösteriyor?|Selin'in artık işi zamanında bıraktığını|Selin'in yeni bir ofis tuttuğunu|Selin'in işten ayrıldığını|Selin'in tatile çıktığını|Bilgisayar kapalıdır ve saat altıdır: "The office is closed."
+?Selin neden yorgundu?|Akşam geç saatlere kadar çalıştığı için|Her gün işe gidip gelirken yolda çok vakit kaybettiği için|İşten çıkarıldığı için|Yeni bir eve taşındığı için|"Soon I was still working at ten in the evening."
+?Son fotoğraf neyi gösteriyor?|Selin'in artık işi zamanında bıraktığını|Selin'in yeni bir ofis tuttuğunu|Selin'in işinden ayrılıp başka bir şehre taşındığını|Selin'in tatile çıktığını|Bilgisayar kapalıdır ve saat altıdır: "The office is closed."
 
 #happy-prince|B2|The Happy Prince|Mutlu Prens|Oscar Wilde'ın masalından uyarlama|Kuzeyde bir şehir · Kış başlangıcı
 High above the city stood the statue of the Happy Prince. He was covered with thin leaves of gold, he had two bright sapphires for eyes, and a large red ruby shone on the handle of his sword.|Şehrin çok yukarısında Mutlu Prens'in heykeli dururdu. İnce altın yapraklarla kaplıydı, gözleri iki parlak safirdi ve kılıcının kabzasında büyük, kırmızı bir yakut parlardı.
@@ -165,10 +165,10 @@ Mayor: How shabby he looks! He is no better than a beggar. Pull him down, and le
 They melted the statue in a furnace, but the broken heart would not melt, so the workmen threw it on a rubbish heap where the dead swallow was also lying.|Heykeli bir fırında erittiler ama kırık kalp erimedi, işçiler de onu ölü kırlangıcın da yattığı çöp yığınına attılar.
 It is said that when an angel was asked to bring the two most precious things in the city, he returned with the heart and the bird.|Bir melekten şehirdeki en değerli iki şeyi getirmesi istendiğinde kalp ve kuşla döndüğü söylenir.
 *statue=heykel;misery=sefalet, ıstırap;suffering=acı çekme;blind=kör;precious=değerli;deed=iş, eylem;melt=erimek
-?Why had the swallow not gone to Egypt with his friends?|He had fallen in love with a reed|He was ill|He had lost his way|The Prince had asked him to stay|Kırlangıç nehir kıyısındaki bir kamışa âşık olmuştu.
-?What did the Prince realise only after his death?|How much misery there was in his city|How beautiful the city was|How rich he had been|How cold the winters were|Hayattayken duvarların ötesini hiç sormamıştı.
-?Why did the swallow finally decide to stay?|The Prince had become blind|It was too cold to fly|His friends had come back|The writer needed help|"You are blind now, so I will stay with you always."
-?What does the mayor's reaction show?|He judges value only by appearance|He is grateful to the Prince|He understands the sacrifice|He is a poor man|Prens altınlarını kaybedince başkan onu "yararsız" bulur.
+?Why had the swallow not gone to Egypt with his friends?|He had fallen in love with a reed|He was ill|He had lost his way in a storm at night|The Prince had asked him to stay|Kırlangıç nehir kıyısındaki bir kamışa âşık olmuştu.
+?What did the Prince realise only after his death?|How much misery there was in his city|How beautiful the city was|How rich and powerful he had once been|How cold the winters were|Hayattayken duvarların ötesini hiç sormamıştı.
+?Why did the swallow finally decide to stay?|The Prince had become blind|It was too cold to fly|His friends had come back|The writer still needed his help|"You are blind now, so I will stay with you always."
+?What does the mayor's reaction show?|He judges value only by appearance|He is grateful for what the Prince did for the poor|He understands the sacrifice|He is a poor man|Prens altınlarını kaybedince başkan onu "yararsız" bulur.
 ?Why did the lead heart break?|Because the swallow died|Because of the fire|Because the workmen dropped it|Because it was old|Kalp, kırlangıcın öldüğü anda ikiye ayrıldı.
 
 #monkeys-paw|B2|The Monkey's Paw|Maymun Pençesi|W. W. Jacobs'ın öyküsünden uyarlama: üç dilek ve bedelleri|Issız bir ev · Fırtınalı gece
@@ -200,10 +200,10 @@ Mrs White: It's Herbert! I forgot the cemetery was two miles away. Let me go! I 
 The knocking grew louder and louder. While his wife struggled with the heavy bolt, the old man searched wildly on the floor for the paw. He found it just as the bolt slid back, and he breathed his third and last wish.|Vuruşlar gittikçe yükseldi. Karısı ağır sürgüyle uğraşırken yaşlı adam yerde deli gibi pençeyi aradı. Sürgü tam açılırken onu buldu ve üçüncü, son dileğini fısıldadı.
 The knocking stopped at once. A cold wind rushed up the stairs, and a long cry of disappointment from his wife gave him the courage to go down to the gate. The street lamp was shining on a quiet and empty road.|Vuruşlar anında kesildi. Merdivenlerden yukarı soğuk bir rüzgâr esti ve karısının uzun, hayal kırıklığı dolu çığlığı ona bahçe kapısına inme cesareti verdi. Sokak lambası sessiz ve boş bir yolu aydınlatıyordu.
 *fate=kader;interfere=karışmak;sensible=mantıklı;responsibility=sorumluluk;recognise=tanımak;courage=cesaret;blame=suçlamak
-?What did the holy man want to prove?|That fate rules people's lives|That wishes make people rich|That monkeys are dangerous|That magic is not real|"He wanted to show that fate rules people's lives."
-?What is terrible about the two hundred pounds?|It is paid because their son has died|It is stolen|It isn't enough|It has to be paid back|Para, Herbert'ın ölümü karşılığında verilen tazminattır.
-?Why was Mr White against the second wish?|He was afraid of how his son would look|He wanted more money|He had lost the paw|He didn't believe in magic|"I could only recognise him by his clothes."
-?What was probably the third wish?|That his son would be dead again|To be rich|To forget everything|To meet Morris again|Dilekten sonra vuruşlar anında kesilir ve yol boştur.
+?What did the holy man want to prove?|That fate rules people's lives|That wishes make people rich|That monkeys are dangerous|That magic is only a trick of the mind|"He wanted to show that fate rules people's lives."
+?What is terrible about the two hundred pounds?|It is paid because their son has died|It is stolen|It isn't enough to pay for the house|It has to be paid back|Para, Herbert'ın ölümü karşılığında verilen tazminattır.
+?Why was Mr White against the second wish?|He was afraid of how his son would look|He wanted more money|He had thrown the paw into the fire that morning|He didn't believe in magic|"I could only recognise him by his clothes."
+?What was probably the third wish?|That his son would be dead again|To be rich|To forget everything|To forget everything that had happened|Dilekten sonra vuruşlar anında kesilir ve yol boştur.
 ?Which sentence best expresses the theme?|Be careful what you wish for|Money solves problems|Never play chess at night|Old friends are always right|Her dilek beklenmedik ve acı bir bedelle gerçekleşir.
 
 #red-headed-league|B2|Sherlock Holmes: The Red-Headed League|Sherlock Holmes: Kızıl Saçlılar Derneği|Arthur Conan Doyle'un öyküsünden uyarlama|Londra · Baker Sokağı
@@ -234,11 +234,11 @@ Holmes: I could think of nothing except a tunnel. When I hit the pavement, I was
 Watson: But how did you know that they would come tonight?|Peki bu gece geleceklerini nereden bildin?
 Holmes: They had closed their office. They no longer cared where Mr Wilson was, which meant that the tunnel was finished.|Ofislerini kapatmışlardı. Bay Wilson'ın nerede olduğu artık umurlarında değildi, bu da tünelin bittiği anlamına geliyordu.
 *assistant=yardımcı;advertisement=ilan;cellar=bodrum;wage=ücret;tunnel=tünel;obvious=belli, apaçık;vanish=ortadan kaybolmak
-?What was the real purpose of the Red-Headed League?|To keep Wilson away from his shop|To help red-headed men|To copy the encyclopaedia|To sell photographs|Dernek yalnızca Wilson'ı dükkândan uzak tutmak için kurulmuştu.
-?Why did Holmes ask the assistant for directions?|To look at the knees of his trousers|Because he was lost|To check his voice|To distract Watson|"Not him. The knees of his trousers."
+?What was the real purpose of the Red-Headed League?|To keep Wilson away from his shop|To give good jobs to poor men with red hair|To copy the encyclopaedia|To sell photographs|Dernek yalnızca Wilson'ı dükkândan uzak tutmak için kurulmuştu.
+?Why did Holmes ask the assistant for directions?|To look at the knees of his trousers|Because he was lost|To check his voice|To make sure that his voice was not disguised|"Not him. The knees of his trousers."
 ?What was the assistant really doing in the cellar?|Digging a tunnel|Developing pictures|Hiding stolen money|Sleeping|Fotoğraf merakı yalnızca bir bahaneydi; bankaya tünel kazıyordu.
-?How did Holmes know the robbery would be that night?|The League's office had been closed|He read a letter|The police told him|Wilson told him|Artık Wilson'ı uzak tutmaya gerek kalmaması tünelin bittiğini gösteriyordu.
-?What detail first made Holmes suspicious of the assistant?|He was willing to work for half wages|He had red hair|He was late every day|He was afraid of the police|Yarı ücrete razı olması Holmes'un dikkatini çekti.
+?How did Holmes know the robbery would be that night?|The League's office had been closed|He read a letter|The police had received an anonymous letter|Wilson told him|Artık Wilson'ı uzak tutmaya gerek kalmaması tünelin bittiğini gösteriyordu.
+?What detail first made Holmes suspicious of the assistant?|He was willing to work for half wages|He had red hair|He was late every day|He refused to talk to the police about it|Yarı ücrete razı olması Holmes'un dikkatini çekti.
 
 +story-b2-smart-cities
 A man at the back of the room raised his hand. He introduced himself as a bus driver with twenty-six years of experience.|Salonun arkasındaki bir adam elini kaldırdı. Kendisini yirmi altı yıllık deneyimi olan bir otobüs şoförü olarak tanıttı.
@@ -252,6 +252,6 @@ Dr. Kaya: I wouldn't go quite that far, but I see your point. What would you sug
 Maya: Before any route is changed, somebody should ride it for a week and talk to the passengers. If the council had done that, it would have saved money as well as trust.|Bir hat değiştirilmeden önce biri onu bir hafta kullanıp yolcularla konuşmalı. Belediye bunu yapsaydı hem para hem de güven kaybetmezdi.
 Two months later, the number 14 returned, although with smaller vehicles and a timetable based on hospital appointments. The change had been proposed by the driver and calculated by Dr. Kaya's software.|İki ay sonra 14 numara, daha küçük araçlarla ve hastane randevularına göre hazırlanmış bir tarifeyle de olsa geri döndü. Değişikliği şoför önermiş, Dr. Kaya'nın yazılımı hesaplamıştı.
 Driver: You see? Your computer and I make a good team, provided that one of us talks to people.|Gördünüz mü? Bilgisayarınız ve ben iyi bir ekibiz, yeter ki birimiz insanlarla konuşsun.
-?14 numaralı hattın kaldırılması kimleri zorladı?|Hastaneye giden yaşlıları|Öğrencileri|Turistleri|Otobüs şoförlerini|"Mostly old people going to the hospital."
-?Sensörler hangi bilgiyi toplayamamıştı?|İnsanların o yolculuğa ne kadar bağımlı olduğunu|Kaç kişinin bindiğini|Otobüsün hızını|Trafik yoğunluğunu|"Not how much they depended on the journey."
+?14 numaralı hattın kaldırılması kimleri zorladı?|Hastaneye giden yaşlıları|Sabah okula giden öğrencileri|Turistleri|Otobüs şoförlerini|"Mostly old people going to the hospital."
+?Sensörler hangi bilgiyi toplayamamıştı?|İnsanların o yolculuğa ne kadar bağımlı olduğunu|Hangi durakta kaç kişinin otobüse binip indiğini|Otobüsün hızını|Trafik yoğunluğunu|"Not how much they depended on the journey."
 `;

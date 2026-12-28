@@ -174,7 +174,7 @@ export function ActivityHeatmap({ words, reviewLogs, freezeDates }: ActivityHeat
       {/* Month hints */}
       <div className="overflow-x-auto pb-1">
         <div className="min-w-[290px]">
-          <div className="mb-1.5 grid grid-cols-12 gap-1 text-[10px] font-medium text-ink-muted">
+          <div className="mb-1.5 grid grid-cols-12 gap-1 text-[11px] font-medium text-ink-muted">
             {weeks.map((_, colIdx) => {
               const found = monthLabels.find((m) => m.col === colIdx);
               return (
@@ -238,21 +238,21 @@ export function ActivityHeatmap({ words, reviewLogs, freezeDates }: ActivityHeat
           <Flame className="h-4 w-4 shrink-0 text-terracotta" />
           <div>
             <p className="font-mono text-sm font-semibold text-ink">{currentStreak}</p>
-            <p className="text-[10px] text-ink-muted">Mevcut Seri</p>
+            <p className="text-[11px] text-ink-muted">Mevcut Seri</p>
           </div>
         </div>
         <div className="flex items-center gap-2">
           <Award className="h-4 w-4 shrink-0 text-amber" />
           <div>
             <p className="font-mono text-sm font-semibold text-ink">{longestStreak}</p>
-            <p className="text-[10px] text-ink-muted">En Uzun Seri</p>
+            <p className="text-[11px] text-ink-muted">En Uzun Seri</p>
           </div>
         </div>
         <div className="flex items-center gap-2">
           <Calendar className="h-4 w-4 shrink-0 text-emerald" />
           <div>
             <p className="font-mono text-sm font-semibold text-ink">{totalReviews}</p>
-            <p className="text-[10px] text-ink-muted">Toplam Tekrar</p>
+            <p className="text-[11px] text-ink-muted">Toplam Tekrar</p>
           </div>
         </div>
       </div>

@@ -56,11 +56,33 @@ export function buildAutoWordImageUrl(
   if (word.visualMotif) {
     params.set('motif', word.visualMotif);
   }
-  if (cfg.apiKey?.trim()) {
-    params.set('apiKey', cfg.apiKey.trim());
-  }
 
   return `${base}/api/word-image?${params.toString()}`;
+}
+
+/** The headers a picture from the own server needs, or null when an <img> can load it directly. */
+function getImageAuthHeaders(url: string): Record<string, string> | null {
+  const cfg = loadServerConfig();
+  const base = normalizeServerUrl(cfg.serverUrl);
+  const key = cfg.apiKey?.trim();
+  return key && base && url.startsWith(`${base}/api/`) ? { 'X-Api-Key': key } : null;
+}
+
+export function needsImageAuth(url: string): boolean {
+  return getImageAuthHeaders(url) !== null;
+}
+
+/** Loads a protected picture with the key in a header, so the key never becomes part of a URL. */
+export async function fetchProtectedImage(url: string, signal?: AbortSignal): Promise<Blob | null> {
+  const headers = getImageAuthHeaders(url);
+  if (!headers) return null;
+  try {
+    const res = await fetch(url, { headers, signal });
+    const blob = res.ok ? await res.blob() : null;
+    return blob?.type.startsWith('image/') ? blob : null;
+  } catch {
+    return null;
+  }
 }
 
 async function searchWikipediaDirect(

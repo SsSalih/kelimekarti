@@ -30,6 +30,7 @@ import {
   type ExerciseKindFilter,
   type GrammarReviewItem,
 } from '../lib/grammarEngine';
+import { useBackHandler } from '../lib/backButton';
 import { getVitalityStyle } from '../lib/decay';
 import { speakEnglish } from '../lib/tts';
 import { playCardFlip, playHintClick, playStampCorrect, playStampWrong } from '../lib/audio';
@@ -70,6 +71,7 @@ export function GrammarReviewSession({
   const [kind, setKind] = useState<ExerciseKindFilter>('all');
   const [length, setLength] = useState<number>(12);
   const [phase, setPhase] = useState<'idle' | 'active' | 'summary'>('idle');
+  useBackHandler(phase !== 'idle', () => setPhase('idle'));
   const [queue, setQueue] = useState<ReviewQueueItem[]>([]);
   const [index, setIndex] = useState(0);
   const [peekOpen, setPeekOpen] = useState(false);
@@ -322,7 +324,7 @@ export function GrammarReviewSession({
       <section className="paper-card mx-auto max-w-2xl rounded-3xl p-5 sm:p-6 space-y-5">
         <div className="flex items-start justify-between gap-3">
           <div>
-            <p className="font-mono text-[10.5px] font-semibold uppercase tracking-[0.16em] text-amber">
+            <p className="font-mono text-[11px] font-semibold uppercase tracking-[0.16em] text-amber">
               Geriye Dönük Gramer Tekrarı
             </p>
             <h2 className="mt-0.5 font-serif text-2xl font-semibold text-ink">
@@ -361,7 +363,7 @@ export function GrammarReviewSession({
                 )}
                 <span>{btn.label}</span>
                 <span
-                  className={`rounded-full px-1.5 py-0.5 font-mono text-[10px] leading-none tabular-nums ${
+                  className={`rounded-full px-1.5 py-0.5 font-mono text-[11px] leading-none tabular-nums ${
                     active ? 'bg-surface/20 text-surface' : 'bg-surface text-ink-muted'
                   }`}
                 >
@@ -511,7 +513,7 @@ export function GrammarReviewSession({
               </span>
             </div>
 
-            <span className="inline-flex items-center gap-1 rounded-full border border-border bg-surface-elevated px-2 py-0.5 font-mono text-[10px] text-ink-muted">
+            <span className="inline-flex items-center gap-1 rounded-full border border-border bg-surface-elevated px-2 py-0.5 font-mono text-[11px] text-ink-muted">
               <span
                 className="h-1.5 w-1.5 rounded-full"
                 style={{ backgroundColor: currentVitalityStyle.colorVar }}
@@ -739,7 +741,7 @@ export function GrammarReviewSession({
 
       {practicedRules.length > 0 && (
         <div className="space-y-2 text-left">
-          <p className="font-mono text-[10.5px] font-semibold uppercase tracking-[0.14em] text-ink-muted">
+          <p className="font-mono text-[11px] font-semibold uppercase tracking-[0.14em] text-ink-muted">
             Çalışılan Kurallar
           </p>
           <div className="space-y-1.5">
@@ -756,7 +758,7 @@ export function GrammarReviewSession({
                       {rule.title}
                     </span>
                     {missed && (
-                      <span className="shrink-0 rounded-full bg-[var(--terracotta-soft)] px-2 py-0.5 font-mono text-[10px] font-semibold text-terracotta">
+                      <span className="shrink-0 rounded-full bg-[var(--terracotta-soft)] px-2 py-0.5 font-mono text-[11px] font-semibold text-terracotta">
                         Tekrar önerilir
                       </span>
                     )}

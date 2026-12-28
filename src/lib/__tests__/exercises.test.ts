@@ -56,7 +56,11 @@ describe('buildCloze', () => {
     expect(inflected('make', 'I am making tea.')?.answer).toBe('making');
     expect(inflected('give up', 'Never give up now.')?.answer).toBe('give up');
     expect(inflected('art', 'We start at nine.')).toBeNull();
-    expect(inflected('go', 'She went home.')).toBeNull();
+    expect(inflected('go', 'She went home.')?.answer).toBe('went');
+    expect(inflected('give up', 'He gave up smoking.')?.answer).toBe('gave up');
+    expect(inflected('undertake', 'They undertook the work.')?.answer).toBe('undertook');
+    expect(inflected('look after', 'She is looking after him.')?.answer).toBe('looking after');
+    expect(inflected('take off', 'He took his shoes off.')).toBeNull();
   });
 
   it('accepts the headword as close when the sentence needs an inflected form', () => {

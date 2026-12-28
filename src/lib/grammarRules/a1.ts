@@ -78,7 +78,7 @@ export const A1_GRAMMAR_RULES: GrammarRule[] = [
       {
         id: 'to-be-2',
         kind: 'choice',
-        prompt: '"Biz geç kalmadık, buradayız." cümlesindeki "buradayız" hangisi?',
+        prompt: '"Biz buradayız." cümlesinin İngilizcesi hangisi?',
         options: ['We is here.', 'We here.', 'We am here.', 'We are here.'],
         answer: 'We are here.',
         explanation: 'we ile "are" kullanılır ve fiil atlanmaz.',

@@ -14,6 +14,7 @@ import {
 } from 'lucide-react';
 import type { GrammarExample, GrammarExercise, GrammarProgress, GrammarRule } from '../types/grammar';
 import { GRAMMAR_CATEGORIES } from '../lib/grammarData';
+import { useBackHandler } from '../lib/backButton';
 import { calculateGrammarDecay, evaluateGrammarExercise } from '../lib/grammarEngine';
 import { getVitalityStyle } from '../lib/decay';
 import { splitHighlights } from '../lib/highlight';
@@ -103,6 +104,7 @@ export function GrammarLessonView({
 
   const [step, setStep] = useState<'learn' | 'practice'>('learn');
   const [phase, setPhase] = useState<'active' | 'summary'>('active');
+  useBackHandler(step === 'practice', () => (phase === 'summary' ? onBack() : setStep('learn')));
   const [queue, setQueue] = useState<Array<{ ex: GrammarExercise; isRetry: boolean }>>([]);
   const [index, setIndex] = useState(0);
   const [retriedIds, setRetriedIds] = useState<Record<string, boolean>>({});
@@ -306,7 +308,7 @@ export function GrammarLessonView({
       <section className="paper-card rounded-3xl p-5 sm:p-6">
         <div className="flex flex-wrap items-center justify-between gap-2">
           <div className="flex flex-wrap items-center gap-1.5">
-            <span className="rounded-md bg-surface-elevated px-2 py-0.5 font-mono text-[10.5px] font-semibold text-ink-muted">
+            <span className="rounded-md bg-surface-elevated px-2 py-0.5 font-mono text-[11px] font-semibold text-ink-muted">
               {String(rule.order).padStart(2, '0')}
             </span>
             <LevelBadge level={rule.level} size="sm" />
@@ -319,7 +321,7 @@ export function GrammarLessonView({
           </div>
 
           <span
-            className={`inline-flex shrink-0 items-center rounded-[4px] border-[1.5px] px-2 py-0.5 font-mono text-[10px] font-semibold uppercase tracking-[0.12em] ${stampMeta.classes}`}
+            className={`inline-flex shrink-0 items-center rounded-[4px] border-[1.5px] px-2 py-0.5 font-mono text-[11px] font-semibold uppercase tracking-[0.12em] ${stampMeta.classes}`}
           >
             {stampMeta.label}
           </span>
@@ -352,7 +354,7 @@ export function GrammarLessonView({
             <p className="font-sans text-sm leading-relaxed text-ink/90">{rule.summary}</p>
 
             <div className="pt-1">
-              <p className="mb-2 font-mono text-[10.5px] font-semibold uppercase tracking-[0.14em] text-ink-muted">
+              <p className="mb-2 font-mono text-[11px] font-semibold uppercase tracking-[0.14em] text-ink-muted">
                 Ne Zaman Kullanılır?
               </p>
               <ul className="space-y-1.5">
@@ -375,7 +377,7 @@ export function GrammarLessonView({
                   +
                 </span>
                 <div className="min-w-0">
-                  <span className="block font-mono text-[10px] font-semibold uppercase tracking-wider text-emerald">
+                  <span className="block font-mono text-[11px] font-semibold uppercase tracking-wider text-emerald">
                     Olumlu
                   </span>
                   <code className="font-mono text-xs font-medium text-ink sm:text-[13px]">
@@ -389,7 +391,7 @@ export function GrammarLessonView({
                   −
                 </span>
                 <div className="min-w-0">
-                  <span className="block font-mono text-[10px] font-semibold uppercase tracking-wider text-terracotta">
+                  <span className="block font-mono text-[11px] font-semibold uppercase tracking-wider text-terracotta">
                     Olumsuz
                   </span>
                   <code className="font-mono text-xs font-medium text-ink sm:text-[13px]">
@@ -403,7 +405,7 @@ export function GrammarLessonView({
                   ?
                 </span>
                 <div className="min-w-0">
-                  <span className="block font-mono text-[10px] font-semibold uppercase tracking-wider text-amber">
+                  <span className="block font-mono text-[11px] font-semibold uppercase tracking-wider text-amber">
                     Soru
                   </span>
                   <code className="font-mono text-xs font-medium text-ink sm:text-[13px]">
@@ -415,7 +417,7 @@ export function GrammarLessonView({
 
             {rule.signalWords.length > 0 && (
               <div className="pt-1">
-                <span className="mb-1.5 block font-mono text-[10px] font-semibold uppercase tracking-[0.14em] text-ink-muted">
+                <span className="mb-1.5 block font-mono text-[11px] font-semibold uppercase tracking-[0.14em] text-ink-muted">
                   İpucu Kelimeler
                 </span>
                 <div className="flex flex-wrap gap-1.5">
@@ -536,7 +538,7 @@ export function GrammarLessonView({
 
           <div className="paper-card-elevated rounded-3xl p-5 sm:p-6 space-y-4">
             <div className="flex items-center justify-between gap-2">
-              <span className="rounded-full border border-border bg-surface-elevated px-2.5 py-0.5 font-mono text-[10px] font-semibold uppercase tracking-wider text-ink-muted">
+              <span className="rounded-full border border-border bg-surface-elevated px-2.5 py-0.5 font-mono text-[11px] font-semibold uppercase tracking-wider text-ink-muted">
                 {currentItem.ex.kind === 'fill'
                   ? 'Boşluk Doldur'
                   : currentItem.ex.kind === 'fix'

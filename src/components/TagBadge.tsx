@@ -131,8 +131,8 @@ export function StatusStamp({
   const { label, classes } = getStampConfig(status, decayState);
   const sizeClass =
     size === 'sm'
-      ? 'px-1.5 py-0.5 text-[9.5px] tracking-[0.13em]'
-      : 'px-2.5 py-1 text-[10.5px] tracking-[0.15em]';
+      ? 'px-1.5 py-0.5 text-[11px] tracking-[0.13em]'
+      : 'px-2.5 py-1 text-[11px] tracking-[0.15em]';
 
   return (
     <span
@@ -190,7 +190,7 @@ export function VitalityBar({
         />
       </div>
       {showLabel && (
-        <span className={`font-mono text-[10px] font-medium tabular-nums ${textClass}`}>
+        <span className={`font-mono text-[11px] font-medium tabular-nums ${textClass}`}>
           %{clamped}
         </span>
       )}
@@ -218,7 +218,7 @@ export function LevelBadge({
   const meta = LEVEL_META[level];
   const sizeClass =
     size === 'sm'
-      ? 'gap-1 px-1.5 py-0.5 text-[9.5px] tracking-[0.1em]'
+      ? 'gap-1 px-1.5 py-0.5 text-[11px] tracking-[0.1em]'
       : 'gap-1.5 px-2.5 py-1 text-[11px] tracking-[0.08em]';
   const dotSizeClass = size === 'sm' ? 'h-1.5 w-1.5' : 'h-2 w-2';
 
@@ -294,7 +294,7 @@ export function WordTypeBadge({
   const meta = WORD_TYPE_META[wordType];
   const sizeClass =
     size === 'sm'
-      ? 'gap-1 px-1.5 py-0.5 text-[9.5px] tracking-[0.06em]'
+      ? 'gap-1 px-1.5 py-0.5 text-[11px] tracking-[0.06em]'
       : 'gap-1.5 px-2.5 py-1 text-[11px] tracking-[0.04em]';
   const dotSizeClass = size === 'sm' ? 'h-1.5 w-1.5' : 'h-2 w-2';
 

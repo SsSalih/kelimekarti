@@ -19,20 +19,20 @@ The shops {aren't} open today.|Dükkânlar bugün açık değil.
 This is {my} brother, and I love {him}.|Bu benim kardeşim ve onu seviyorum.
 {Her} house is near the school.|Onun evi okula yakın.
 The blue bag is {mine}.|Mavi çanta benim.
-Can you help {us}, please?|Bize yardım eder misin, lütfen?
+They invited {us} to {their} party.|Bizi partilerine davet ettiler.
 ? Ayşe is my friend. I like ___.|her,she,hers,his|Fiilden sonra nesne zamiri gelir: her.
 ? This is not your pen. It is ___.|mine,my,me,I|Arkasında isim yoksa "mine" kullanılır.
 = We live here. This is ___ house.|our|we → ?|Sahiplik sıfatı: we → our.
 = Tom has a dog. ___ dog is black.|His|he → ?|Erkek sahip için "his" kullanılır.
 #articles
-I have {a} cat and {an} old dog.|Bir kedim ve yaşlı bir köpeğim var.
-Close {the} door, please.|Kapıyı kapat, lütfen.
+There is {an} orange and {a} pear on the table.|Masada bir portakal ve bir armut var.
+Put {the} keys on {the} table.|Anahtarları masaya koy.
 She is {an} engineer.|O bir mühendis.
 {The} sun is hot today.|Güneş bugün sıcak.
 ? He eats ___ egg every morning.|an,a,the,-|egg sesli harfle başlar: an egg.
 ? I bought a book. ___ book is great.|The,A,An,-|İkinci kez söylenince artık bellidir: the.
 = She is ___ teacher.|a|meslek, sessiz harf|Tekil mesleklerin önüne a / an gelir.
-= We waited for ___ hour.|an|h okunmaz|hour "auır" diye okunur, sesli sesle başlar: an.
+= It was ___ honest answer.|an|h okunmaz|honest "onist" diye okunur, sesli sesle başlar: an.
 #plurals-there-is
 {There is} a bank near my house.|Evimin yakınında bir banka var.
 {There are} two {children} in the park.|Parkta iki çocuk var.
@@ -43,16 +43,16 @@ She is {an} engineer.|O bir mühendis.
 = ___ there a hospital in this town?|Is|tekil soru|a hospital tekildir: Is there ...?
 = The baby has two new ___. (tooth)|teeth|düzensiz çoğul|tooth → teeth.
 #demonstratives
-{This} is my new phone.|Bu benim yeni telefonum.
+{This} is my teacher, Mrs Kaya.|Bu benim öğretmenim, Kaya Hanım.
 {Those} birds are very big.|Şuradaki kuşlar çok büyük.
 {These} shoes are too small for me.|Bu ayakkabılar bana çok küçük.
 Who is {that} man near the door?|Kapının yanındaki şu adam kim?
 ? ___ apples here are sweet.|These,This,That,Those|Yakın ve çoğul: these.
 ? Look at ___ star in the sky!|that,this,those,these|Uzak ve tekil: that.
-= Is ___ your bag here?|this|yakın, tekil|here yakını gösterir: this.
+= Come here. Is ___ your bag?|this|yakın, tekil|Çanta yakında olduğu için this.
 = ___ houses over there are old.|Those|uzak, çoğul|over there uzağı gösterir: those.
 #have-got
-I {have got} two sisters.|İki kız kardeşim var.
+I {have got} a big family.|Kalabalık bir ailem var.
 She {has} a small red car.|Küçük kırmızı bir arabası var.
 We {haven't got} any bread.|Hiç ekmeğimiz yok.
 {Have} you {got} a pen?|Kalemin var mı?
@@ -67,8 +67,8 @@ The water is {warm}.|Su ılık.
 I need two {small} boxes.|İki küçük kutuya ihtiyacım var.
 ? She has ___ .|long black hair,hair long black,black long hair,long hair black|Sıfat isimden önce gelir; boyut renkten öncedir.
 ? These are ___ books.|old,olds,an old,the olds|Sıfatlar çoğul eki almaz.
-= I want a ___ car, not a slow one. (hızlı)|fast|slow'un zıttı|Sıfat, a ile isim arasında durur.
-= The flowers are ___. (güzel)|beautiful / pretty|b ile başlar|be fiilinden sonra sıfat tek başına gelir.
+= I want a ___ car, not a slow one. (hızlı)|fast / quick|slow'un zıttı|Sıfat, a ile isim arasında durur.
+= The flowers are ___. (güzel)|beautiful / pretty / lovely / nice|bea... ile başlar|be fiilinden sonra sıfat tek başına gelir.
 #present-simple
 My father {works} in a bank.|Babam bir bankada çalışıyor.
 We {don't eat} meat.|Biz et yemeyiz.
@@ -101,16 +101,16 @@ The keys are {on} the table.|Anahtarlar masanın üstünde.
 We have English {on} Monday.|Pazartesi İngilizcemiz var.
 My birthday is {in} July.|Doğum günüm temmuzda.
 The film starts {at} eight o'clock.|Film saat sekizde başlıyor.
-? The milk is ___ the fridge.|in,on,at,to|Kapalı bir yerin içi: in.
+? The keys are ___ my pocket.|in,on,at,to|İçinde olma: in.
 ? I wake up ___ seven.|at,on,in,to|Saatlerle at kullanılır.
-= We go to the beach ___ summer.|in|mevsim|Mevsim, ay ve yıllarla in.
+= It often snows ___ winter.|in|mevsim|Mevsimlerde in kullanılır.
 = She is ___ home now.|at|kalıp|"Evde" kalıbı at home'dur.
 #present-continuous
 I {am cooking} dinner now.|Şu an akşam yemeği pişiriyorum.
 Look! The cat {is climbing} the tree.|Bak! Kedi ağaca tırmanıyor.
 They {aren't listening} to me.|Beni dinlemiyorlar.
 Where {are} you {going}?|Nereye gidiyorsun?
-? Be quiet! The baby ___ .|is sleeping,sleeps,sleep,are sleeping|Şu anda olan iş: is + -ing.
+? Look! The bus ___.|is coming,comes,come,coming|Look! şu anı gösterir: is coming.
 ? We ___ TV now. We are eating.|aren't watching,don't watch,isn't watching,not watching|we + aren't + -ing.
 = She is ___ a letter. (write)|writing|sondaki -e düşer|write → writing.
 = ___ he working today?|Is|he ile soru|be fiili başa geçer: Is he ...?
@@ -166,7 +166,7 @@ Can I have {some} bread, please?|Biraz ekmek alabilir miyim, lütfen?
 We don't have {any} homework today.|Bugün hiç ödevimiz yok.
 ? How ___ chairs do we need?|many,much,any,some|chairs sayılabilir: many.
 ? There is ___ milk in the bottle, but not a lot.|a little,a few,many,any|milk sayılamaz: a little.
-= Are there ___ eggs in the fridge?|any|soru|Sorularda genellikle any.
+= Are there ___ shops near here?|any|soru, çoğul|Soruda genellikle any kullanılır.
 = I drink a ___ of water every day.|lot|a ... of|a lot of her iki tür isimle de olur.
 #frequency-adverbs
 He {always} forgets his keys.|Anahtarlarını hep unutur.
@@ -175,7 +175,7 @@ We {sometimes} have lunch together.|Bazen öğle yemeğini birlikte yeriz.
 How {often} do you go to the gym?|Spor salonuna ne sıklıkla gidersin?
 ? She ___ at home on Sundays.|is usually,usually is at,usually be,are usually|Sıklık zarfı be fiilinden sonra gelir.
 ? They ___ meat.|never eat,eat never,don't never eat,never eats|Zarf ana fiilden önce gelir; never zaten olumsuzdur.
-= I go swimming ___ a week. (iki kez)|twice|two times|İki kez = twice.
+= I go swimming ___ a week. (iki kez)|twice / two times|tek kelime|İki kez = twice.
 = My brother ___ gets up early; he hates mornings. (nadiren)|rarely / seldom|r ile başlar|rarely, ana fiilin önündedir.
 #basic-connectors
 The bus was late, {so} we walked to school.|Otobüs gecikti, bu yüzden okula yürüdük.
@@ -194,7 +194,7 @@ I{'d like} a table for two.|İki kişilik bir masa istiyorum.
 ? ___ you like something to drink?|Would,Do,Are,Will|Kibar teklif: Would you like ...?
 ? I would like ___ a room, please.|to book,book,booking,booked|would like + to + fiil.
 = ___ I come in, please? (izin)|May / Can / Could|kibar izin|İzin istemek için May / Could / Can.
-= Could you ___ me the salt, please? (pass)|pass|yalın fiil|could'dan sonra fiil yalındır.
+= Could you ___ me the salt, please?|pass / give|uzatmak, yalın fiil|could'dan sonra fiil yalındır.
 #comparatives-superlatives
 This exercise is {easier than} the last one.|Bu alıştırma sonuncudan daha kolay.
 Istanbul is {the biggest} city in Turkey.|İstanbul Türkiye'nin en büyük şehridir.
@@ -220,7 +220,7 @@ I{'m not going to buy} that car.|O arabayı almayacağım.
 {Are} you {going to invite} her?|Onu davet edecek misin?
 ? She ___ study medicine.|is going to,going to,is going,will going to|be + going to + yalın fiil.
 ? Be careful! You ___ fall!|are going to,will to,going to,is going to|Görünen kanıta dayalı tahmin.
-= What ___ you going to do tonight?|are|you ile be|you → are going to.
+= Where ___ you going to stay in Rome?|are|you ile|you ile soru "are" ile kurulur.
 = They are going to ___ a new house. (build)|build|yalın fiil|to'dan sonra fiil yalın.
 #past-continuous
 I {was having} a shower when you called.|Sen aradığında duş alıyordum.
@@ -246,25 +246,25 @@ You are not {old enough} to drive.|Araba kullanacak yaşta değilsin.
 There are {too many} people on this bus.|Bu otobüste çok fazla insan var.
 We don't have {enough time} to eat.|Yemek yiyecek kadar vaktimiz yok.
 ? The soup is ___ hot to eat.|too,enough,very much,too much|too + sıfat + to.
-? He isn't ___ to reach the shelf.|tall enough,enough tall,too tall,tall too|Sıfat + enough.
+? This box is not ___ for all my books.|big enough,enough big,too big,big too|Sıfat + enough: big enough.
 = Is there ___ milk for everyone?|enough|yeterli|enough isimden önce gelir.
 = I ate too ___ chocolate and felt sick.|much|sayılamaz|chocolate sayılamaz: too much.
 #used-to
 I {used to} have long hair.|Eskiden saçım uzundu.
 We {didn't use to} live in this city.|Eskiden bu şehirde yaşamazdık.
 {Did} you {use to} play football?|Eskiden futbol oynar mıydın?
-There {used to be} a cinema on this corner.|Bu köşede eskiden bir sinema vardı.
+My father {used to} smoke, but he stopped.|Babam eskiden sigara içerdi ama bıraktı.
 ? My father ___ smoke, but he stopped.|used to,use to,was use to,is used to|Bırakılmış alışkanlık: used to.
 ? Did she ___ work here?|use to,used to,uses to,using to|did varken use to.
 = I ___ use to like vegetables.|didn't / did not|olumsuz|Olumsuzda didn't use to.
 = They used to ___ in a village. (live)|live|yalın fiil|used to + yalın fiil.
 #conditional-zero-first
 If you {don't water} plants, they {die}.|Bitkileri sulamazsan ölürler.
-If it {rains}, we {will stay} at home.|Yağmur yağarsa evde kalacağız.
+If you {hurry}, you {will catch} the bus.|Acele edersen otobüse yetişirsin.
 You {will be} late if you {don't hurry}.|Acele etmezsen geç kalacaksın.
 Where {will} you {stay} if the hotel {is} full?|Otel doluysa nerede kalacaksın?
-? If I ___ time, I will call you.|have,will have,had,having|if bölümünde will kullanılmaz.
-? If you mix blue and yellow, you ___ green.|get,will to get,got,getting|Her zaman doğru: iki yanda geniş zaman.
+? If she ___ early, we will eat together.|comes,will come,came,come|If'li yarıda geniş zaman kullanılır.
+? If you leave ice in the sun, it ___.|melts,will to melt,melted,melting|Her zaman doğru olan şeyde iki yarı da geniş zamandır.
 = If she studies, she ___ pass the exam.|will / 'll|gelecekteki sonuç|1. tip: if + geniş zaman, will.
 = We will miss the bus if we ___ leave now.|don't / do not|olumsuz geniş zaman|if bölümünde geniş zaman olumsuzu.
 #present-perfect
@@ -298,7 +298,7 @@ We stopped {to buy} some water.|Su almak için durduk.
 I{'m meeting} Can at six; we arranged it yesterday.|Altıda Can'la buluşuyorum; dün ayarladık.
 That looks heavy. I{'ll carry} it for you.|Ağır görünüyor. Senin için taşırım.
 She{'s going to study} law; she has already applied.|Hukuk okuyacak; başvurusunu yaptı bile.
-The train {leaves} at 7.40 tomorrow.|Tren yarın 7.40'ta kalkıyor.
+The film {starts} at 7.40 tonight.|Film bu akşam 7.40'ta başlıyor.
 ? "We have no milk." "OK, I ___ some."|will get,am getting,get,am going get|O an verilen karar: will.
 ? We ___ to Rome on Friday; I have the tickets here.|are flying,will flying,fly to,flying|Kesinleşmiş düzenleme: be + -ing.
 = I've decided. I am going ___ change my job.|to|be going ...|Önceden verilmiş karar: going to.
@@ -322,7 +322,7 @@ She realised that she {had left} her bag on the train.|Çantasını trende bıra
 = By the time the police came, the thief had ___. (escape)|escaped|V3|had + V3.
 = I ___ not eaten all day, so I was starving.|had|geçmişten önce|Açlığın nedeni daha önceydi: had not eaten.
 #question-tags
-It's cold today, {isn't it}?|Bugün soğuk, değil mi?
+The water {is} warm, {isn't it}?|Su ılık, değil mi?
 You don't eat meat, {do you}?|Et yemiyorsun, değil mi?
 They have finished, {haven't they}?|Bitirdiler, değil mi?
 Let's take a break, {shall we}?|Bir mola verelim, olur mu?
@@ -333,7 +333,7 @@ Let's take a break, {shall we}?|Bir mola verelim, olur mu?
 #modals-deduction
 She {must be} at home; her lights are on.|Evde olmalı; ışıkları açık.
 He {can't be} a doctor; he is only nineteen.|Doktor olamaz; daha on dokuz yaşında.
-They {might come} later, but I'm not sure.|Sonra gelebilirler ama emin değilim.
+She {might} be at the library; I'm not sure.|Kütüphanede olabilir, emin değilim.
 This {could be} the key we are looking for.|Bu, aradığımız anahtar olabilir.
 ? You have worked all day. You ___ be tired.|must,can't,might not,should to|Güçlü çıkarım: must.
 ? That ___ be Tom. He is in Canada this week.|can't,must,might,mustn't|İmkânsız: can't.
@@ -363,7 +363,7 @@ What {would} you {do} if you {lost} your passport?|Pasaportunu kaybetsen ne yapa
 If I {were} you, I {wouldn't sign} it.|Yerinde olsam onu imzalamazdım.
 She {would be} happier if she {changed} her job.|İşini değiştirse daha mutlu olurdu.
 ? If we ___ a car, we could go to the beach.|had,have,would have,will have|Hayalî durum: if + past.
-? If I knew the answer, I ___ you.|would tell,will tell,told,tell|Sonuçta would + V1.
+? If I won the lottery, I ___ a boat.|would buy,will buy,bought,buy|Sonuçta would + V1.
 = If he ___ here, he would help us. (be)|were / was|hayalî be|2. tipte her özneyle were.
 = I would buy it if it ___ so expensive. (be, olumsuz)|weren't / wasn't / were not / was not|olumsuz|Hayalî olumsuz: weren't.
 #reported-speech
@@ -390,8 +390,8 @@ We need to {look after} our grandparents.|Büyükannemize ve büyükbabamıza ba
 The hotel was old; {however}, it was very clean.|Otel eskiydi; ancak çok temizdi.
 He went to work {in spite of} feeling ill.|Hasta hissetmesine rağmen işe gitti.
 ? ___ he is rich, he lives simply.|Although,Despite,However,In spite of|Arkasında tam cümle var: although.
-? ___ being tired, she kept working.|Despite,Although,However,Even|Arkasında -ing var: despite.
-= She studied hard; ___, she failed the exam. (ancak)|however|virgülle ayrılır|İki cümleyi zıtlıkla bağlar: however.
+? ___ the heavy rain, the match went on.|Despite,Although,However,Even|Arkasında isim var: despite.
+= She studied hard; ___, she failed the exam. (ancak)|however / nevertheless / nonetheless / still|virgülle ayrılır|İki cümleyi zıtlıkla bağlar: however.
 = They won in ___ of their mistakes.|spite|in ... of|in spite of = despite.
 #get-used-to
 I am {used to driving} in heavy traffic.|Yoğun trafikte araba kullanmaya alışkınım.
@@ -412,12 +412,12 @@ I {could have helped}, but nobody asked me.|Yardım edebilirdim ama kimse isteme
 = You could have ___ yourself! (hurt)|hurt|V3 aynı|could have + V3.
 = She is late. She must ___ got lost.|have|kipten sonra|modal + have + V3.
 #third-conditional
-If I {had known}, I {would have come} earlier.|Bilseydim daha erken gelirdim.
-We {wouldn't have got} lost if we {had taken} a map.|Yanımıza harita alsaydık kaybolmazdık.
+If you {had told} me, I {would have met} you at the station.|Söyleseydin seni istasyonda karşılardım.
+He {wouldn't have missed} the train if he {had left} earlier.|Daha erken çıksaydı treni kaçırmazdı.
 If she {had studied}, she {might have passed}.|Çalışsaydı geçebilirdi.
 What {would} you {have done} if they {had refused}?|Reddetselerdi ne yapardın?
 ? If he ___ slower, he wouldn't have crashed.|had driven,drove,would have driven,has driven|if + had + V3.
-? If you had asked me, I ___ you.|would have helped,would help,had helped,will help|Sonuç: would have + V3.
+= If it had snowed, we ___ have gone skiing.|would|sonuç yarısı|Sonuç: would have + V3.
 = If it hadn't rained, we would have ___ out. (go)|gone|V3|would have + V3.
 = If they ___ left earlier, they would have caught the bus.|had|geçmiş koşul|if + had + V3.
 #wish-if-only
@@ -425,10 +425,10 @@ I wish I {spoke} better English.|Keşke daha iyi İngilizce konuşsam.
 She wishes she {hadn't said} that.|Keşke onu söylemeseydim diyor.
 If only it {would stop} raining!|Keşke yağmur dursa!
 I wish we {had} a bigger kitchen.|Keşke daha büyük bir mutfağımız olsa.
-? I wish I ___ taller.|were,am,will be,had been being|Şimdiki dilek: wish + past.
+? I wish it ___ so cold today.|weren't,isn't,won't be,hasn't been|Şu anki durum için wish + geçmiş zaman.
 ? He wishes he ___ that car last year.|hadn't bought,didn't buy,doesn't buy,wouldn't buy|Geçmişe pişmanlık: had + V3.
 = I wish you ___ stop interrupting me!|would|şikâyet|Rahatsız eden davranış: wish + would.
-= If ___ I had listened to you!|only|keşke|If only = keşke.
+= If only we ___ earlier! We missed the train. (leave)|had left|geçmiş pişmanlık|Geçmiş için had + V3.
 #passive-advanced
 The new hospital {will be opened} next month.|Yeni hastane gelecek ay açılacak.
 The bridge {is being repaired} at the moment.|Köprü şu anda onarılıyor.
@@ -439,7 +439,7 @@ This form {must be signed} by a parent.|Bu form bir ebeveyn tarafından imzalanm
 = The decision will ___ announced tomorrow.|be|will + ? + V3|will be + V3.
 = My car is ___ repaired today.|being|şu an sürüyor|is being + V3.
 #causative
-I {had} my hair {cut} yesterday.|Dün saçımı kestirdim.
+We {had} the roof {repaired} last summer.|Geçen yaz çatıyı tamir ettirdik.
 We are going to {have} the roof {repaired}.|Çatıyı onartacağız.
 She {got} her brother {to carry} the boxes.|Kutuları kardeşine taşıttı.
 Where do you {get} your suits {cleaned}?|Takımlarını nerede temizletiyorsun?
@@ -450,7 +450,7 @@ Where do you {get} your suits {cleaned}?|Takımlarını nerede temizletiyorsun?
 #future-continuous-perfect
 This time tomorrow, I {will be lying} on a beach.|Yarın bu saatte plajda uzanıyor olacağım.
 By June, she {will have finished} her course.|Hazirana kadar kursunu bitirmiş olacak.
-Don't call at eight; we {will be having} dinner.|Sekizde arama; yemek yiyor olacağız.
+At noon we {will be driving} to the coast.|Öğlen sahile doğru yolda olacağız.
 {Will} you {have left} by the time I arrive?|Ben varana kadar çıkmış olacak mısın?
 ? By 2030, they ___ the new metro line.|will have completed,will be completing,complete,have completed|Belli bir ana kadar bitecek: will have + V3.
 ? At ten tonight, I ___ on the plane.|will be sitting,will have sat,sit,am sat|O anda sürüyor olacak: will be + -ing.
@@ -472,11 +472,11 @@ The question is {whether we can afford it}.|Sorun, bunu karşılayıp karşılay
 {What surprised me} was his calm reaction.|Beni şaşırtan, sakin tepkisiydi.
 ? Could you tell me ___?|where the station is,where is the station,where the station,the station is where|Yan cümlede düz sıra: özne + fiil.
 ? ___ you say will not change my mind.|Whatever,That,Whether,Which|"Ne dersen de": whatever.
-= I wonder ___ they will accept the offer or not.|whether|or not ile|whether ... or not.
+= The question is ___ they will accept the offer.|whether|be fiilinden sonra if olmaz|be fiilinden sonra -ıp -madığı için whether kullanılır.
 = The fact ___ he apologised means a lot.|that|the fact ...|the fact that + cümle.
 #participle-clauses
 {Walking} home, I noticed a strange light.|Eve yürürken garip bir ışık fark ettim.
-{Written} in simple English, the book is easy to follow.|Sade bir İngilizceyle yazılan kitabı takip etmek kolay.
+{Built} in 1890, the bridge is still in use.|1890'da yapılan köprü hâlâ kullanılıyor.
 {Having lost} his key, he had to wait outside.|Anahtarını kaybettiği için dışarıda beklemek zorunda kaldı.
 {Not knowing} what to say, she smiled.|Ne diyeceğini bilemeyince gülümsedi.
 ? ___ by the news, he sat down in silence.|Shocked,Shocking,Having shock,To shock|Edilgen anlam: V3.
@@ -489,8 +489,8 @@ The question is {whether we can afford it}.|Sorun, bunu karşılayıp karşılay
 {It is} patience {that} makes a good teacher.|İyi öğretmeni iyi yapan sabırdır.
 {All} she wanted {was} an apology.|Tek istediği bir özürdü.
 ? ___ annoys me is his lack of respect.|What,That,It,Which|What + cümle + is.
-? It was in Vienna ___ they met.|that,which,where that,what|It was ... that.
-= It was only yesterday ___ I heard the news.|that|vurgu kalıbı|It was ... that kalıbı.
+? It was my sister ___ found the key.|who,which,what,whom|İnsan için It was ... who / that.
+= It ___ the noise that woke me.|was|vurgu kalıbı|It was ... that kalıbı.
 = What he did next ___ to call the police.|was|tekil geçmiş|What-cümlesi tekil sayılır.
 #reporting-passive
 {It is believed that} the painting is a copy.|Tablonun kopya olduğuna inanılıyor.
@@ -515,7 +515,7 @@ They demanded that the rule {not be} changed.|Kuralın değiştirilmemesini tale
 {Not only did he} forget, but he also lied.|Yalnızca unutmakla kalmadı, yalan da söyledi.
 {Rarely does she} raise her voice.|Sesini nadiren yükseltir.
 {No sooner had we} sat down than the bell rang.|Daha oturur oturmaz zil çaldı.
-? Under no circumstances ___ this door.|should you open,you should open,you open,should open you|Olumsuz ifade başta: devrik yapı.
+? At no time ___ in danger.|were we,we were,we are,are we were|Olumsuz ifade başa gelince özne ile fiil yer değiştirir.
 ? Little ___ that his life was about to change.|did he know,he knew,he did know,knew he did|Little + did + özne.
 = Only then ___ I understand what she meant.|did|geçmiş, devrik|Only then + did + özne.
 = Seldom ___ we had such a warm winter.|have|perfect, devrik|Seldom + have + özne.
@@ -544,6 +544,78 @@ The results {tend to} suggest a different cause.|Sonuçlar farklı bir nedene i�
 {On the hill stood} a ruined castle.|Tepede yıkık bir kale duruyordu.
 ? This is ___ the most difficult question of all.|arguably,argue,arguable to,argued|Yumuşatma: arguably (tartışılsa da).
 ? Tired ___ she was, she finished the race.|as,so,that,than|Sıfat + as + özne + be: her ne kadar.
-= The delay is ___ to be due to the weather. (likely)|likely|olasılık|is likely to: kesin konuşmaktan kaçınır.
+= The delay is ___ to be due to the weather. (muhtemelen)|likely|l ile başlar|is likely to: kesin konuşmaktan kaçınır.
 = There ___ to be some misunderstanding. (seem)|seems|tekil|There seems to be: yumuşak ifade.
+#prepositions-movement
+The cat jumped {onto} the table.|Kedi masanın üstüne atladı.
+We walked {across} the bridge.|Köprüyü yürüyerek geçtik.
+She came {out of} the shop.|Dükkândan çıktı.
+They ran {along} the beach.|Sahil boyunca koştular.
+? He put the letter ___ his bag.|into,along,across,past|İçine doğru hareket: into.
+? The train goes ___ a long tunnel.|through,onto,over to,between|İçinden geçip çıkma: through.
+= The children ran ___ the street to the park.|across|karşıdan karşıya|Bir yandan öbür yana: across.
+= Go ___ the stairs to the first floor. (yukarı)|up|down'ın zıttı|Yukarı doğru hareket: up.
+#be-able-to
+I {will be able to} drive next year.|Gelecek yıl araba sürebileceğim.
+She {wasn't able to} open the jar.|Kavanozu açamadı.
+{Are} you {able to} hear me?|Beni duyabiliyor musunuz?
+We {have never been able to} find it.|Onu hiç bulamadık.
+? I hope I will ___ help you.|be able to,can,able to,could|will'den sonra can gelmez: will be able to.
+? They ___ able to finish on time yesterday.|were,are,did,have|Geçmiş ve çoğul özne: were able to.
+= He ___ able to walk yet. (olumsuz, şu an)|isn't / is not / 's not|he + be, olumsuz|be fiili olumsuz yapılır: isn't able to.
+= Will you be able ___ come on Sunday?|to|able'dan sonra|able her zaman to + fiil alır.
+#reflexive-pronouns
+Be careful, or you will cut {yourself}.|Dikkat et, yoksa kendini kesersin.
+The children made the cake {themselves}.|Keki çocuklar kendileri yaptı.
+He looked at {himself} in the mirror.|Aynada kendine baktı.
+We painted the room {ourselves}.|Odayı kendimiz boyadık.
+? She taught ___ to play the piano.|herself,her,hers,she|Özne ile nesne aynı kişi: herself.
+? I live by ___.|myself,me,my,mine|by myself = tek başıma.
+= The cat is washing ___.|itself|it → ?|it için itself kullanılır.
+= Boys, please help ___ to some juice.|yourselves|birden çok kişi|Çoğul you için yourselves.
+#so-such
+It was {so} hot {that} we stayed inside.|Hava o kadar sıcaktı ki içeride kaldık.
+It was {such a} good film {that} I watched it twice.|O kadar iyi bir filmdi ki iki kez izledim.
+They are {such} kind people.|O kadar kibar insanlar ki.
+She speaks {so} quickly.|O kadar hızlı konuşuyor ki.
+? He is ___ tall that he cannot use that door.|so,such,such a,too|Yalnız sıfatın önünde so kullanılır.
+? We had ___ lovely day.|such a,so,such,so a|a + sıfat + isim: such a.
+= There were ___ many people that we could not sit.|so|many'nin önünde|so many / so much denir.
+= It was ___ cold weather that the lake froze.|such|sıfat + sayılmayan isim|İsim varsa such; weather sayılmaz, a almaz.
+#both-either-neither
+{Both} my brothers {are} doctors.|İki erkek kardeşim de doktor.
+You can have {either} tea {or} coffee.|Ya çay ya kahve alabilirsin.
+{Neither} answer {is} right.|İki cevap da doğru değil.
+{Both} Ali {and} Ece speak French.|Hem Ali hem Ece Fransızca konuşur.
+? ___ of the two shops was open.|Neither,Both,Either,None|Olumsuz anlam ve iki şey: neither.
+? We can go on ___ Saturday or Sunday.|either,both,neither,each|either ... or: ya ... ya da.
+= He speaks ___ English and German.|both|ve ile birlikte|both ... and: hem ... hem de.
+= I like neither the colour ___ the shape.|nor|neither ... ?|neither ... nor: ne ... ne de.
+#had-better-would-rather
+You {had better} take a coat.|Bir mont alsan iyi olur.
+I {would rather} stay at home tonight.|Bu akşam evde kalmayı tercih ederim.
+We {had better not} be late.|Geç kalmasak iyi olur.
+She {would rather} walk {than} take the bus.|Otobüse binmektense yürümeyi tercih eder.
+? You had better ___ a doctor.|see,to see,seeing,saw|had better + yalın fiil.
+? I would rather ___ about it.|not talk,don't talk,not to talk,no talk|would rather not + yalın fiil.
+= He would rather read ___ watch television.|than|-mektense|would rather ... than ...
+= You'd ___ hurry, the bus is coming.|better|-sen iyi olur|You'd better = You had better.
+#past-perfect-continuous
+She was tired because she {had been working} all day.|Bütün gün çalıştığı için yorgundu.
+They {had been waiting} for an hour when the bus came.|Otobüs geldiğinde bir saattir bekliyorlardı.
+The ground was wet; it {had been raining}.|Yer ıslaktı, yağmur yağmıştı.
+How long {had} you {been living} there?|Orada ne zamandır yaşıyordunuz?
+? His eyes were red because he ___.|had been crying,has been crying,is crying,had been cry|Geçmişteki sonucun öncesinde süren iş: had been + -ing.
+? We ___ long when the taxi arrived.|hadn't been waiting,haven't been waiting,didn't been waiting,weren't been waiting|Olumsuzu hadn't been + -ing.
+= I had ___ studying for two hours when you called.|been|had ... -ing|had been + -ing.
+= They had been ___ for hours, so they stopped to rest. (walk)|walking|-ing|had been'den sonra -ing gelir.
+#non-defining-relatives
+My uncle, {who} lives in Bursa, is a pilot.|Bursa'da yaşayan amcam pilottur.
+The museum, {which} opened in 1920, is closed today.|1920'de açılan müze bugün kapalı.
+Ms Aydın, {whose} son is my friend, teaches maths.|Oğlu arkadaşım olan Aydın Hanım matematik öğretir.
+We stayed in Kars, {where} it was snowing.|Kar yağan Kars'ta kaldık.
+? My car, ___ is very old, still works well.|which,that,who,what|Virgüllü ek bilgide that kullanılmaz: which.
+? Mert, ___ sister you met, is here.|whose,who,which,that|Sahiplik: whose.
+= Our teacher, ___ is from Canada, loves hockey.|who|kişi, ek bilgi|Kişi için who.
+= He passed the exam, ___ surprised everybody.|which|bütün cümleyi anlatır|Önceki cümlenin tamamı için which.
 `;

@@ -2,7 +2,7 @@ import { Capacitor } from '@capacitor/core';
 import type { ServerHealthResult } from '../types/contracts';
 import type { AppSettings, ReviewLog, ServerConfig, VocabWord } from '../types/vocab';
 import type { GrammarProgress } from '../types/grammar';
-import { sanitizeSettings } from './storage';
+import { getMeta, sanitizeSettings, setMeta } from './storage';
 import { normalizeImportedGrammarProgress, parseTimestamp } from './sync';
 
 export const DEFAULT_SERVER_URL: string =
@@ -129,10 +129,14 @@ export async function checkServerHealth(config: ServerConfig): Promise<ServerHea
       wordsCount?: number;
       logsCount?: number;
       authRequired?: boolean;
+      authorized?: boolean;
     };
 
     if (!data.ok) {
       return { ok: false, error: 'Sunucu sağlık kontrolü başarısız oldu.' };
+    }
+    if (data.authorized === false) {
+      return { ok: false, authRequired: true, error: 'Sunucuya ulaşıldı ama API anahtarı geçersiz veya eksik.' };
     }
 
     return {
@@ -162,7 +166,7 @@ export class ServerSyncUnavailableError extends Error {
   }
 }
 
-/** What the server is known to have, so later syncs only exchange changes. Lost on restart. */
+/** What the server is known to have, so later syncs only exchange changes. */
 interface ServerCopy {
   server: string;
   cursor: string;
@@ -171,6 +175,44 @@ interface ServerCopy {
 }
 
 let serverCopy: ServerCopy | null = null;
+let savedCopyRead = false;
+const SERVER_COPY_META_KEY = 'server_copy_v1';
+
+/**
+ * Keeps the copy for the next start of the app. Call it once the synced words are stored: a word
+ * whose stored version differs from the copy is sent again, so an interrupted save heals itself.
+ */
+export async function rememberServerCopy(): Promise<void> {
+  if (!serverCopy) return;
+  await setMeta(SERVER_COPY_META_KEY, {
+    server: serverCopy.server,
+    cursor: serverCopy.cursor,
+    wordVersions: [...serverCopy.wordVersions],
+    logIds: [...serverCopy.logIds],
+  }).catch(() => undefined);
+}
+
+async function recallServerCopy(): Promise<ServerCopy | null> {
+  if (serverCopy || savedCopyRead) return serverCopy;
+  savedCopyRead = true;
+  try {
+    const saved = await getMeta<{
+      server: string;
+      cursor: string;
+      wordVersions: [string, string][];
+      logIds: string[];
+    }>(SERVER_COPY_META_KEY);
+    if (!saved || typeof saved.cursor !== 'string') return null;
+    return {
+      server: saved.server,
+      cursor: saved.cursor,
+      wordVersions: new Map(saved.wordVersions),
+      logIds: new Set(saved.logIds),
+    };
+  } catch {
+    return null;
+  }
+}
 
 /** The changes to send, or null when everything has to be sent. */
 function pickChanges(
@@ -266,7 +308,7 @@ export async function syncWithSelfHostedServer(params: {
   }
 
   const server = `${base}|${config.apiKey ?? ''}`;
-  const changes = pickChanges(serverCopy, server, localWords, localLogs);
+  const changes = pickChanges(await recallServerCopy(), server, localWords, localLogs);
   serverCopy = null;
 
   let res: Response;
@@ -289,6 +331,10 @@ export async function syncWithSelfHostedServer(params: {
       throw new Error('Sunucu yanıt vermedi (zaman aşımı).');
     }
     throw new Error('Sunucuya ulaşılamadı — Tailscale bağlantısını ve sunucu adresini kontrol et.');
+  }
+
+  if (res.status === 413) {
+    throw new Error('Veriler sunucunun kabul ettiğinden büyük — sunucuyu güncelle.');
   }
 
   if (res.status === 401) {

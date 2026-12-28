@@ -377,7 +377,7 @@ export function WordConstellation({
                 Yeni
               </span>
             </div>
-            <span className="text-[10px]">Detay için düğüme dokun</span>
+            <span className="text-[11px]">Detay için düğüme dokun</span>
           </div>
 
           {/* Selected node detail card */}
@@ -420,7 +420,7 @@ export function WordConstellation({
 
               <div className="mt-2.5 flex flex-wrap items-center gap-1.5">
                 <span
-                  className="inline-flex items-center gap-1 rounded-full border border-border px-2 py-0.5 font-mono text-[10px] font-medium text-ink"
+                  className="inline-flex items-center gap-1 rounded-full border border-border px-2 py-0.5 font-mono text-[11px] font-medium text-ink"
                   style={{ borderColor: selectedNode.color }}
                 >
                   <span
@@ -432,7 +432,7 @@ export function WordConstellation({
                 {selectedNode.word.tags.map((tag) => (
                   <span
                     key={tag}
-                    className="rounded-full border border-border bg-surface-elevated px-2 py-0.5 text-[10px] text-ink-muted"
+                    className="rounded-full border border-border bg-surface-elevated px-2 py-0.5 text-[11px] text-ink-muted"
                   >
                     #{tag}
                   </span>

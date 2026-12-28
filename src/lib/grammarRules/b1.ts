@@ -217,8 +217,8 @@ export const B1_GRAMMAR_RULES: GrammarRule[] = [
         prompt: 'Fiili had + V3 biçiminde yaz:',
         sentence: 'After she ___ her homework, she went out. (finish)',
         answer: 'had finished',
-        acceptedAnswers: ['had finished'],
-        hint: 'Önce olan olay',
+        acceptedAnswers: ['had finished', "'d finished"],
+        hint: 'Önce olan olay, had ile',
         explanation: 'Önce biten iş "had finished".',
       },
       {

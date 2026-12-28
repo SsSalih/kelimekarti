@@ -4,6 +4,7 @@ import { enrichWithSeedMeta, refreshSyncedCatalogContent } from '../../context/V
 import type { VocabWord } from '../../types/vocab';
 import { applyCatalogRenames, isFillerMnemonic, isMisspelledCatalogCard } from '../catalogUpdates';
 import { SEED_WORDS } from '../seedData';
+import { NO_PHOTO, hasPhoto } from '../wordVisuals';
 
 const NOW = '2026-12-28T00:00:00.000Z';
 const OLD = '2026-12-01T00:00:00.000Z';
@@ -47,7 +48,7 @@ describe('catalog corrections', () => {
       NOW,
     );
     expect(learned.map((word) => [word.english, word.deletedAt])).toEqual([
-      ['Enforce', null],
+      ['enforce', null],
       ['Enforce', NOW],
     ]);
     expect(learned[0]).toMatchObject({
@@ -93,9 +94,9 @@ describe('catalog corrections', () => {
       [],
     );
     expect(word).toMatchObject({
-      english: 'Enforce',
+      english: 'enforce',
       status: 'known',
-      phonetic: seedOf('Enforce').phonetic,
+      phonetic: seedOf('enforce').phonetic,
     });
   });
 
@@ -105,7 +106,48 @@ describe('catalog corrections', () => {
   });
 });
 
+describe('catalog spelling and pictures', () => {
+  it('follows the catalog when only the capital letters changed', () => {
+    const seed = seedOf('abandon');
+    const next = enrichWithSeedMeta(card('1', 'Abandon', 'Terk etmek', { turkish: seed.turkish.toUpperCase() }), seed);
+    expect(next).toMatchObject({ english: 'abandon', updatedAt: OLD });
+  });
+
+  it('moves a second spelling onto the card that stayed', () => {
+    const [word] = refreshSyncedCatalogContent([card('1', 'yoghurt', updates.renames.yoghurt.turkish)], []);
+    expect(word.english).toBe('yogurt');
+  });
+
+  it('takes a photo that does not fit off a card, but never one the user chose', () => {
+    const seed = SEED_WORDS.find((item) => item.imageUrl === NO_PHOTO)!;
+    const old = 'https://thumb.wikimedia.org/wikipedia/commons/thumb/a/a1/Old.jpg/500px-Old.jpg';
+    expect(enrichWithSeedMeta(card('1', seed.english, seed.turkish, { imageUrl: old }), seed)?.imageUrl).toBe(NO_PHOTO);
+    const own = 'https://my-cdn.example.com/custom.jpg';
+    const kept = enrichWithSeedMeta(card('1', seed.english, seed.turkish, { imageUrl: own }), seed);
+    expect(kept?.imageUrl).toBe(own);
+  });
+});
+
 describe('catalog quality', () => {
+  it('writes headwords and meanings in lower case unless they are names or phrases', () => {
+    const capitals = SEED_WORDS.filter(
+      (word) => !/\s/.test(word.english) && word.wordType !== 'phrase' && /^[A-Z]/.test(word.english),
+    ).map((word) => word.english);
+    expect(capitals.filter((word) => !/(day|ber|ary)$|^(March|April|May|June|July|August|T-shirt)$/.test(word))).toEqual([]);
+  });
+
+  it('never shows the same photo or sentence on many cards', () => {
+    const photos = new Map<string, number>();
+    const sentences = new Set<string>();
+    for (const word of SEED_WORDS) {
+      if (hasPhoto(word.imageUrl)) photos.set(word.imageUrl, (photos.get(word.imageUrl) ?? 0) + 1);
+      const sentence = word.exampleTranslation!.toLocaleLowerCase('tr');
+      expect(sentences.has(sentence), word.english).toBe(false);
+      sentences.add(sentence);
+    }
+    expect([...photos].filter(([, count]) => count > 3)).toEqual([]);
+  });
+
   const syllables = (phonetic: string) => (phonetic.match(/[aeiouæɑɒɔəɛɜɪʊʌː]+/g) ?? []).length;
 
   it('has a real hint and a plausible pronunciation on every card', () => {

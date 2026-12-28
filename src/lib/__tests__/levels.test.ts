@@ -81,7 +81,7 @@ function makeWord(overrides: Partial<VocabWord> = {}): VocabWord {
 describe('levels, wordTypes, CORE_SEED_WORDS, and full Quizlet SEED_WORDS', () => {
   it('contains all 6 CEFR levels with 6 core illustrated words each (36 total)', () => {
     expect(WORD_LEVELS).toEqual(['A1', 'A2', 'B1', 'B2', 'C1', 'C2']);
-    expect(WORD_TYPES).toEqual(['term', 'adjective', 'verb']);
+    expect(WORD_TYPES).toEqual(['term', 'adjective', 'verb', 'adverb', 'connector', 'phrase']);
     expect(CORE_SEED_WORDS).toHaveLength(36);
 
     for (const level of WORD_LEVELS) {
@@ -186,7 +186,7 @@ describe('levels, wordTypes, CORE_SEED_WORDS, and full Quizlet SEED_WORDS', () =
     for (const level of WORD_LEVELS) {
       const byLevel = getSeedWordsByLevel(level);
       expect(byLevel.length, `Level ${level} should be richly populated`).toBeGreaterThanOrEqual(180);
-      for (const wt of WORD_TYPES) {
+      for (const wt of ['term', 'adjective', 'verb'] as const) {
         const sub = getSeedWordsByLevelAndType(level, wt);
         expect(sub.length, `Level ${level} / ${wt} should have >= 25 words`).toBeGreaterThanOrEqual(25);
       }

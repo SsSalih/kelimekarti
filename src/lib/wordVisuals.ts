@@ -96,6 +96,14 @@ export function getWordVisualVariant(english: string): {
   };
 }
 
+/** Marks a card that is better shown with drawn art than with a photo that does not fit it. */
+export const NO_PHOTO = 'none';
+
+export function hasPhoto(imageUrl: string | null | undefined): imageUrl is string {
+  const url = imageUrl?.trim();
+  return Boolean(url) && url !== NO_PHOTO;
+}
+
 export function inferWordMotif(word: {
   english: string;
   turkish: string;
@@ -128,5 +136,7 @@ export function inferWordMotif(word: {
 
   if (word.wordType === 'adjective') return 'gem';
   if (word.wordType === 'verb') return 'motion';
+  if (word.wordType === 'phrase') return 'speech';
+  if (word.wordType === 'connector') return 'path';
   return 'book';
 }

@@ -28,6 +28,7 @@ import {
   evaluateMasteryProgression,
 } from '../lib/mastery';
 import { DEFAULT_EASE_FACTOR, computeNextSrs } from '../lib/srs';
+import { NO_PHOTO } from '../lib/wordVisuals';
 import type {
   AppSettings,
   ReviewLog,
@@ -52,6 +53,7 @@ import {
   getCatalogCorrections,
   isMisspelledCatalogCard,
 } from '../lib/catalogUpdates';
+import { isSensitiveWord } from '../lib/sensitiveWords';
 import { isTemplateExample } from '../lib/templateExamples';
 import { shuffleArray } from '../lib/sessionEngine';
 import { computeLearningRoadmap, toLocalDateKey } from '../lib/roadmap';
@@ -101,6 +103,7 @@ import {
   loadServerConfig,
   normalizeServerUrl,
   postServerDeduplicate,
+  rememberServerCopy,
   resetSelfHostedServer,
   saveServerConfigStorage,
   ServerSyncUnavailableError,
@@ -113,7 +116,7 @@ const AUTO_SYNC_DEBOUNCE_MS = 600;
 const SEED_DISMISSED_KEY = 'murekkep_seed_dismissed';
 const QUIZLET_PACK_KEY = 'murekkep_catalog_pack_v2';
 // Raise the version when words join the pack, so devices that took an older pack get them too.
-const CEFR_PACK_KEY = 'murekkep_cefr_pack_v3';
+const CEFR_PACK_KEY = 'murekkep_cefr_pack_v4';
 const GRAMMAR_PROGRESS_META_KEY = 'grammar_progress_v1';
 const THEME_COLOR_LIGHT = '#F7F3EB';
 const THEME_COLOR_DARK = '#161412';
@@ -204,7 +207,7 @@ export function shouldUpgradeSeedImage(
   if (!next) return false;
 
   const current = existingUrl?.trim() ?? '';
-  if (!current) return true;
+  if (!current || current === NO_PHOTO) return current !== next;
   if (current === next) return false;
 
   // Never overwrite custom user uploads (data: / blob:)
@@ -908,7 +911,10 @@ export function VocabProvider({ children }: { children: ReactNode }) {
           localSettingsUpdatedAt: settingsUpdatedAtRef.current,
         });
 
-        if (sent.generation === dataGenerationRef.current) await applySyncResult(result, sent);
+        if (sent.generation === dataGenerationRef.current) {
+          await applySyncResult(result, sent);
+          void rememberServerCopy();
+        }
         setSyncState('idle');
       } catch (err) {
         if (err instanceof ServerSyncUnavailableError && !isNativeCapacitor()) {
@@ -1038,8 +1044,11 @@ export function VocabProvider({ children }: { children: ReactNode }) {
 
   // Visible words exclude soft-deleted items and are sorted newest first
   const words = useMemo(
-    () => allWords.filter((w) => !w.deletedAt),
-    [allWords],
+    () =>
+      allWords.filter(
+        (w) => !w.deletedAt && !(settings.hideSensitiveWords && isSensitiveWord(w)),
+      ),
+    [allWords, settings.hideSensitiveWords],
   );
 
   const syncStatus: SyncStatus = useMemo(() => {
@@ -1340,6 +1349,37 @@ export function VocabProvider({ children }: { children: ReactNode }) {
 
       await putWord(updated);
       setAllWords((prev) => prev.map((w) => (w.id === id ? updated : w)));
+      scheduleAutoSync();
+    },
+    [scheduleAutoSync],
+  );
+
+  const restoreProgress = useCallback(
+    async (previous: VocabWord): Promise<void> => {
+      const existing = allWordsRef.current.find((w) => w.id === previous.id && !w.deletedAt);
+      if (!existing) return;
+
+      const now = new Date().toISOString();
+      const restored: VocabWord = {
+        ...existing,
+        status: previous.status,
+        strength: previous.strength,
+        streak: previous.streak,
+        masteryCount: previous.masteryCount,
+        lastMasteryAt: previous.lastMasteryAt,
+        lastReviewedAt: previous.lastReviewedAt,
+        nextReviewAt: previous.nextReviewAt,
+        srsIntervalDays: previous.srsIntervalDays,
+        srsEaseFactor: previous.srsEaseFactor,
+        srsRepetitions: previous.srsRepetitions,
+        learnListAt: previous.learnListAt,
+        listsUpdatedAt: now,
+        progressUpdatedAt: now,
+        updatedAt: now,
+      };
+
+      await putWord(restored);
+      setAllWords((prev) => prev.map((w) => (w.id === restored.id ? restored : w)));
       scheduleAutoSync();
     },
     [scheduleAutoSync],
@@ -2029,6 +2069,7 @@ export function VocabProvider({ children }: { children: ReactNode }) {
       toggleLearnList,
       recordReview,
       promoteWordToKnown,
+      restoreProgress,
       demoteWordToLearning,
       toggleWordKnown,
       rateWordSrs,
@@ -2070,6 +2111,7 @@ export function VocabProvider({ children }: { children: ReactNode }) {
       toggleLearnList,
       recordReview,
       promoteWordToKnown,
+      restoreProgress,
       demoteWordToLearning,
       toggleWordKnown,
       rateWordSrs,

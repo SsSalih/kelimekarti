@@ -27,7 +27,11 @@ import { computeLearningRoadmap } from '../lib/roadmap';
 import type { StudyUnit } from '../lib/units';
 import { parseTimestamp } from '../lib/sync';
 import { useVocab } from '../context/VocabContext';
+import { useBackHandler, useRememberedState } from '../lib/backButton';
+import { useCardLayout } from '../lib/cardLayout';
 import { isNeedsRefresh } from '../lib/decay';
+import { CardLayoutButton } from './CardLayoutButton';
+import { CardRail } from './CardRail';
 import { FlashCard3D } from './FlashCard3D';
 import { LevelBadge, TagBadge, WordTypeBadge } from './TagBadge';
 import { StudyUnitsPath } from './StudyUnitsPath';
@@ -51,7 +55,7 @@ export interface DeckViewProps {
     wordType?: WordType | 'all',
   ) => void;
   onStartUnitReview?: (unit: StudyUnit) => void;
-  onToast: (msg: string) => void;
+  onToast: (msg: string, undo?: () => void) => void;
 }
 
 function normalizeWordKey(english: string): string {
@@ -74,6 +78,7 @@ export function DeckView({
     deleteWord,
     toggleNotebook,
     toggleWordKnown,
+    restoreProgress,
     loadSeedDeck,
   } = useVocab();
 
@@ -81,7 +86,9 @@ export function DeckView({
     () => computeLearningRoadmap(words, reviewLogs, settings.dailyGoalWords),
     [words, reviewLogs, settings.dailyGoalWords],
   );
-  const [viewMode, setViewMode] = useState<'units' | 'all'>('units');
+  const [viewMode, setViewMode] = useRememberedState<'units' | 'all'>('deck-view', () => 'units');
+  useBackHandler(viewMode === 'all', () => setViewMode('units'));
+  const moreButtonsClass = useCardLayout() === 'list' ? 'flex' : 'hidden md:flex';
   const [searchQuery, setSearchQuery] = useState('');
   const [activeFilter, setActiveFilter] = useState<DeckChipFilter>('all');
   const [levelFilter, setLevelFilter] = useState<LevelFilter>('all');
@@ -139,6 +146,9 @@ export function DeckView({
       term: 0,
       adjective: 0,
       verb: 0,
+      adverb: 0,
+      connector: 0,
+      phrase: 0,
       other: 0,
     };
     for (const word of words) {
@@ -421,9 +431,9 @@ export function DeckView({
     const updated = await toggleWordKnown(word.id);
     if (!updated) return;
     if (updated.status === 'known') {
-      onToast(`“${word.english}” Öğrenilenlere aktarıldı`);
+      onToast(`“${word.english}” Öğrenilenlere aktarıldı`, () => void restoreProgress(word));
     } else {
-      onToast(`“${word.english}” Öğrenilenlerden çıkarıldı`);
+      onToast(`“${word.english}” Öğrenilenlerden çıkarıldı`, () => void restoreProgress(word));
     }
   };
 
@@ -503,14 +513,14 @@ export function DeckView({
     >
       <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
         <div>
-          <p className="font-mono text-[10px] font-medium uppercase tracking-[0.16em] text-ink-muted">
+          <p className="font-mono text-[11px] font-medium uppercase tracking-[0.16em] text-ink-muted">
             Hazır Koleksiyon
           </p>
           <h3 className="font-serif text-lg font-medium text-ink sm:text-xl">
             Seviye Seviye Paketler ({seedCoverageByLevel.totalHave} / {seedCoverageByLevel.totalSeeds})
           </h3>
           <p className="mt-0.5 font-sans text-xs text-ink-muted">
-            Her seviye altında Terim, Sıfat ve Fiil alt gruplarıyla resimli kelimeler.
+            Her seviye altında Terim, Sıfat ve Fiil alt gruplarıyla kelimeler.
           </p>
         </div>
 
@@ -543,7 +553,7 @@ export function DeckView({
               <div className="space-y-1.5">
                 <div className="flex items-center justify-between gap-2">
                   <LevelBadge level={lvl} showTitle size="sm" />
-                  <span className="font-mono text-[10.5px] font-semibold tabular-nums text-ink-muted">
+                  <span className="font-mono text-[11px] font-semibold tabular-nums text-ink-muted">
                     {cov.have}/{cov.total}
                   </span>
                 </div>
@@ -648,7 +658,7 @@ export function DeckView({
       <section className="paper-card rounded-2xl px-4 py-3.5 md:flex md:items-center md:justify-between md:gap-6 md:px-6 md:py-4">
         <div className="mb-2.5 flex items-baseline justify-between gap-2 md:mb-0">
           <div>
-            <p className="font-mono text-[10px] font-medium uppercase tracking-[0.16em] text-ink-muted">
+            <p className="font-mono text-[11px] font-medium uppercase tracking-[0.16em] text-ink-muted">
               Kelime Koleksiyonu
             </p>
             <h2 className="font-serif text-lg font-medium text-ink md:text-2xl">
@@ -678,19 +688,19 @@ export function DeckView({
             <span className="block font-mono text-base font-semibold tabular-nums text-ink">
               {counts.total}
             </span>
-            <span className="font-sans text-[10px] text-ink-muted">Toplam</span>
+            <span className="font-sans text-[11px] text-ink-muted">Toplam</span>
           </div>
           <div className="px-2 text-center">
             <span className="block font-mono text-base font-semibold tabular-nums text-emerald">
               {counts.known}
             </span>
-            <span className="font-sans text-[10px] text-ink-muted">Öğrenilen</span>
+            <span className="font-sans text-[11px] text-ink-muted">Öğrenilen</span>
           </div>
           <div className="px-2 text-center">
             <span className="block font-mono text-base font-semibold tabular-nums text-terracotta">
               {counts.learning}
             </span>
-            <span className="font-sans text-[10px] text-ink-muted">
+            <span className="font-sans text-[11px] text-ink-muted">
               Öğrenilecek
             </span>
           </div>
@@ -698,7 +708,7 @@ export function DeckView({
             <span className="block font-mono text-base font-semibold tabular-nums text-amber">
               {counts.decay}
             </span>
-            <span className="font-sans text-[10px] text-ink-muted">Solan</span>
+            <span className="font-sans text-[11px] text-ink-muted">Solan</span>
           </div>
         </div>
       </section>
@@ -708,7 +718,7 @@ export function DeckView({
         <section className="paper-card rounded-2xl px-4 py-3 sm:px-5 flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
           <div className="min-w-0 flex-1 space-y-1.5">
             <div className="flex flex-wrap items-center gap-2">
-              <span className="font-mono text-[10px] font-medium uppercase tracking-[0.14em] text-ink-muted">
+              <span className="font-mono text-[11px] font-medium uppercase tracking-[0.14em] text-ink-muted">
                 Öğrenme Yol Haritası
               </span>
               <LevelBadge level={roadmap.currentLevel} showTitle size="sm" />
@@ -716,7 +726,7 @@ export function DeckView({
                 Günlük Hedef: {roadmap.daily.todayCompleted}/{roadmap.daily.dailyGoal}
               </span>
               {roadmap.daily.goalMet && (
-                <span className="rounded-full border border-emerald/40 bg-[var(--emerald-soft)] px-2 py-0.5 font-mono text-[10px] font-semibold text-emerald">
+                <span className="rounded-full border border-emerald/40 bg-[var(--emerald-soft)] px-2 py-0.5 font-mono text-[11px] font-semibold text-emerald">
                   Tamamlandı ✓
                 </span>
               )}
@@ -760,7 +770,7 @@ export function DeckView({
             </h3>
             <p className="mt-1.5 max-w-[400px] font-sans text-xs leading-relaxed text-ink-muted">
               A1&apos;den C2&apos;ye kadar Terim, Sıfat ve Fiil alt gruplarına
-              ayrılmış {SEED_WORDS.length} resimli kelimeyi hemen yükleyebilirsin.
+              ayrılmış {SEED_WORDS.length} kelimeyi hemen yükleyebilirsin.
             </p>
           </div>
 
@@ -810,7 +820,7 @@ export function DeckView({
                   className={`inline-flex shrink-0 items-center gap-1.5 rounded-full border px-3 py-1.5 font-sans text-xs font-semibold transition-all active:scale-95 ${getChipClasses(chip.key, chip.tone)}`}
                 >
                   <span>{chip.label}</span>
-                  <span className="rounded-full bg-current/15 px-1.5 py-0.5 font-mono text-[10px] leading-none tabular-nums">
+                  <span className="rounded-full bg-current/15 px-1.5 py-0.5 font-mono text-[11px] leading-none tabular-nums">
                     {chip.count}
                   </span>
                 </button>
@@ -831,7 +841,7 @@ export function DeckView({
                 }`}
               >
                 <span>Tüm Seviyeler</span>
-                <span className="rounded-full bg-current/15 px-1.5 py-0.5 font-mono text-[10px] leading-none tabular-nums">
+                <span className="rounded-full bg-current/15 px-1.5 py-0.5 font-mono text-[11px] leading-none tabular-nums">
                   {words.length}
                 </span>
               </button>
@@ -859,7 +869,7 @@ export function DeckView({
                       }`}
                     />
                     <span>{lvl}</span>
-                    <span className="rounded-full bg-current/15 px-1.5 py-0.5 text-[10px] leading-none tabular-nums">
+                    <span className="rounded-full bg-current/15 px-1.5 py-0.5 text-[11px] leading-none tabular-nums">
                       {levelCounts[lvl]}
                     </span>
                   </button>
@@ -879,7 +889,7 @@ export function DeckView({
                   }`}
                 >
                   <span>Diğer</span>
-                  <span className="rounded-full bg-current/15 px-1.5 py-0.5 font-mono text-[10px] leading-none tabular-nums">
+                  <span className="rounded-full bg-current/15 px-1.5 py-0.5 font-mono text-[11px] leading-none tabular-nums">
                     {levelCounts.other}
                   </span>
                 </button>
@@ -888,7 +898,7 @@ export function DeckView({
 
             {/* WordType Subgroup Filter Strip */}
             <div className="-mx-4 flex items-center gap-1.5 overflow-x-auto px-4 pb-1 md:mx-0 md:flex-wrap md:px-0 md:pb-0 [scrollbar-width:none] [&::-webkit-scrollbar]:hidden">
-              <span className="mr-1 shrink-0 font-mono text-[10px] font-semibold uppercase tracking-wider text-ink-muted">
+              <span className="mr-1 shrink-0 font-mono text-[11px] font-semibold uppercase tracking-wider text-ink-muted">
                 Alt Grup:
               </span>
               <button
@@ -926,7 +936,7 @@ export function DeckView({
                       }`}
                     />
                     <span>{meta.pluralLabel}</span>
-                    <span className="rounded-full bg-current/15 px-1.5 py-0.5 font-mono text-[10px] leading-none tabular-nums">
+                    <span className="rounded-full bg-current/15 px-1.5 py-0.5 font-mono text-[11px] leading-none tabular-nums">
                       {typeCounts[wt]}
                     </span>
                   </button>
@@ -946,7 +956,7 @@ export function DeckView({
                   }`}
                 >
                   <span>Diğer</span>
-                  <span className="rounded-full bg-current/15 px-1.5 py-0.5 font-mono text-[10px] leading-none tabular-nums">
+                  <span className="rounded-full bg-current/15 px-1.5 py-0.5 font-mono text-[11px] leading-none tabular-nums">
                     {typeCounts.other}
                   </span>
                 </button>
@@ -1032,7 +1042,7 @@ export function DeckView({
                 >
                   <BookmarkCheck className="h-3 w-3" />
                   <span>Kelime Defterim</span>
-                  <span className="rounded-full bg-terracotta/15 px-1.5 py-0.5 font-mono text-[10px] leading-none tabular-nums">
+                  <span className="rounded-full bg-terracotta/15 px-1.5 py-0.5 font-mono text-[11px] leading-none tabular-nums">
                     {notebookCount}
                   </span>
                 </button>
@@ -1050,7 +1060,7 @@ export function DeckView({
               >
                 <Sparkles className="h-3 w-3 text-amber" />
                 <span>Seviye Paketleri</span>
-                <span className="font-mono text-[10px] opacity-80">
+                <span className="font-mono text-[11px] opacity-80">
                   {seedCoverageByLevel.totalHave}/{seedCoverageByLevel.totalSeeds}
                 </span>
                 {packsOpen ? (
@@ -1077,6 +1087,8 @@ export function DeckView({
 
           {/* Collapsible Seviye Paketleri Drawer */}
           {packsOpen && renderPacksShowcase(false)}
+
+          <CardLayoutButton />
 
           {/* Card Stack or Filter-Empty State */}
           {filteredWords.length === 0 ? (
@@ -1110,14 +1122,14 @@ export function DeckView({
                           {section.level ? (
                             <LevelBadge level={section.level} size="sm" />
                           ) : (
-                            <span className="inline-flex items-center rounded-full border border-border bg-surface-elevated px-2 py-0.5 font-mono text-[9.5px] font-semibold uppercase tracking-[0.1em] text-ink-muted">
+                            <span className="inline-flex items-center rounded-full border border-border bg-surface-elevated px-2 py-0.5 font-mono text-[11px] font-semibold uppercase tracking-[0.1em] text-ink-muted">
                               Genel
                             </span>
                           )}
                           <h3 className="font-serif text-xl font-medium text-ink">
                             {meta ? meta.title : 'Seviyesiz'}
                           </h3>
-                          <span className="rounded-full border border-border/70 bg-surface-elevated px-2 py-0.5 font-mono text-[10px] font-medium tabular-nums text-ink-muted">
+                          <span className="rounded-full border border-border/70 bg-surface-elevated px-2 py-0.5 font-mono text-[11px] font-medium tabular-nums text-ink-muted">
                             {section.totalCount} kelime
                           </span>
                         </div>
@@ -1193,7 +1205,7 @@ export function DeckView({
                                 <button
                                   type="button"
                                   onClick={() => handleShuffleSection(sg.key, sg.words)}
-                                  className="inline-flex items-center gap-1 rounded-full border border-border bg-surface px-2 py-0.5 font-sans text-[10.5px] font-semibold text-ink-muted transition-colors hover:border-ink/35 hover:text-ink"
+                                  className="inline-flex items-center gap-1 rounded-full border border-border bg-surface px-2 py-0.5 font-sans text-[11px] font-semibold text-ink-muted transition-colors hover:border-ink/35 hover:text-ink"
                                 >
                                   <Shuffle className="h-2.5 w-2.5" />
                                   Karıştır
@@ -1207,7 +1219,7 @@ export function DeckView({
                                       sg.wordType === 'other' ? 'all' : sg.wordType,
                                     )
                                   }
-                                  className="inline-flex items-center gap-1 rounded-full border border-emerald/35 bg-[var(--emerald-soft)] px-2 py-0.5 font-sans text-[10.5px] font-semibold text-emerald transition-colors hover:border-emerald/65"
+                                  className="inline-flex items-center gap-1 rounded-full border border-emerald/35 bg-[var(--emerald-soft)] px-2 py-0.5 font-sans text-[11px] font-semibold text-emerald transition-colors hover:border-emerald/65"
                                 >
                                   <Play className="h-2.5 w-2.5 fill-current" />
                                   Tekrar Et
@@ -1215,7 +1227,11 @@ export function DeckView({
                               </div>
                             </div>
 
-                            <div className="grid grid-cols-1 items-start gap-3.5 md:grid-cols-2 md:gap-4 xl:grid-cols-3 xl:gap-5">
+                            <CardRail
+                              gridClassName="md:grid-cols-2 md:gap-4 xl:grid-cols-3 xl:gap-5"
+                              total={sg.words.length}
+                              onNearEnd={() => expandSubgroup(sg.key, sg.words.length)}
+                            >
                               {shown.map((word, index) => (
                                 <FlashCard3D
                                   key={word.id}
@@ -1231,10 +1247,10 @@ export function DeckView({
                                   }
                                 />
                               ))}
-                            </div>
+                            </CardRail>
 
                             {remaining > 0 && (
-                              <div className="flex flex-wrap items-center justify-center gap-2 pt-1">
+                              <div className={`${moreButtonsClass} flex-wrap items-center justify-center gap-2 pt-1`}>
                                 <button
                                   type="button"
                                   onClick={() => expandSubgroup(sg.key, sg.words.length, false)}
@@ -1263,7 +1279,13 @@ export function DeckView({
             </div>
           ) : (
             <div className="space-y-4">
-              <div className="grid grid-cols-1 items-start gap-3.5 md:grid-cols-2 md:gap-4 xl:grid-cols-3 xl:gap-5">
+              <CardRail
+                gridClassName="md:grid-cols-2 md:gap-4 xl:grid-cols-3 xl:gap-5"
+                total={filteredWords.length}
+                onNearEnd={() =>
+                  setFlatLimit((prev) => Math.min(filteredWords.length, prev + FLAT_LOAD_STEP))
+                }
+              >
                 {visibleFlatWords.map((word, index) => (
                   <FlashCard3D
                     key={word.id}
@@ -1275,9 +1297,9 @@ export function DeckView({
                     showFlipHint={index === 0}
                   />
                 ))}
-              </div>
+              </CardRail>
               {filteredWords.length > visibleFlatWords.length && (
-                <div className="flex flex-wrap items-center justify-center gap-2 pt-2">
+                <div className={`${moreButtonsClass} flex-wrap items-center justify-center gap-2 pt-2`}>
                   <button
                     type="button"
                     onClick={() =>

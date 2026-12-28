@@ -4,6 +4,7 @@ import {
   BookmarkCheck,
   Check,
   CheckCircle2,
+  Flag,
   ListTodo,
   Image as ImageIcon,
   Lightbulb,
@@ -19,6 +20,7 @@ import { calculateDecay, getVitalityStyle } from '../lib/decay';
 import { formatNextReviewLabel, isSrsDue } from '../lib/srs';
 import { speakEnglish } from '../lib/tts';
 import { playCardFlip } from '../lib/audio';
+import { askCardReport } from '../lib/cardReports';
 import { isToLearn } from '../lib/wordState';
 import { StatusStamp, TagBadge, VitalityBar, LevelBadge, WordTypeBadge } from './TagBadge';
 import { WordIllustration } from './WordIllustration';
@@ -152,7 +154,8 @@ export function FlashCard3D({
   const dueNow = isSrsDue(word);
 
   const cardPadding = compact ? 'p-4' : 'p-5';
-  const minHeight = compact ? 'min-h-[156px]' : 'min-h-[188px]';
+  // Every card takes the same space: the picture gives way to long words, long backs scroll
+  const cardHeight = 'h-[27rem]';
 
   return (
     <div className="perspective-1200 group w-full min-w-0">
@@ -173,7 +176,7 @@ export function FlashCard3D({
       >
         {/* Front Face */}
         <div
-          className={`paper-card backface-hidden relative flex min-w-0 flex-col justify-between overflow-hidden rounded-2xl [grid-area:1/1] ${cardPadding} ${minHeight} ${
+          className={`paper-card backface-hidden relative flex min-w-0 flex-col justify-between overflow-hidden rounded-2xl [grid-area:1/1] ${cardPadding} ${cardHeight} ${
             flipped ? 'pointer-events-none' : ''
           }`}
         >
@@ -187,7 +190,7 @@ export function FlashCard3D({
               {word.status !== 'known' && masteryCount > 0 && (
                 <span
                   title="Farklı zamanlarda doğru cevap ilerlemesi"
-                  className="inline-flex shrink-0 items-center rounded-full border border-emerald/35 bg-[var(--emerald-soft)] px-1.5 py-0.5 font-mono text-[9.5px] font-semibold leading-none tabular-nums text-emerald"
+                  className="inline-flex shrink-0 items-center rounded-full border border-emerald/35 bg-[var(--emerald-soft)] px-1.5 py-0.5 font-mono text-[11px] font-semibold leading-none tabular-nums text-emerald"
                 >
                   {masteryCount}/3
                 </span>
@@ -197,7 +200,7 @@ export function FlashCard3D({
             </div>
             <div className="flex shrink-0 items-center gap-1">
               {isKnownWithDecay && (
-                <span className="mr-1 rounded-full bg-[var(--amber-soft)] px-2 py-0.5 font-mono text-[10px] font-medium text-amber">
+                <span className="mr-1 rounded-full bg-[var(--amber-soft)] px-2 py-0.5 font-mono text-[11px] font-medium text-amber">
                   {vitalityStyle.label}
                 </span>
               )}
@@ -243,8 +246,8 @@ export function FlashCard3D({
           </div>
 
           {/* Editorial Illustration Banner */}
-          <div className="relative mt-3">
-            <WordIllustration word={word} variant="banner" />
+          <div className="relative mt-3 min-h-0 flex-1">
+            <WordIllustration word={word} variant="banner" className="aspect-auto! h-full" />
             {onEdit && (
               <button
                 type="button"
@@ -261,8 +264,8 @@ export function FlashCard3D({
           {/* English Word */}
           <div className="my-3 flex flex-col items-start gap-1">
             <h3
-              className={`font-serif font-medium leading-tight tracking-tight text-ink transition-all duration-300 ${
-                compact ? 'text-2xl' : 'text-[1.9rem] sm:text-[2.1rem]'
+              className={`font-serif font-medium leading-tight tracking-tight text-ink transition-all duration-300 line-clamp-3 ${
+                compact || word.english.length > 24 ? 'text-2xl' : 'text-[1.9rem] sm:text-[2.1rem]'
               } ${isKnownWithDecay ? vitalityStyle.className : ''}`}
               style={
                 isKnownWithDecay
@@ -285,12 +288,12 @@ export function FlashCard3D({
           {/* Tags + Vitality + Flip Cue */}
           <div className="flex flex-col gap-2.5">
             {word.tags.length > 0 && (
-              <div className="flex flex-wrap gap-1.5">
+              <div className="flex h-6 flex-wrap gap-1.5 overflow-hidden">
                 {word.tags.slice(0, 4).map((tag) => (
                   <TagBadge key={tag} label={tag} size="sm" />
                 ))}
                 {word.tags.length > 4 && (
-                  <span className="inline-flex items-center px-1.5 font-mono text-[10px] text-ink-muted">
+                  <span className="inline-flex items-center px-1.5 font-mono text-[11px] text-ink-muted">
                     +{word.tags.length - 4}
                   </span>
                 )}
@@ -308,7 +311,7 @@ export function FlashCard3D({
               {nextReviewLabel && (
                 <div className="flex items-center justify-between gap-2">
                   <span
-                    className={`inline-flex items-center rounded-full border px-2 py-0.5 font-mono text-[9.5px] font-medium leading-none ${
+                    className={`inline-flex items-center rounded-full border px-2 py-0.5 font-mono text-[11px] font-medium leading-none ${
                       dueNow
                         ? 'border-amber/45 bg-[var(--amber-soft)] text-amber'
                         : 'border-border/70 bg-surface-elevated text-ink-muted'
@@ -351,14 +354,14 @@ export function FlashCard3D({
                   {renderLearnButton('px-2.5 py-1 text-[11px]')}
                   </div>
                 ) : !word.lastReviewedAt ? (
-                  <span className="font-mono text-[10px] uppercase tracking-wider text-ink-muted/80">
+                  <span className="font-mono text-[11px] uppercase tracking-wider text-ink-muted/80">
                     Henüz tekrar edilmedi
                   </span>
                 ) : (
                   <span />
                 )}
                 <span
-                  className={`inline-flex shrink-0 items-center gap-1 whitespace-nowrap font-sans text-[10.5px] font-medium ${
+                  className={`inline-flex shrink-0 items-center gap-1 whitespace-nowrap font-sans text-[11px] font-medium ${
                     showFlipHint ? 'text-terracotta' : 'text-ink-muted'
                   }`}
                 >
@@ -373,7 +376,7 @@ export function FlashCard3D({
 
         {/* Back Face */}
         <div
-          className={`paper-card-elevated backface-hidden rotate-y-180 relative flex min-w-0 flex-col justify-between overflow-hidden rounded-2xl border-t-[3px] border-t-ink/15 [grid-area:1/1] ${cardPadding} ${minHeight} ${
+          className={`paper-card-elevated backface-hidden rotate-y-180 relative flex min-w-0 flex-col justify-between overflow-hidden rounded-2xl border-t-[3px] border-t-ink/15 [grid-area:1/1] ${cardPadding} ${cardHeight} ${
             !flipped ? 'pointer-events-none' : ''
           }`}
         >
@@ -389,7 +392,7 @@ export function FlashCard3D({
                 size="sm"
               />
               {word.status !== 'known' && masteryCount > 0 && (
-                <span className="inline-flex shrink-0 items-center rounded-full border border-emerald/35 bg-[var(--emerald-soft)] px-1.5 py-0.5 font-mono text-[9.5px] font-semibold leading-none tabular-nums text-emerald">
+                <span className="inline-flex shrink-0 items-center rounded-full border border-emerald/35 bg-[var(--emerald-soft)] px-1.5 py-0.5 font-mono text-[11px] font-semibold leading-none tabular-nums text-emerald">
                   {masteryCount}/3
                 </span>
               )}
@@ -439,7 +442,7 @@ export function FlashCard3D({
           </div>
 
           {/* Turkish Meaning + Context */}
-          <div className="my-3 flex flex-col gap-2.5">
+          <div className="my-3 flex min-h-0 flex-1 flex-col gap-2.5 overflow-y-auto [&>*]:shrink-0">
             <div className="flex items-center gap-3">
               <WordIllustration word={word} variant="thumb" />
               <p
@@ -468,7 +471,7 @@ export function FlashCard3D({
               <div className="flex items-start gap-2 rounded-xl border border-amber/25 bg-[var(--amber-soft)] px-3 py-2">
                 <Lightbulb className="mt-0.5 h-3.5 w-3.5 shrink-0 text-amber" />
                 <div className="min-w-0">
-                  <span className="block font-mono text-[9.5px] font-semibold uppercase tracking-[0.12em] text-amber">
+                  <span className="block font-mono text-[11px] font-semibold uppercase tracking-[0.12em] text-amber">
                     Çağrışım İpucu
                   </span>
                   <p className="mt-0.5 font-sans text-xs leading-relaxed text-ink/90">
@@ -481,7 +484,7 @@ export function FlashCard3D({
 
           {/* Footer: Stats + Actions */}
           <div className="flex flex-wrap items-center justify-between gap-2 border-t border-border/70 pt-2.5">
-            <div className="flex flex-wrap items-center gap-x-2 gap-y-0.5 font-mono text-[10px] tabular-nums text-ink-muted">
+            <div className="flex flex-wrap items-center gap-x-2 gap-y-0.5 font-mono text-[11px] tabular-nums text-ink-muted">
               <span>
                 Doğru <strong className="font-semibold text-emerald">{word.correctCount}</strong>
               </span>
@@ -507,7 +510,7 @@ export function FlashCard3D({
                         ? `${word.english} kelimesini Öğrendiklerimden çıkar`
                         : `${word.english} kelimesini biliyorum olarak işaretle`
                     }
-                    className={`inline-flex h-7 shrink-0 items-center gap-1 rounded-full border px-2 font-sans text-[10.5px] font-semibold transition-all active:scale-95 ${
+                    className={`inline-flex h-7 shrink-0 items-center gap-1 rounded-full border px-2 font-sans text-[11px] font-semibold transition-all active:scale-95 ${
                       word.status === 'known'
                         ? 'border-emerald bg-emerald text-surface hover:opacity-90'
                         : 'border-emerald/40 bg-[var(--emerald-soft)] text-emerald hover:border-emerald/70'
@@ -526,7 +529,21 @@ export function FlashCard3D({
                     )}
                   </button>
                 )}
-                {onToggleKnown && !confirmingDelete && renderLearnButton('h-7 px-2 text-[10.5px]')}
+                {onToggleKnown && !confirmingDelete && renderLearnButton('h-7 px-2 text-[11px]')}
+                {onEdit && !confirmingDelete && (
+                  <button
+                    type="button"
+                    onClick={(e) => {
+                      e.stopPropagation();
+                      askCardReport(word);
+                    }}
+                    aria-label="Bu kartta hata var"
+                    title="Hata bildir"
+                    className="inline-flex h-8 w-8 items-center justify-center rounded-lg text-ink-muted transition-colors hover:bg-surface-elevated hover:text-ink"
+                  >
+                    <Flag className="h-3.5 w-3.5" aria-hidden="true" />
+                  </button>
+                )}
                 {onEdit && !confirmingDelete && (
                   <button
                     type="button"

@@ -7,7 +7,15 @@ import zlib from 'node:zlib';
 import { DatabaseSync } from 'node:sqlite';
 import { createBackupService } from './backup.mjs';
 import { createChangeTracker } from './changes.mjs';
-import { isAllowedOrigin, keysMatch, parseOriginList } from './security.mjs';
+import {
+  createRateLimiter,
+  isAllowedHost,
+  isAllowedOrigin,
+  keysMatch,
+  parseHostList,
+  parseOriginList,
+} from './security.mjs';
+import { pruneTtsCache } from './ttsCache.mjs';
 import { createWordImageService } from './wordImageService.mjs';
 
 const PORT = Number.parseInt(process.env.PORT || '8080', 10);
@@ -18,11 +26,32 @@ const TTS_CACHE_DIR = path.join(path.dirname(DB_PATH), 'tts-cache');
 const DIST_DIR = path.resolve(process.cwd(), process.env.DIST_DIR || './dist');
 const API_KEY = (process.env.MUREKKEP_API_KEY || '').trim();
 const ALLOWED_ORIGINS = parseOriginList(process.env.MUREKKEP_ALLOWED_ORIGINS);
+const ALLOWED_HOSTS = parseHostList(process.env.MUREKKEP_ALLOWED_HOSTS, ALLOWED_ORIGINS);
 const BACKUP_DIR = path.resolve(process.env.BACKUP_DIR || path.join(path.dirname(DB_PATH), 'yedekler'));
+/** A second folder, best on another disk or a synced drive, that gets a copy of every backup. */
+const BACKUP_COPY_DIR = (process.env.BACKUP_COPY_DIR || '').trim();
 const PIXABAY_API_KEY = (process.env.PIXABAY_API_KEY || '').trim();
 const PEXELS_API_KEY = (process.env.PEXELS_API_KEY || '').trim();
-const MAX_BODY_BYTES = 10 * 1024 * 1024; // 10 MB
+const MAX_BODY_BYTES = 25 * 1024 * 1024;
+const MAX_TTS_CACHE_BYTES = 300 * 1024 * 1024;
 const MAX_UNPACKED_BYTES = 50 * 1024 * 1024;
+/** Speech and pictures are fetched from outside services; a person never needs more than this. */
+const allowMediaRequest = createRateLimiter({ limit: 300, windowMs: 60_000 });
+/** Slows down guessing the API key. */
+const allowFailedLogin = createRateLimiter({ limit: 30, windowMs: 60_000 });
+
+const CONTENT_SECURITY_POLICY = [
+  "default-src 'self'",
+  "script-src 'self'",
+  "style-src 'self' 'unsafe-inline' https://fonts.googleapis.com",
+  "font-src 'self' https://fonts.gstatic.com",
+  'img-src * data: blob:',
+  'media-src * data: blob:',
+  'connect-src *',
+  "object-src 'none'",
+  "base-uri 'self'",
+  "frame-ancestors 'self'",
+].join('; ');
 
 fs.mkdirSync(path.dirname(DB_PATH), { recursive: true });
 fs.mkdirSync(TTS_CACHE_DIR, { recursive: true });
@@ -263,9 +292,15 @@ const insertLogStmt = db.prepare(`
 
 const VALID_STATUSES = new Set(['new', 'learning', 'known']);
 const VALID_LEVELS = new Set(['A1', 'A2', 'B1', 'B2', 'C1', 'C2']);
-const VALID_WORD_TYPES = new Set(['term', 'adjective', 'verb']);
+const VALID_WORD_TYPES = new Set(['term', 'adjective', 'verb', 'adverb', 'connector', 'phrase']);
 const VALID_MODES = new Set(['classic', 'sticky', 'sprint', 'decay_refresh']);
 const VALID_RESULTS = new Set(['exact', 'close', 'wrong', 'skipped']);
+
+/** A card without a photo has the text 'none' there. */
+function hasPicture(imageUrl) {
+  const url = String(imageUrl ?? '').trim();
+  return url !== '' && url !== 'none';
+}
 
 function parseTs(value) {
   if (!value || typeof value !== 'string') return 0;
@@ -432,7 +467,8 @@ function readJsonBody(req) {
     req.on('data', (chunk) => {
       total += chunk.length;
       if (total > MAX_BODY_BYTES) {
-        req.destroy();
+        // The rest is read and dropped, so the sender still receives the answer
+        chunks.length = 0;
         reject(new Error('PAYLOAD_TOO_LARGE'));
         return;
       }
@@ -440,6 +476,7 @@ function readJsonBody(req) {
     });
 
     req.on('end', async () => {
+      if (total > MAX_BODY_BYTES) return;
       if (chunks.length === 0) {
         resolve({});
         return;
@@ -590,6 +627,9 @@ function serveStatic(req, res, pathname) {
     'Content-Length': stat.size,
     'X-Content-Type-Options': 'nosniff',
     'Referrer-Policy': 'strict-origin-when-cross-origin',
+    ...(ext === '.html' || relFromDist === 'index.html'
+      ? { 'Content-Security-Policy': CONTENT_SECURITY_POLICY }
+      : {}),
   });
 
   if (req.method === 'HEAD') {
@@ -721,7 +761,7 @@ function sendImageBuffer(res, buffer, contentType = 'image/jpeg', source = '') {
   res.end(buffer);
 }
 
-const backups = createBackupService({ db, dir: BACKUP_DIR });
+const backups = createBackupService({ db, dir: BACKUP_DIR, copyDir: BACKUP_COPY_DIR });
 
 const server = http.createServer(async (req, res) => {
   const host = req.headers.host || `127.0.0.1:${PORT}`;
@@ -737,6 +777,11 @@ const server = http.createServer(async (req, res) => {
 
   // API Routes
   if (pathname.startsWith('/api/')) {
+    if (!isAllowedHost(req.headers.host, ALLOWED_HOSTS)) {
+      sendJson(res, 403, { error: 'Bu adresten gelen isteklere izin verilmiyor.' });
+      return;
+    }
+
     setCorsHeaders(res);
 
     if (!isAllowedOrigin(req.headers.origin, req.headers.host, ALLOWED_ORIGINS)) {
@@ -751,6 +796,11 @@ const server = http.createServer(async (req, res) => {
     }
 
     if (pathname === '/api/health' && req.method === 'GET') {
+      // Numbers about the data are only for those who may read it
+      if (!isAuthorized(req)) {
+        sendJson(res, 200, { ok: true, app: 'murekkep', authRequired: true, authorized: false });
+        return;
+      }
       const wordsCount = Number(countWordsStmt.get()?.count ?? 0);
       const logsCount = Number(countLogsStmt.get()?.count ?? 0);
       const grammarCount = Number(countGrammarStmt.get()?.count ?? 0);
@@ -762,6 +812,7 @@ const server = http.createServer(async (req, res) => {
         logsCount,
         grammarCount,
         authRequired: Boolean(API_KEY),
+        authorized: true,
         lastBackup: backups.latest(),
         serverTime: new Date().toISOString(),
       });
@@ -769,13 +820,20 @@ const server = http.createServer(async (req, res) => {
     }
 
     if (!isAuthorized(req)) {
-      const queryKey = (url.searchParams.get('apiKey') || '').trim();
-      const isImageRoute =
-        pathname === '/api/word-image' || pathname === '/api/word-image-search';
-      if (!(isImageRoute && API_KEY && keysMatch(queryKey, API_KEY))) {
-        sendJson(res, 401, { error: 'API anahtarı geçersiz veya eksik.' });
+      if (!allowFailedLogin(req.socket.remoteAddress)) {
+        sendJson(res, 429, { error: 'Çok fazla hatalı deneme. Bir dakika sonra tekrar dene.' });
         return;
       }
+      sendJson(res, 401, { error: 'API anahtarı geçersiz veya eksik.' });
+      return;
+    }
+
+    if (
+      (pathname === '/api/tts' || pathname.startsWith('/api/word-image')) &&
+      !allowMediaRequest(req.socket.remoteAddress)
+    ) {
+      sendJson(res, 429, { error: 'Çok fazla istek. Bir dakika sonra tekrar dene.' });
+      return;
     }
 
     if (pathname === '/api/word-image-search' && req.method === 'GET') {
@@ -885,6 +943,8 @@ const server = http.createServer(async (req, res) => {
             'Cache-Control': 'public, max-age=31536000, immutable',
             'X-Content-Type-Options': 'nosniff',
           });
+          const usedAt = new Date();
+          fs.utimes(cachePath, usedAt, usedAt, () => {});
           fs.createReadStream(cachePath).pipe(res);
           return;
         }
@@ -925,7 +985,7 @@ const server = http.createServer(async (req, res) => {
         body = await readJsonBody(req);
       } catch (err) {
         if (err instanceof Error && err.message === 'PAYLOAD_TOO_LARGE') {
-          sendJson(res, 413, { error: 'İstek boyutu çok büyük (maks. 10 MB).' });
+          sendJson(res, 413, { error: 'İstek boyutu çok büyük (maks. 25 MB).' });
           return;
         }
         sendJson(res, 400, { error: 'Geçersiz JSON gövdesi.' });
@@ -1260,7 +1320,7 @@ const server = http.createServer(async (req, res) => {
               Math.max(0, Number(r.srs_repetitions || 0)) * 2) *
             10;
           if (r.in_notebook) score += 120;
-          if (r.image_url && String(r.image_url).trim()) score += 40;
+          if (hasPicture(r.image_url)) score += 40;
           if (r.example_sentence && String(r.example_sentence).trim()) score += 20;
           if (r.mnemonic && String(r.mnemonic).trim()) score += 15;
           if (r.phonetic && String(r.phonetic).trim()) score += 10;
@@ -1359,7 +1419,7 @@ const server = http.createServer(async (req, res) => {
               learnListAt = loser.learn_list_at;
               changedWinner = true;
             }
-            if (!imageUrl && loser.image_url) {
+            if (!hasPicture(imageUrl) && hasPicture(loser.image_url)) {
               imageUrl = loser.image_url;
               changedWinner = true;
             }
@@ -1476,11 +1536,28 @@ function runDailyBackup() {
     console.error('Otomatik yedek alınamadı:', err);
   }
 }
-runDailyBackup();
-setInterval(runDailyBackup, 60 * 60 * 1000).unref();
+function cleanTtsCache() {
+  try {
+    pruneTtsCache(TTS_CACHE_DIR, MAX_TTS_CACHE_BYTES);
+  } catch (err) {
+    console.error('Ses önbelleği temizlenemedi:', err);
+  }
+}
+
+function runHourlyJobs() {
+  runDailyBackup();
+  cleanTtsCache();
+}
+runHourlyJobs();
+setInterval(runHourlyJobs, 60 * 60 * 1000).unref();
 
 server.listen(PORT, '0.0.0.0', () => {
   console.log(`Mürekkep server listening on http://0.0.0.0:${PORT} (DB: ${DB_PATH})`);
+  if (!API_KEY) {
+    console.warn(
+      'UYARI: MUREKKEP_API_KEY tanımlı değil. Bu ağdaki her cihaz verilerini okuyabilir ve silebilir. Kurulum: README.md',
+    );
+  }
 });
 
 function shutdown() {

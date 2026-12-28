@@ -175,7 +175,7 @@ describe('wordImageApi URL builder', () => {
     expect(parsed.searchParams.get('type')).toBe('verb');
     expect(parsed.searchParams.get('tags')).toBe('Deyim,İlişkiler,Günlük');
     expect(parsed.searchParams.get('motif')).toBe('speech');
-    expect(parsed.searchParams.get('apiKey')).toBe('secret123');
+    expect(parsed.href).not.toContain('secret123');
   });
 
   it('returns null when disabled or phrase exceeds 6 words', () => {
@@ -205,7 +205,7 @@ describe('wordImageApi URL builder', () => {
     expect(formatImageSourceLabel('wikimedia')).toBe('Wikimedia');
   });
 
-  it('guarantees 100% of SEED_WORDS have valid image URLs with no external SVGs', () => {
+  it('guarantees 100% of SEED_WORDS have a valid image URL or an explicit no-photo mark', () => {
     const missing: string[] = [];
     const invalid: string[] = [];
     for (const word of SEED_WORDS) {
@@ -214,7 +214,7 @@ describe('wordImageApi URL builder', () => {
         missing.push(word.english);
         continue;
       }
-      if (url.startsWith('/word-images/')) continue;
+      if (url === 'none' || url.startsWith('/word-images/')) continue;
       if (!url.startsWith('https://') || /\.(svg|tif|tiff|pdf|djvu|gif)(\?|#|$)/i.test(url)) {
         invalid.push(`${word.english}: ${url}`);
       }

@@ -1,8 +1,8 @@
 import { useEffect, useId, useMemo, useState } from 'react';
 import type { VocabWord } from '../types/vocab';
-import { getWordVisualVariant, inferWordMotif, type WordMotif } from '../lib/wordVisuals';
+import { getWordVisualVariant, inferWordMotif, NO_PHOTO, type WordMotif } from '../lib/wordVisuals';
 import { cacheImage, readCachedImage } from '../lib/imageCache';
-import { buildAutoWordImageUrl } from '../lib/wordImageApi';
+import { buildAutoWordImageUrl, fetchProtectedImage, needsImageAuth } from '../lib/wordImageApi';
 
 const failedServerImages = new Set<string>();
 
@@ -454,6 +454,7 @@ export function WordIllustration({
   const tagsKey = (word.tags ?? []).slice(0, 3).join(',');
 
   const resolvedSrc = useMemo(() => {
+    if (word.imageUrl === NO_PHOTO) return null;
     if (word.imageUrl) return word.imageUrl;
     const autoUrl = buildAutoWordImageUrl({
       english: word.english,
@@ -475,23 +476,29 @@ export function WordIllustration({
 
   // Without a connection the picture comes from the copy saved when it was last seen
   useEffect(() => {
-    if (!imgError || !resolvedSrc) return;
+    const isProtected = Boolean(resolvedSrc) && needsImageAuth(resolvedSrc!);
+    if (!resolvedSrc || (!imgError && !isProtected)) return;
+    const abort = new AbortController();
     let objectUrl: string | null = null;
     let cancelled = false;
-    void readCachedImage(resolvedSrc).then((blob) => {
+    const load = isProtected ? fetchProtectedImage(resolvedSrc, abort.signal) : readCachedImage(resolvedSrc);
+    void load.then((blob) => {
       if (!blob || cancelled) return;
       objectUrl = URL.createObjectURL(blob);
       setSavedCopy({ src: resolvedSrc, objectUrl });
     });
     return () => {
       cancelled = true;
+      abort.abort();
       if (objectUrl) URL.revokeObjectURL(objectUrl);
       setSavedCopy(null);
     };
   }, [imgError, resolvedSrc]);
 
   const savedSrc = savedCopy?.src === resolvedSrc ? savedCopy?.objectUrl : undefined;
-  const showImg = Boolean(resolvedSrc) && (!imgError || Boolean(savedSrc));
+  // A protected picture has no address an <img> could load by itself
+  const showImg =
+    Boolean(resolvedSrc) && (Boolean(savedSrc) || (!imgError && !needsImageAuth(resolvedSrc!)));
 
   const wrapperClass =
     variant === 'banner'

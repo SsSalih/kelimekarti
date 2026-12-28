@@ -7,6 +7,7 @@ import { B1_GRAMMAR_RULES } from './grammarRules/b1';
 import { B2_GRAMMAR_RULES } from './grammarRules/b2';
 import { C1_GRAMMAR_RULES } from './grammarRules/c1';
 import { C2_GRAMMAR_RULES } from './grammarRules/c2';
+import { MORE_GRAMMAR_RULES } from './grammarRules/more';
 
 export interface GrammarCategoryMeta {
   id: GrammarCategory;
@@ -146,9 +147,9 @@ const CORE_GRAMMAR_RULES: GrammarRule[] = [
         note: 'Düzenli fiil: walk → walked (-ed).',
       },
       {
-        english: 'She bought a warm umbrella before the rain started.',
+        english: 'She bought a yellow umbrella before the rain started.',
         highlight: 'bought',
-        turkish: 'Yağmur başlamadan önce sıcak renkli bir şemsiye aldı.',
+        turkish: 'Yağmur başlamadan önce sarı bir şemsiye aldı.',
         note: 'Düzensiz fiiller: buy → bought, start → started.',
       },
       {
@@ -1031,7 +1032,7 @@ const CORE_GRAMMAR_RULES: GrammarRule[] = [
     ],
     formula: {
       affirmative: 'enjoy/finish/avoid + V-ing  |  want/decide/plan + to V1',
-      negative: 'avoid not + V-ing  |  decide + not to V1',
+      negative: "don't enjoy + V-ing  |  decide + not to V1",
       question: 'Do you enjoy V-ing?  |  Do you plan to V1?',
     },
     signalWords: ['enjoy + -ing', 'finish + -ing', 'avoid + -ing', 'want + to', 'decide + to', 'promise + to'],
@@ -1475,8 +1476,11 @@ export const GRAMMAR_RULES: GrammarRule[] = [
   ...B2_GRAMMAR_RULES,
   ...C1_GRAMMAR_RULES,
   ...C2_GRAMMAR_RULES,
+  ...MORE_GRAMMAR_RULES,
 ]
   .sort((a, b) => a.order - b.order)
+  // Later lessons are placed between older ones, so the numbers are given again here
+  .map((rule, index) => ({ ...rule, order: index + 1 }))
   .map(withExtras);
 
 export function getGrammarRuleById(id: string): GrammarRule | undefined {

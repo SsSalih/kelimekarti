@@ -167,7 +167,7 @@ export function PlacementTestModal({
               </div>
 
               <div className="rounded-2xl border border-border bg-bg/80 px-4 py-5 text-center">
-                <p className="font-mono text-[10px] uppercase tracking-[0.14em] text-ink-muted">
+                <p className="font-mono text-[11px] uppercase tracking-[0.14em] text-ink-muted">
                   Bu kelimenin Türkçe anlamı nedir?
                 </p>
                 <div className="mt-2 flex items-center justify-center gap-2">
@@ -220,7 +220,7 @@ export function PlacementTestModal({
           {stage === 'result' && result && (
             <div className="space-y-4">
               <div className="rounded-2xl border border-emerald/35 bg-[var(--emerald-soft)] px-4 py-4 text-center">
-                <p className="font-mono text-[10px] font-semibold uppercase tracking-[0.14em] text-emerald">
+                <p className="font-mono text-[11px] font-semibold uppercase tracking-[0.14em] text-emerald">
                   Önerilen Başlangıç Seviyesi
                 </p>
                 <div className="mt-1.5 flex items-center justify-center gap-2">

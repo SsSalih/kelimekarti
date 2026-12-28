@@ -5,7 +5,7 @@ import type { VocabWord } from '../../types/vocab';
 import { SEED_WORDS } from '../seedData';
 import { remoteRowToWord, syncWithSupabase, wordToRemoteRow, type RemoteWordRow } from '../sync';
 
-const seed = SEED_WORDS.find((item) => item.english === 'Until')!;
+const seed = SEED_WORDS.find((item) => item.english === 'until')!;
 const OLD_SENTENCE = 'Until, we continued reading quietly until dusk.';
 
 const oldCard: VocabWord = {

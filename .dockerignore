@@ -13,3 +13,5 @@ data
 .github
 *.jks
 *.keystore
+yedek-kopya
+.tmp-image-patches

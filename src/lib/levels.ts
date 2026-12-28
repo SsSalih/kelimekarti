@@ -13,6 +13,9 @@ export const WORD_TYPES: readonly WordType[] = [
   'term',
   'adjective',
   'verb',
+  'adverb',
+  'connector',
+  'phrase',
 ] as const;
 
 export interface LevelMeta {
@@ -87,9 +90,9 @@ export const LEVEL_META: Record<WordLevel, LevelMeta> = {
 export const WORD_TYPE_META: Record<WordType, WordTypeMeta> = {
   term: {
     type: 'term',
-    label: 'Terim',
-    pluralLabel: 'Terimler',
-    description: 'İsimler, deyimler, bağlaçlar ve kavramlar',
+    label: 'İsim',
+    pluralLabel: 'İsimler',
+    description: 'Kişi, nesne, yer ve kavram adları',
     badgeClass: 'border-amber/40 bg-[var(--amber-soft)] text-amber',
     dotClass: 'bg-amber',
   },
@@ -108,6 +111,30 @@ export const WORD_TYPE_META: Record<WordType, WordTypeMeta> = {
     description: 'Eylemler ve phrasal verb yapıları',
     badgeClass: 'border-emerald/40 bg-[var(--emerald-soft)] text-emerald',
     dotClass: 'bg-emerald',
+  },
+  adverb: {
+    type: 'adverb',
+    label: 'Zarf',
+    pluralLabel: 'Zarflar',
+    description: 'Nasıl, ne zaman ve ne kadar sorularının cevapları',
+    badgeClass: 'border-border-strong bg-surface-elevated text-ink',
+    dotClass: 'bg-ink-muted',
+  },
+  connector: {
+    type: 'connector',
+    label: 'Bağlaç / edat',
+    pluralLabel: 'Bağlaç, edat ve zamirler',
+    description: 'Cümleyi birbirine bağlayan küçük sözcükler',
+    badgeClass: 'border-amber/30 bg-surface-elevated text-amber',
+    dotClass: 'bg-amber/70',
+  },
+  phrase: {
+    type: 'phrase',
+    label: 'Kalıp',
+    pluralLabel: 'Kalıplar ve deyimler',
+    description: 'Günlük kalıplar, deyimler ve atasözleri',
+    badgeClass: 'border-terracotta/30 bg-surface-elevated text-terracotta',
+    dotClass: 'bg-terracotta/70',
   },
 };
 

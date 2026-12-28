@@ -24,11 +24,11 @@ Stepmother: Only the servant. She wasn't at the ball.|Yalnızca hizmetçi. O bal
 But Cinderella sat down and put on the shoe easily. Then she took the other one out of her pocket!|Ama Külkedisi oturdu ve ayakkabıyı kolayca giydi. Sonra cebinden diğer tekini çıkardı!
 The prince looked at her face and knew her at once. They got married in the spring, and Cinderella never slept next to the fire again.|Prens yüzüne baktı ve onu hemen tanıdı. İlkbaharda evlendiler ve Külkedisi bir daha asla ateşin yanında uyumadı.
 *palace=saray;midnight=gece yarısı;servant=hizmetçi;dress=elbise;prince=prens;marry=evlenmek;pumpkin=balkabağı
-?Kıza neden "Külkedisi" dediler?|Geceleri ateşin yanında uyuduğu için|Kedileri sevdiği için|Saçları gri olduğu için|Babasının adı böyle olduğu için|"At night she slept next to the fire, so they called her Cinderella."
-?Gece on ikide ne olacaktı?|Her şey eski hâline dönecekti|Balo başlayacaktı|Prens evlenecekti|Peri geri gelecekti|"At twelve o'clock everything will change back."
+?Kıza neden "Külkedisi" dediler?|Geceleri ateşin yanında uyuduğu için|Evdeki bütün kedilere o baktığı için|Saçları gri olduğu için|Babasının adı böyle olduğu için|"At night she slept next to the fire, so they called her Cinderella."
+?Gece on ikide ne olacaktı?|Her şey eski hâline dönecekti|Balo başlayacaktı|Prens başka biriyle evlenecekti|Peri geri gelecekti|"At twelve o'clock everything will change back."
 ?Altı fare neye dönüştü?|Beyaz atlara|Hizmetçilere|Ayakkabılara|Arabaya|"Six mice became six white horses."
 ?Ayakkabı neden ikinci kız kardeşe olmadı?|Ayağı fazla genişti|Ayağı fazla uzundu|Ayağı küçüktü|Denemek istemedi|"The second sister's foot was too wide."
-?Külkedisi balodaki kız olduğunu nasıl kanıtladı?|Ayakkabının diğer tekini çıkararak|Dans ederek|Periyi çağırarak|Mektubu göstererek|"She took the other one out of her pocket!"
+?Külkedisi balodaki kız olduğunu nasıl kanıtladı?|Ayakkabının diğer tekini çıkararak|Dans ederek|Periyi çağırarak|Prensin yazdığı mektubu göstererek|"She took the other one out of her pocket!"
 
 #hansel-gretel|A2|Hansel and Gretel|Hansel ile Gretel|Ormanda kaybolan iki kardeş ve şekerden ev|Karanlık orman
 Hansel and his sister Gretel lived near a dark forest with their father and stepmother. The family was poor, and one winter there was almost nothing to eat.|Hansel ve kız kardeşi Gretel, babaları ve üvey anneleriyle karanlık bir ormanın yakınında yaşıyordu. Aile yoksuldu ve bir kış neredeyse yiyecek hiçbir şey kalmadı.
@@ -55,9 +55,9 @@ Father: My children! I looked for you every day. She is gone, and I will never l
 After that they always had bread on the table, and nobody in the house was ever hungry.|Ondan sonra masalarında hep ekmek oldu ve evde kimse bir daha aç kalmadı.
 *path=patika, yol;witch=cadı;stone=taş;cage=kafes;oven=fırın;pocket=cep;poor=yoksul
 ?Çocuklar ilk seferinde evi nasıl buldu?|Beyaz taşları izleyerek|Ekmek parçalarını izleyerek|Kuşları izleyerek|Babalarının sesiyle|Hansel yola beyaz taşlar bırakmıştı.
-?İkinci seferde plan neden işe yaramadı?|Kuşlar ekmeği yedi|Yağmur yağdı|Ay çıkmadı|Hansel unuttu|"The birds had eaten it!"
+?İkinci seferde plan neden işe yaramadı?|Kuşlar ekmeği yedi|Yağmur yağdı|Gece bulutluydu ve ay çıkmadı|Hansel unuttu|"The birds had eaten it!"
 ?Hansel cadıya parmağı yerine ne gösterdi?|Tavuk kemiği|Bir dal|Bir taş|Gretel'in parmağını|"Hansel showed her an old chicken bone."
-?Gretel neden "Can you show me?" dedi?|Cadıyı fırına yaklaştırmak için|Yemek yapmayı öğrenmek için|Zaman kazanıp uyumak için|Gözleri bozuk olduğu için|Cadı başını fırına sokunca onu itti.
+?Gretel neden "Can you show me?" dedi?|Cadıyı fırına yaklaştırmak için|Yemek yapmayı öğrenmek için|Zaman kazanıp uyumak için|Karanlıkta fırını iyi göremediği için|Cadı başını fırına sokunca onu itti.
 ?Çocuklar eve ne götürdü?|Altın ve mücevher|Şeker ve kek|Ekmek|Tavuk|"They found boxes of gold and jewels."
 
 #ugly-duckling|A2|The Ugly Duckling|Çirkin Ördek Yavrusu|Kendini arayan yalnız bir kuş|Göl kıyısı · Yazdan ilkbahara
@@ -85,10 +85,10 @@ Children: Look! There is a new one! And he is the most beautiful of all!|Bakın!
 The young swan was a little shy. He thought about the farm, the ice and the long winter.|Genç kuğu biraz utandı. Çiftliği, buzu ve uzun kışı düşündü.
 Swan: I never dreamed of so much happiness when I was the ugly duckling.|Çirkin ördek yavrusuyken bu kadar mutluluğu hayal bile etmemiştim.
 *ugly=çirkin;egg=yumurta;lake=göl;wing=kanat;ice=buz;alone=yalnız;swan=kuğu
-?En büyük yumurta neden dikkat çekiyordu?|Diğerlerinden geç açıldı|Sarıydı|Kırıktı|Suyun içindeydi|Anne ördek onun için üç gün daha bekledi.
-?Tavuk ve kedi yavruyu neden istemedi?|Onların yaptıklarını yapamadığı için|Çok yediği için|Gürültü yaptığı için|Uçtuğu için|Yumurtlayamıyor, fare de yakalayamıyordu.
+?En büyük yumurta neden dikkat çekiyordu?|Diğerlerinden geç açıldı|Sarıydı|Kırıktı|Yuvada değil, suyun içindeydi|Anne ördek onun için üç gün daha bekledi.
+?Tavuk ve kedi yavruyu neden istemedi?|Onların yaptıklarını yapamadığı için|Bütün yemeklerini yiyip bitirdiği için|Gürültü yaptığı için|Uçtuğu için|Yumurtlayamıyor, fare de yakalayamıyordu.
 ?Yavruyu buzdan kim kurtardı?|Bir çiftçi|Yaşlı kadın|Kuğular|Anne ördek|"A farmer found him, broke the ice and carried him home."
-?Kuğuların yanına giderken ne düşünüyordu?|Canını yakabileceklerini ama yalnızlığın daha kötü olduğunu|Onların kendisini tanıdığını|Orada yiyecek bulacağını|Artık güzel olduğunu|"It is better than being alone."
+?Kuğuların yanına giderken ne düşünüyordu?|Canını yakabileceklerini ama yalnızlığın daha kötü olduğunu|Onların kendisini tanıdığını|Orada kış boyunca yetecek kadar yiyecek ve sıcak bir yuva bulacağını|Artık güzel olduğunu|"It is better than being alone."
 ?Kuğu olduğunu nasıl anladı?|Kendini suda görünce|Çocuklar söyleyince|Uçunca|Annesi gelince|"Then he saw himself in the clear water."
 
 #jack-beanstalk|A2|Jack and the Beanstalk|Jack ve Fasulye Sırığı|Bir avuç fasulye, bir dev ve altın yumurta|Köy ve bulutların üstü
@@ -116,11 +116,11 @@ Jack: Mum! Bring me the axe! Quickly!|Anne! Bana baltayı getir! Çabuk!
 He cut the plant once, twice, three times. It fell with a terrible noise, and the giant fell with it. That was the end of him.|Bitkiye bir, iki, üç kez vurdu. Korkunç bir gürültüyle devrildi ve dev de onunla birlikte düştü. Bu onun sonu oldu.
 The hen laid a golden egg every day. Jack bought back the old cow, and he and his mother were never hungry again.|Tavuk her gün altın bir yumurta yumurtladı. Jack yaşlı ineği geri aldı ve annesiyle bir daha hiç aç kalmadı.
 *market=pazar;bean=fasulye;giant=dev;climb=tırmanmak;castle=kale, şato;gold=altın;thief=hırsız
-?Jack ineği neyle değiştirdi?|Beş fasulyeyle|Bir tavukla|Altınla|Ekmekle|"I will give you five beans for it."
+?Jack ineği neyle değiştirdi?|Beş fasulyeyle|Altın yumurtlayan bir tavukla|Altınla|Ekmekle|"I will give you five beans for it."
 ?Annesi fasulyeleri ne yaptı?|Pencereden attı|Pişirdi|Sattı|Toprağa ekti|"She threw the beans out of the window."
-?Jack devden nereye saklandı?|Büyük bir tencereye|Dolaba|Masanın altına|Yatağın altına|"Jack jumped into a big pot."
+?Jack devden nereye saklandı?|Büyük bir tencereye|Dolaba|Masanın altına|Devin yatağının altına|"Jack jumped into a big pot."
 ?Dev neden uyandı?|Tavuk ses çıkardı|Jack düştü|Karısı bağırdı|Kapı çarptı|"The hen made a loud noise, and the giant woke up."
-?Dev nasıl yenildi?|Jack bitkiyi kesince düştü|Kale yıkıldı|Karısı onu kovdu|Tavuk onu ısırdı|Jack bitkiyi baltayla kesti ve dev onunla birlikte düştü.
+?Dev nasıl yenildi?|Jack bitkiyi kesince düştü|Kale yıkıldı|Karısı onu kaleden kovunca kaçtı|Tavuk onu ısırdı|Jack bitkiyi baltayla kesti ve dev onunla birlikte düştü.
 
 #snow-white|A2|Snow White|Pamuk Prenses|Sihirli ayna ve yedi küçük dost|Dağ evi · Kış
 One winter day a queen was sewing at a window. Snow was falling outside. She wished for a daughter with skin as white as snow, lips as red as blood and hair as black as the night.|Bir kış günü bir kraliçe pencerenin yanında dikiş dikiyordu. Dışarıda kar yağıyordu. Teni kar gibi beyaz, dudakları kan gibi kırmızı, saçları gece gibi siyah bir kızı olmasını diledi.
@@ -148,11 +148,11 @@ Snow White: Where am I?|Neredeyim ben?
 Prince: You are safe, and you are with friends.|Güvendesin ve dostlarının yanındasın.
 There was a big wedding, and the seven dwarfs sat at the first table. When the queen heard the news, she broke her mirror and left the country for ever.|Büyük bir düğün oldu ve yedi cüceler ilk masaya oturdu. Kraliçe haberi duyunca aynasını kırdı ve ülkeyi sonsuza dek terk etti.
 *mirror=ayna;queen=kraliçe;hunter=avcı;poison=zehir;wake up=uyanmak;wedding=düğün;cruel=acımasız
-?Kraliçe neden öfkelendi?|Ayna Pamuk Prenses'in daha güzel olduğunu söylediği için|Kral gittiği için|Ayna kırıldığı için|Avcı kaçtığı için|"Snow White is more beautiful than you."
+?Kraliçe neden öfkelendi?|Ayna Pamuk Prenses'in daha güzel olduğunu söylediği için|Kral gittiği için|Ayna kırıldığı için|Avcı emrini dinlemeyip ormana kaçtığı için, tek başına kaldığından|"Snow White is more beautiful than you."
 ?Avcı ne yaptı?|Kızın kaçmasına izin verdi|Kızı cücelere götürdü|Kızı saraya geri getirdi|Kraliçeyi yakaladı|"Run away, child, and never come back!"
 ?Elmanın hangi yarısı zehirliydi?|Kırmızı|Beyaz|İkisi de|Hiçbiri|"The red half was full of poison."
-?Pamuk Prenses nasıl uyandı?|Sandık sarsılınca elma parçası ağzından çıktı|Prens onu öptü|Cüceler ilaç verdi|Ayna onu çağırdı|Bu anlatımda, adamlardan biri takılınca sandık sarsılır.
-?Cüceler neden cam bir sandık yaptı?|Onu toprağa koymaya kıyamadıkları için|Prens istediği için|Hava soğuk olduğu için|Kraliçeden saklamak için|"They could not put her in the dark ground."
+?Pamuk Prenses nasıl uyandı?|Sandık sarsılınca elma parçası ağzından çıktı|Prens onu öptü|Cüceler ona ormandan topladıkları otlarla ilaç yaptı|Ayna onu çağırdı|Bu anlatımda, adamlardan biri takılınca sandık sarsılır.
+?Cüceler neden cam bir sandık yaptı?|Onu toprağa koymaya kıyamadıkları için|Prens istediği için|Hava soğuk ve yer donmuş olduğu için|Kraliçeden saklamak için|"They could not put her in the dark ground."
 
 +story-a2-train
 They found two seats by the window. Outside, the rain was getting heavier.|Pencere kenarında iki koltuk buldular. Dışarıda yağmur şiddetleniyordu.
@@ -167,6 +167,6 @@ A small child at the back started to cry, so Deniz turned on the light on a phon
 When the lights came back, people clapped. The train moved again, slowly at first and then faster.|Işıklar geri gelince insanlar alkışladı. Tren yeniden hareket etti, önce yavaş, sonra daha hızlı.
 Mark: This was the longest journey of my life, and also the nicest one.|Bu hayatımın en uzun yolculuğuydu, aynı zamanda en güzeliydi.
 Deniz: Let's have a proper coffee in Ankara next week. We don't need a late train for that!|Haftaya Ankara'da doğru dürüst bir kahve içelim. Bunun için gecikmiş bir trene ihtiyacımız yok!
-?Tren tarlaların ortasında durunca Deniz ne yaptı?|Komik bir hikâye anlattı|Trenden indi|Uyudu|Şikâyet etti|Ağlayan çocuk için telefonunun ışığında hikâye anlattı.
-?Yolculuğun sonunda ne planladılar?|Ankara'da kahve içmeyi|Birlikte çalışmayı|Aynı trenle dönmeyi|Bir hikâye yazmayı|"Let's have a proper coffee in Ankara next week."
+?Tren tarlaların ortasında durunca Deniz ne yaptı?|Komik bir hikâye anlattı|Trenden indi|Uyudu|Görevlilere gidip şikâyet etti|Ağlayan çocuk için telefonunun ışığında hikâye anlattı.
+?Yolculuğun sonunda ne planladılar?|Ankara'da kahve içmeyi|Birlikte çalışmayı|Pazar günü aynı trenle dönmeyi|Bir hikâye yazmayı|"Let's have a proper coffee in Ankara next week."
 `;

@@ -27,6 +27,7 @@ import {
   generateProgressiveHint,
   parseAcceptedMeanings,
 } from '../lib/evaluator';
+import { useBackHandler } from '../lib/backButton';
 import { calculateDecay, getVitalityStyle, isNeedsRefresh } from '../lib/decay';
 import { WORD_LEVELS, LEVEL_META, WORD_TYPES, WORD_TYPE_META } from '../lib/levels';
 import {
@@ -112,7 +113,7 @@ interface ReviewViewProps {
   /** Words from the to-learn list: asked in rounds until they count as learned. */
   drill?: boolean;
   onAddClick: () => void;
-  onToast: (msg: string) => void;
+  onToast: (msg: string, undo?: () => void) => void;
 }
 
 type UiMode = 'classic' | 'sprint' | 'decay_refresh';
@@ -378,6 +379,7 @@ export function ReviewView({
     settings,
     recordReview,
     promoteWordToKnown,
+    restoreProgress,
     rateWordSrs,
     updateSettings,
   } = useVocab();
@@ -468,6 +470,9 @@ export function ReviewView({
 
   // --- Sprint State ---
   const [sprintPhase, setSprintPhase] = useState<'idle' | 'active' | 'summary'>('idle');
+  useBackHandler(sessionPhase !== 'idle', () => setSessionPhase('idle'));
+  useBackHandler(sprintPhase !== 'idle', () => setSprintPhase('idle'));
+  useBackHandler(placementOpen, () => setPlacementOpen(false));
   const [sprintQueue, setSprintQueue] = useState<string[]>([]);
   const [sprintIndex, setSprintIndex] = useState(0);
   const [sprintTimeLeft, setSprintTimeLeft] = useState<number>(SPRINT_DURATIONS[0]);
@@ -592,6 +597,9 @@ export function ReviewView({
       term: 0,
       adjective: 0,
       verb: 0,
+      adverb: 0,
+      connector: 0,
+      phrase: 0,
     };
     for (const w of reviewableWords) {
       if (!matchesFilter(w, targetFilter)) continue;
@@ -1195,7 +1203,11 @@ export function ReviewView({
     setPromotedCurrent(true);
     setSummary((prev) => ({ ...prev, movedToKnown: prev.movedToKnown + 1 }));
     playStampCorrect(settings.soundEffects);
-    onToast(`“${currentWord.english}” Öğrenilenlere aktarıldı`);
+    onToast(`“${currentWord.english}” Öğrenilenlere aktarıldı`, () => {
+      void restoreProgress(currentWord);
+      setPromotedCurrent(false);
+      setSummary((prev) => ({ ...prev, movedToKnown: Math.max(0, prev.movedToKnown - 1) }));
+    });
   };
 
   const handleSelectSrsRating = async (rating: SrsRating) => {
@@ -1550,7 +1562,7 @@ export function ReviewView({
             <div className="space-y-2.5">
               <div className="flex flex-wrap items-center justify-between gap-2">
                 <div>
-                  <p className="font-mono text-[10px] font-medium uppercase tracking-[0.16em] text-terracotta">
+                  <p className="font-mono text-[11px] font-medium uppercase tracking-[0.16em] text-terracotta">
                     Öğrenme Yol Haritası
                   </p>
                   <h2 className="font-serif text-xl font-semibold text-ink">
@@ -1589,7 +1601,7 @@ export function ReviewView({
                     : `Hedefini tamamlamak için ${roadmap.daily.remainingToday} kelime kaldı.`}
                 </span>
                 <div className="flex flex-wrap items-center gap-1">
-                  <span className="mr-1 font-mono text-[10px] uppercase tracking-wider text-ink-muted">
+                  <span className="mr-1 font-mono text-[11px] uppercase tracking-wider text-ink-muted">
                     Hedef:
                   </span>
                   {DAILY_GOAL_OPTIONS.map((goal) => {
@@ -1603,7 +1615,7 @@ export function ReviewView({
                           setSessionLimit(Math.max(goal, DEFAULT_SESSION_LIMIT));
                         }}
                         className={[
-                          'rounded-full border px-2 py-0.5 font-mono text-[10.5px] font-semibold transition-colors cursor-pointer',
+                          'rounded-full border px-2 py-0.5 font-mono text-[11px] font-semibold transition-colors cursor-pointer',
                           active
                             ? 'border-ink bg-ink text-surface'
                             : 'border-border bg-surface-elevated text-ink-muted hover:text-ink',
@@ -1620,10 +1632,10 @@ export function ReviewView({
             {/* A1 -> C2 Roadmap Grid */}
             <div className="border-t border-border/70 pt-3.5 space-y-2">
               <div className="flex items-center justify-between gap-2">
-                <p className="font-mono text-[10px] font-medium uppercase tracking-[0.14em] text-ink-muted">
+                <p className="font-mono text-[11px] font-medium uppercase tracking-[0.14em] text-ink-muted">
                   A1 → C2 Öğrenme Eğrisi
                 </p>
-                <span className="font-mono text-[10.5px] text-ink-muted tabular-nums">
+                <span className="font-mono text-[11px] text-ink-muted tabular-nums">
                   {roadmap.totalKnown} / {roadmap.totalWords} (%{roadmap.overallPercent})
                 </span>
               </div>
@@ -1668,7 +1680,7 @@ export function ReviewView({
                           <span className={`h-1.5 w-1.5 rounded-full ${meta.dotClass}`} />
                           {node.level}
                         </span>
-                        <span className={`font-sans text-[10px] font-semibold ${stateClass}`}>
+                        <span className={`font-sans text-[11px] font-semibold ${stateClass}`}>
                           {stateLabel}
                         </span>
                       </div>
@@ -1680,7 +1692,7 @@ export function ReviewView({
                           style={{ width: `${node.percent}%` }}
                         />
                       </div>
-                      <span className="font-mono text-[10px] tabular-nums text-ink-muted">
+                      <span className="font-mono text-[11px] tabular-nums text-ink-muted">
                         {node.knownWords}/{node.totalWords}
                         {node.inProgressWords > 0 ? ` · ${node.inProgressWords} sürüyor` : ''}
                       </span>
@@ -1692,7 +1704,7 @@ export function ReviewView({
 
             {/* Practice Mode Selector */}
             <div className="border-t border-border/70 pt-3.5 space-y-2">
-              <p className="font-mono text-[10px] font-medium uppercase tracking-[0.14em] text-ink-muted">
+              <p className="font-mono text-[11px] font-medium uppercase tracking-[0.14em] text-ink-muted">
                 Alıştırma Türü
               </p>
               <div className="space-y-2" role="group" aria-label="Alıştırma türü seç">
@@ -1800,7 +1812,7 @@ export function ReviewView({
                       <span>{f.label}</span>
                       <span
                         className={[
-                          'rounded-full px-1.5 py-0.5 font-mono text-[10px]',
+                          'rounded-full px-1.5 py-0.5 font-mono text-[11px]',
                           active ? 'bg-surface/20 text-surface' : 'bg-surface text-ink-muted',
                         ].join(' ')}
                       >
@@ -1812,7 +1824,7 @@ export function ReviewView({
               </div>
 
               <div className="mt-4 border-t border-border/70 pt-3.5">
-                <p className="mb-2 font-mono text-[10px] font-medium uppercase tracking-[0.14em] text-ink-muted">
+                <p className="mb-2 font-mono text-[11px] font-medium uppercase tracking-[0.14em] text-ink-muted">
                   Seviye
                 </p>
                 <div className="flex flex-wrap gap-1.5">
@@ -1829,7 +1841,7 @@ export function ReviewView({
                     <span>Tümü</span>
                     <span
                       className={[
-                        'rounded-full px-1.5 py-0.5 font-mono text-[10px]',
+                        'rounded-full px-1.5 py-0.5 font-mono text-[11px]',
                         selectedLevel === 'all'
                           ? 'bg-surface/20 text-surface'
                           : 'bg-surface text-ink-muted',
@@ -1861,7 +1873,7 @@ export function ReviewView({
                           className={`h-1.5 w-1.5 rounded-full ${active ? 'bg-surface' : meta.dotClass}`}
                         />
                         <span>{level}</span>
-                        <span className="rounded-full bg-current/15 px-1.5 py-0.5 text-[10px] leading-none tabular-nums">
+                        <span className="rounded-full bg-current/15 px-1.5 py-0.5 text-[11px] leading-none tabular-nums">
                           {levelCounts[level]}
                         </span>
                       </button>
@@ -1872,7 +1884,7 @@ export function ReviewView({
 
               {/* WordType Subgroup Filter */}
               <div className="mt-3.5 border-t border-border/70 pt-3.5">
-                <p className="mb-2 font-mono text-[10px] font-medium uppercase tracking-[0.14em] text-ink-muted">
+                <p className="mb-2 font-mono text-[11px] font-medium uppercase tracking-[0.14em] text-ink-muted">
                   Alt Grup (Tür)
                 </p>
                 <div className="flex flex-wrap gap-1.5">
@@ -1887,7 +1899,7 @@ export function ReviewView({
                     ].join(' ')}
                   >
                     <span>Tümü</span>
-                    <span className="rounded-full bg-current/15 px-1.5 py-0.5 font-mono text-[10px] leading-none tabular-nums">
+                    <span className="rounded-full bg-current/15 px-1.5 py-0.5 font-mono text-[11px] leading-none tabular-nums">
                       {wordTypeCounts.all}
                     </span>
                   </button>
@@ -1912,7 +1924,7 @@ export function ReviewView({
                           className={`h-1.5 w-1.5 rounded-full ${active ? 'bg-surface' : meta.dotClass}`}
                         />
                         <span>{meta.pluralLabel}</span>
-                        <span className="rounded-full bg-current/15 px-1.5 py-0.5 font-mono text-[10px] leading-none tabular-nums">
+                        <span className="rounded-full bg-current/15 px-1.5 py-0.5 font-mono text-[11px] leading-none tabular-nums">
                           {wordTypeCounts[wt]}
                         </span>
                       </button>
@@ -1923,7 +1935,7 @@ export function ReviewView({
 
               {/* Session Length Picker */}
               <div className="mt-3.5 border-t border-border/70 pt-3.5 flex flex-wrap items-center justify-between gap-2">
-                <p className="font-mono text-[10px] font-medium uppercase tracking-[0.14em] text-ink-muted">
+                <p className="font-mono text-[11px] font-medium uppercase tracking-[0.14em] text-ink-muted">
                   Seans Uzunluğu
                 </p>
                 <div className="flex flex-wrap gap-1.5">
@@ -1975,7 +1987,7 @@ export function ReviewView({
                     <button
                       type="button"
                       onClick={() => setSelectedLevel('all')}
-                      className="inline-flex items-center gap-1 rounded-full border border-border bg-surface px-2 py-0.5 font-mono text-[10px] font-semibold text-ink hover:border-ink/40 cursor-pointer"
+                      className="inline-flex items-center gap-1 rounded-full border border-border bg-surface px-2 py-0.5 font-mono text-[11px] font-semibold text-ink hover:border-ink/40 cursor-pointer"
                       title="Seviye filtresini temizle"
                     >
                       {selectedLevel} ×
@@ -2112,7 +2124,7 @@ export function ReviewView({
                         aria-pressed={showImageCue}
                         title="Görsel ipucunu aç/kapat"
                         className={[
-                          'inline-flex items-center gap-1 rounded-full border px-2 py-0.5 text-[10px] font-semibold transition-colors cursor-pointer',
+                          'inline-flex items-center gap-1 rounded-full border px-2 py-0.5 text-[11px] font-semibold transition-colors cursor-pointer',
                           showImageCue
                             ? 'border-amber/40 bg-[var(--amber-soft)] text-amber'
                             : 'border-border bg-surface-elevated text-ink-muted hover:text-ink',
@@ -2126,7 +2138,7 @@ export function ReviewView({
                         <span>Görsel İpucu</span>
                       </button>
                       <span
-                        className="inline-flex items-center gap-1 rounded-full border border-border bg-surface-elevated px-2 py-0.5 font-mono text-[10px] font-medium text-ink-muted"
+                        className="inline-flex items-center gap-1 rounded-full border border-border bg-surface-elevated px-2 py-0.5 font-mono text-[11px] font-medium text-ink-muted"
                         title="Mürekkep canlılığı"
                       >
                         <span
@@ -2181,7 +2193,7 @@ export function ReviewView({
                     practiceType === 'mcq_reverse' ||
                     practiceType === 'scramble' ? (
                     <div className={`${showImageCue ? 'py-5' : 'py-7'} text-center`}>
-                      <span className="inline-block rounded-full border border-border bg-surface-elevated px-2.5 py-0.5 font-mono text-[10px] font-semibold uppercase tracking-[0.12em] text-ink-muted">
+                      <span className="inline-block rounded-full border border-border bg-surface-elevated px-2.5 py-0.5 font-mono text-[11px] font-semibold uppercase tracking-[0.12em] text-ink-muted">
                         {practiceType === 'mcq_reverse'
                           ? 'İngilizce karşılığını seç'
                           : practiceType === 'scramble'
@@ -2489,7 +2501,7 @@ export function ReviewView({
                               : `Daha Fazla (${hintStep}/${maxHintStep})`}
                       </button>
                     ) : (
-                      <span className="font-mono text-[10px] text-ink-muted">
+                      <span className="font-mono text-[11px] text-ink-muted">
                         {CHOICE_TYPES.has(practiceType) ? 'İpucu: 1–4 tuşlarıyla da seçebilirsin' : ''}
                       </span>
                     )}
@@ -2734,11 +2746,11 @@ export function ReviewView({
                         return (
                           <div className="mt-4 rounded-xl border border-border bg-surface-elevated/70 p-3">
                             <div className="mb-2 flex flex-wrap items-center justify-between gap-1">
-                              <span className="font-mono text-[10px] font-semibold uppercase tracking-[0.12em] text-ink-muted">
+                              <span className="font-mono text-[11px] font-semibold uppercase tracking-[0.12em] text-ink-muted">
                                 Hatırlama Zorluğu (SM-2)
                               </span>
                               {nextLabel && (
-                                <span className="font-mono text-[10.5px] font-medium text-emerald">
+                                <span className="font-mono text-[11px] font-medium text-emerald">
                                   Sonraki tekrar: {nextLabel}
                                 </span>
                               )}
@@ -2769,7 +2781,7 @@ export function ReviewView({
                                       {opt.label}
                                     </span>
                                     <span
-                                      className={`mt-0.5 font-mono text-[10px] leading-none ${
+                                      className={`mt-0.5 font-mono text-[11px] leading-none ${
                                         active ? 'opacity-90' : 'text-ink-muted'
                                       }`}
                                     >
@@ -2794,7 +2806,7 @@ export function ReviewView({
                     </span>
                     <ArrowRight className="h-4 w-4" />
                   </button>
-                  <p className="mt-1.5 text-center text-[10px] text-ink-muted">
+                  <p className="mt-1.5 text-center text-[11px] text-ink-muted">
                     İpucu: Enter tuşuyla da ilerleyebilirsin
                   </p>
                 </div>
@@ -2802,7 +2814,7 @@ export function ReviewView({
             </div>
           </div>
 
-          <p className="hidden items-center justify-center gap-3 font-mono text-[10.5px] text-ink-muted md:flex">
+          <p className="hidden items-center justify-center gap-3 font-mono text-[11px] text-ink-muted md:flex">
             <span><kbd className="rounded border border-border bg-surface-elevated px-1.5 py-0.5 text-ink">R</kbd> Dinle</span>
             <span><kbd className="rounded border border-border bg-surface-elevated px-1.5 py-0.5 text-ink">H</kbd> İpucu</span>
             <span><kbd className="rounded border border-border bg-surface-elevated px-1.5 py-0.5 text-ink">1-4</kbd> Şık Seç</span>
@@ -3116,15 +3128,15 @@ export function ReviewView({
           <div className="mt-5 grid grid-cols-3 gap-2">
             <div className="rounded-2xl border border-border bg-surface-elevated p-3">
               <p className="font-mono text-xl font-bold text-ink">{sprintAnswered}</p>
-              <p className="text-[10px] text-ink-muted">Yanıtlanan</p>
+              <p className="text-[11px] text-ink-muted">Yanıtlanan</p>
             </div>
             <div className="rounded-2xl border border-emerald/30 bg-[var(--emerald-soft)] p-3">
               <p className="font-mono text-xl font-bold text-emerald">{sprintCorrect}</p>
-              <p className="text-[10px] text-ink-muted">Doğru</p>
+              <p className="text-[11px] text-ink-muted">Doğru</p>
             </div>
             <div className="rounded-2xl border border-border bg-surface-elevated p-3">
               <p className="font-mono text-xl font-bold text-ink">%{sprintAccuracy}</p>
-              <p className="text-[10px] text-ink-muted">Doğruluk</p>
+              <p className="text-[11px] text-ink-muted">Doğruluk</p>
             </div>
           </div>
 

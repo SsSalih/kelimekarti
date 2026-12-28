@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import { Suspense, lazy, useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import {
   AlertCircle,
   BookCheck,
@@ -17,17 +17,20 @@ import {
   RefreshCw,
   RotateCcw,
   SlidersHorizontal,
+  Sparkles,
   Sun,
   X,
 } from 'lucide-react';
 import type { ActiveTab } from './types/contracts';
 import type { SyncStatus, VocabWord, WordLevel, WordType } from './types/vocab';
 import type { ReviewDeckFilter } from './lib/sessionEngine';
+import { runBackHandler, useBackHandler } from './lib/backButton';
 import { isNeedsRefresh } from './lib/decay';
-import { GRAMMAR_RULES } from './lib/grammarData';
 import { isGrammarNeedsRefresh } from './lib/grammarEngine';
 import { isNativeCapacitor } from './lib/serverSync';
 import { APP_VERSION, checkForAppUpdate, type AppUpdateInfo } from './lib/appUpdater';
+import { useReportedWord } from './lib/cardReports';
+import { listenForStorageProblem } from './lib/errorLog';
 import { useVocab } from './context/VocabContext';
 import type { StudyUnit } from './lib/units';
 import { DeckView } from './components/DeckView';
@@ -35,12 +38,17 @@ import { NotebookView } from './components/NotebookView';
 import { LearnedView } from './components/LearnedView';
 import { LearnListView } from './components/LearnListView';
 import { isToLearn } from './lib/wordState';
-import { GrammarView } from './components/GrammarView';
-import { GrammarReviewSession } from './components/GrammarReviewSession';
-import { ReviewView } from './components/ReviewView';
-import { InsightsView } from './components/InsightsView';
-import { SettingsView } from './components/SettingsView';
-import { AddWordSheet } from './components/AddWordSheet';
+import { ErrorBoundary } from './components/ErrorBoundary';
+import { ReportCardDialog } from './components/ReportCardDialog';
+
+// Pages other than the word lists load when they are first opened
+const GrammarView = lazy(() => import('./components/GrammarView').then((m) => ({ default: m.GrammarView })));
+const GrammarReviewSession = lazy(() => import('./components/GrammarReviewSession').then((m) => ({ default: m.GrammarReviewSession })));
+const ReviewView = lazy(() => import('./components/ReviewView').then((m) => ({ default: m.ReviewView })));
+const SpecialPracticeView = lazy(() => import('./components/SpecialPracticeView').then((m) => ({ default: m.SpecialPracticeView })));
+const InsightsView = lazy(() => import('./components/InsightsView').then((m) => ({ default: m.InsightsView })));
+const SettingsView = lazy(() => import('./components/SettingsView').then((m) => ({ default: m.SettingsView })));
+const AddWordSheet = lazy(() => import('./components/AddWordSheet').then((m) => ({ default: m.AddWordSheet })));
 
 const SYNC_PILL_META: Record<
   SyncStatus['state'],
@@ -95,13 +103,19 @@ export function App() {
   const [reviewUnitLabel, setReviewUnitLabel] = useState<string | undefined>(undefined);
   const [reviewDrill, setReviewDrill] = useState(false);
   const [reviewLaunchKey, setReviewLaunchKey] = useState(0);
-  const [reviewKind, setReviewKind] = useState<'words' | 'grammar'>('words');
+  const [reviewKind, setReviewKind] = useState<'words' | 'grammar' | 'special'>('words');
   const [grammarRuleId, setGrammarRuleId] = useState<string | null>(null);
 
   const [sheetOpen, setSheetOpen] = useState(false);
   const [editingWord, setEditingWord] = useState<VocabWord | null>(null);
 
-  const [toastMessage, setToastMessage] = useState<string | null>(null);
+  const [sheetWasOpened, setSheetWasOpened] = useState(false);
+  useEffect(() => {
+    if (sheetOpen) setSheetWasOpened(true);
+  }, [sheetOpen]);
+  const reportedWord = useReportedWord();
+
+  const [toast, setToast] = useState<{ message: string; undo?: () => void } | null>(null);
   const toastTimerRef = useRef<number | null>(null);
 
   const [updateInfo, setUpdateInfo] = useState<AppUpdateInfo | null>(null);
@@ -124,16 +138,24 @@ export function App() {
     };
   }, []);
 
-  const showToast = useCallback((message: string) => {
-    setToastMessage(message);
+  const showToast = useCallback((message: string, undo?: () => void) => {
+    setToast({ message, undo });
     if (toastTimerRef.current !== null) {
       window.clearTimeout(toastTimerRef.current);
     }
     toastTimerRef.current = window.setTimeout(() => {
-      setToastMessage(null);
+      setToast(null);
       toastTimerRef.current = null;
-    }, 2800);
+    }, undo ? 6000 : 2800);
   }, []);
+
+  useEffect(
+    () =>
+      listenForStorageProblem(() =>
+        showToast('Cihazda yer kalmadı ya da kayıt kapalı: yeni ilerleme kaydedilmiyor.'),
+      ),
+    [showToast],
+  );
 
   useEffect(() => {
     return () => {
@@ -176,9 +198,8 @@ export function App() {
 
   const grammarDueCount = useMemo(() => {
     let count = 0;
-    for (const rule of GRAMMAR_RULES) {
-      const p = grammarProgress[rule.id];
-      if (p?.status === 'learning' || isGrammarNeedsRefresh(p, settings.decayHalfLifeDays)) {
+    for (const p of Object.values(grammarProgress)) {
+      if (p.status === 'learning' || isGrammarNeedsRefresh(p, settings.decayHalfLifeDays)) {
         count += 1;
       }
     }
@@ -278,6 +299,40 @@ export function App() {
     setActiveTab('review');
   }, []);
 
+  useBackHandler(sheetOpen, handleCloseSheet);
+
+  // Pages visited before this one, for the back button
+  const tabHistory = useRef<ActiveTab[]>([]);
+  const shownTab = useRef(activeTab);
+  useEffect(() => {
+    if (shownTab.current === activeTab) return;
+    tabHistory.current = [...tabHistory.current, shownTab.current].slice(-20);
+    shownTab.current = activeTab;
+  }, [activeTab]);
+
+  const lastExitPress = useRef(0);
+  useEffect(() => {
+    window.murekkepBack = () => {
+      if (runBackHandler()) return true;
+      const previous = tabHistory.current.pop();
+      if (previous) {
+        shownTab.current = previous;
+        setActiveTab(previous);
+        return true;
+      }
+      if (Date.now() - lastExitPress.current < 2500) {
+        lastExitPress.current = 0;
+        return false;
+      }
+      lastExitPress.current = Date.now();
+      showToast('Çıkmak için bir kez daha geri bas');
+      return true;
+    };
+    return () => {
+      delete window.murekkepBack;
+    };
+  }, [showToast]);
+
   const syncMeta = SYNC_PILL_META[syncStatus.state];
 
   return (
@@ -302,7 +357,7 @@ export function App() {
                 className="inline-block w-1.5 h-1.5 rounded-full bg-terracotta mb-0.5 shrink-0"
                 aria-hidden="true"
               />
-              <span className="font-mono text-[10px] text-ink-muted ml-0.5 leading-none">
+              <span className="font-mono text-[11px] text-ink-muted ml-0.5 leading-none">
                 v{APP_VERSION}
               </span>
             </div>
@@ -338,7 +393,7 @@ export function App() {
                 />
                 <span>Tüm Kelimeler</span>
               </span>
-              <span className="rounded-full bg-bg px-2 py-0.5 font-mono text-[10px] font-semibold tabular-nums text-ink-muted border border-border/60">
+              <span className="rounded-full bg-bg px-2 py-0.5 font-mono text-[11px] font-semibold tabular-nums text-ink-muted border border-border/60">
                 {words.length}
               </span>
             </button>
@@ -361,7 +416,7 @@ export function App() {
                 <span>Kelime Defterim</span>
               </span>
               <span
-                className={`rounded-full px-2 py-0.5 font-mono text-[10px] font-semibold tabular-nums border ${
+                className={`rounded-full px-2 py-0.5 font-mono text-[11px] font-semibold tabular-nums border ${
                   notebookCount > 0
                     ? 'bg-[var(--terracotta-soft)] border-terracotta/30 text-terracotta'
                     : 'bg-bg border-border/60 text-ink-muted'
@@ -389,7 +444,7 @@ export function App() {
                 <span>Öğrenilecekler</span>
               </span>
               <span
-                className={`rounded-full px-2 py-0.5 font-mono text-[10px] font-semibold tabular-nums border ${
+                className={`rounded-full px-2 py-0.5 font-mono text-[11px] font-semibold tabular-nums border ${
                   toLearnCount > 0
                     ? 'bg-[var(--amber-soft)] border-amber/35 text-amber'
                     : 'bg-bg border-border/60 text-ink-muted'
@@ -417,7 +472,7 @@ export function App() {
                 <span>Öğrendiklerim</span>
               </span>
               <span
-                className={`rounded-full px-2 py-0.5 font-mono text-[10px] font-semibold tabular-nums border ${
+                className={`rounded-full px-2 py-0.5 font-mono text-[11px] font-semibold tabular-nums border ${
                   knownCount > 0
                     ? 'bg-[var(--emerald-soft)] border-emerald/30 text-emerald'
                     : 'bg-bg border-border/60 text-ink-muted'
@@ -445,14 +500,10 @@ export function App() {
                 <span>Gramer</span>
               </span>
               {grammarDueCount > 0 ? (
-                <span className="rounded-full bg-[var(--amber-soft)] border border-amber/35 px-2 py-0.5 font-mono text-[10px] font-semibold tabular-nums text-amber">
+                <span className="rounded-full bg-[var(--amber-soft)] border border-amber/35 px-2 py-0.5 font-mono text-[11px] font-semibold tabular-nums text-amber">
                   {grammarDueCount}
                 </span>
-              ) : (
-                <span className="rounded-full bg-bg px-2 py-0.5 font-mono text-[10px] font-semibold tabular-nums text-ink-muted border border-border/60">
-                  {GRAMMAR_RULES.length}
-                </span>
-              )}
+              ) : null}
             </button>
 
             <button
@@ -492,7 +543,7 @@ export function App() {
                 <span>Analiz</span>
               </span>
               {decayCount > 0 && (
-                <span className="rounded-full bg-[var(--amber-soft)] border border-amber/35 px-2 py-0.5 font-mono text-[10px] font-semibold tabular-nums text-amber">
+                <span className="rounded-full bg-[var(--amber-soft)] border border-amber/35 px-2 py-0.5 font-mono text-[11px] font-semibold tabular-nums text-amber">
                   {decayCount}
                 </span>
               )}
@@ -530,7 +581,7 @@ export function App() {
               <SyncPillIcon state={syncStatus.state} />
               <span>{syncMeta.label}</span>
             </span>
-            <span className="text-[10px] opacity-75">Ayarlar</span>
+            <span className="text-[11px] opacity-75">Ayarlar</span>
           </button>
 
           <button
@@ -547,7 +598,7 @@ export function App() {
               )}
               <span>{isDark ? 'Gece Masası' : 'Açık Kağıt'}</span>
             </span>
-            <span className="text-[10px] opacity-70">Değiştir</span>
+            <span className="text-[11px] opacity-70">Değiştir</span>
           </button>
         </div>
       </aside>
@@ -570,7 +621,7 @@ export function App() {
                 className="inline-block w-1.5 h-1.5 rounded-full bg-terracotta mb-0.5 shrink-0"
                 aria-hidden="true"
               />
-              <span className="hidden sm:inline font-mono text-[10px] text-ink-muted ml-0.5 leading-none shrink-0">
+              <span className="hidden sm:inline font-mono text-[11px] text-ink-muted ml-0.5 leading-none shrink-0">
                 v{APP_VERSION}
               </span>
             </button>
@@ -590,7 +641,7 @@ export function App() {
               >
                 <BookmarkCheck className="w-3.5 h-3.5 shrink-0" aria-hidden="true" />
                 <span className="hidden min-[400px]:inline leading-none">Defterim</span>
-                <span className="font-mono text-[10px] tabular-nums leading-none opacity-90">
+                <span className="font-mono text-[11px] tabular-nums leading-none opacity-90">
                   {notebookCount}
                 </span>
               </button>
@@ -674,6 +725,8 @@ export function App() {
 
         {/* Main Content */}
         <main className="w-full min-w-0 max-w-6xl mx-auto flex-1 overflow-x-clip px-3.5 sm:px-4 pt-4 pb-safe-nav md:px-8 md:py-7 lg:px-10 lg:py-8">
+          <ErrorBoundary resetKey={activeTab}>
+          <Suspense fallback={<p role="status" className="py-16 text-center text-sm text-ink-muted">Sayfa açılıyor…</p>}>
           {isLoading ? (
             <div className="paper-card rounded-2xl p-8 mt-6 flex flex-col items-center justify-center text-center gap-3">
               <div className="w-9 h-9 rounded-full bg-[var(--terracotta-soft)] text-terracotta flex items-center justify-center">
@@ -723,12 +776,13 @@ export function App() {
                 <div
                   role="tablist"
                   aria-label="Tekrar türü"
-                  className="mx-auto grid max-w-2xl grid-cols-2 gap-1 rounded-2xl border border-border bg-surface-elevated p-1"
+                  className="mx-auto grid max-w-2xl grid-cols-3 gap-1 rounded-2xl border border-border bg-surface-elevated p-1"
                 >
                   {(
                     [
                       { id: 'words', label: 'Kelimeler', icon: BookOpenText },
-                      { id: 'grammar', label: 'Cümle ve Gramer', icon: GraduationCap },
+                      { id: 'grammar', label: 'Gramer', icon: GraduationCap },
+                      { id: 'special', label: 'Özel', icon: Sparkles },
                     ] as const
                   ).map(({ id, label, icon: Icon }) => (
                     <button
@@ -747,7 +801,9 @@ export function App() {
                   ))}
                 </div>
               )}
-              {reviewKind === 'grammar' && !reviewUnitWordIds ? (
+              {reviewKind === 'special' && !reviewUnitWordIds ? (
+                <SpecialPracticeView />
+              ) : reviewKind === 'grammar' && !reviewUnitWordIds ? (
                 <GrammarReviewSession
                   initialFilter="all"
                   onExit={handleOpenGrammar}
@@ -780,17 +836,31 @@ export function App() {
           ) : (
             <SettingsView onToast={showToast} />
           )}
+          </Suspense>
+          </ErrorBoundary>
         </main>
 
         {/* Toast Notification */}
-        {toastMessage && (
+        {toast && (
           <div
             role="status"
             aria-live="polite"
             className="fixed left-1/2 -translate-x-1/2 bottom-[calc(5.25rem+env(safe-area-inset-bottom,0px))] md:bottom-6 md:left-[calc(50%+8rem)] lg:left-[calc(50%+9rem)] z-40 w-max max-w-[calc(100vw-2rem)] pointer-events-none"
           >
-            <div className="px-4 py-2 rounded-2xl bg-ink text-bg text-xs font-medium leading-snug text-center tracking-tight shadow-lg break-words animate-toast-in">
-              {toastMessage}
+            <div className="flex items-center gap-3 px-4 py-2 rounded-2xl bg-ink text-bg text-xs font-medium leading-snug text-center tracking-tight shadow-lg break-words animate-toast-in">
+              <span className="min-w-0">{toast.message}</span>
+              {toast.undo && (
+                <button
+                  type="button"
+                  onClick={() => {
+                    toast.undo?.();
+                    setToast(null);
+                  }}
+                  className="pointer-events-auto -my-1 min-h-9 shrink-0 rounded-full border border-bg/40 px-3 font-semibold"
+                >
+                  Geri al
+                </button>
+              )}
             </div>
           </div>
         )}
@@ -816,7 +886,7 @@ export function App() {
                   className={`w-5 h-5 ${activeTab === 'deck' ? 'stroke-[2.2]' : 'stroke-[1.7]'}`}
                   aria-hidden="true"
                 />
-                <span className="text-[10px] font-medium leading-none tracking-tight">
+                <span className="text-[11px] font-medium leading-none tracking-tight">
                   Kartlar
                 </span>
               </button>
@@ -843,7 +913,7 @@ export function App() {
                     />
                   )}
                 </span>
-                <span className="text-[10px] font-medium leading-none tracking-tight">
+                <span className="text-[11px] font-medium leading-none tracking-tight">
                   Gramer
                 </span>
               </button>
@@ -857,7 +927,7 @@ export function App() {
                 >
                   <Plus className="w-6 h-6 stroke-[2.4]" aria-hidden="true" />
                 </button>
-                <span className="text-[10px] font-semibold leading-none tracking-tight text-terracotta mt-1">
+                <span className="text-[11px] font-semibold leading-none tracking-tight text-terracotta mt-1">
                   Ekle
                 </span>
               </div>
@@ -876,7 +946,7 @@ export function App() {
                   className={`w-5 h-5 ${activeTab === 'review' ? 'stroke-[2.2]' : 'stroke-[1.7]'}`}
                   aria-hidden="true"
                 />
-                <span className="text-[10px] font-medium leading-none tracking-tight">
+                <span className="text-[11px] font-medium leading-none tracking-tight">
                   Tekrar
                 </span>
               </button>
@@ -903,7 +973,7 @@ export function App() {
                     />
                   )}
                 </span>
-                <span className="text-[10px] font-medium leading-none tracking-tight">
+                <span className="text-[11px] font-medium leading-none tracking-tight">
                   Analiz
                 </span>
               </button>
@@ -912,12 +982,24 @@ export function App() {
         </nav>
 
         {/* Add / Edit Word Sheet */}
-        <AddWordSheet
-          open={sheetOpen}
-          editingWord={editingWord}
-          onClose={handleCloseSheet}
-          onSaved={showToast}
-        />
+        {sheetWasOpened && (
+          <Suspense fallback={null}>
+            <AddWordSheet
+              open={sheetOpen}
+              editingWord={editingWord}
+              onClose={handleCloseSheet}
+              onSaved={showToast}
+            />
+          </Suspense>
+        )}
+        {reportedWord && (
+          <ReportCardDialog
+            key={reportedWord.id}
+            word={reportedWord}
+            onToast={showToast}
+            onEdit={handleEditWord}
+          />
+        )}
       </div>
     </div>
   );

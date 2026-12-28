@@ -19,6 +19,7 @@ import {
   GRAMMAR_RULES,
   getGrammarRuleById,
 } from '../lib/grammarData';
+import { useBackHandler } from '../lib/backButton';
 import { calculateGrammarDecay, isGrammarNeedsRefresh } from '../lib/grammarEngine';
 import { LEVEL_META, WORD_LEVELS } from '../lib/levels';
 import { useVocab } from '../context/VocabContext';
@@ -40,6 +41,9 @@ export function GrammarView({ initialRuleId = null, onToast }: GrammarViewProps)
 
   const [mode, setMode] = useState<'lessons' | 'review' | 'stories'>('lessons');
   const [selectedRuleId, setSelectedRuleId] = useState<string | null>(initialRuleId);
+  useBackHandler(mode !== 'lessons', () => setMode('lessons'));
+  // A rule opened from another page goes back to that page
+  useBackHandler(selectedRuleId !== null && selectedRuleId !== initialRuleId, () => setSelectedRuleId(null));
   const [categoryFilter, setCategoryFilter] = useState<CategoryFilter>('all');
   const [reviewFilter, setReviewFilter] = useState<GrammarReviewFilter>('due');
   // Levels the user opened or closed by hand; the others follow the current lesson
@@ -119,7 +123,7 @@ export function GrammarView({ initialRuleId = null, onToast }: GrammarViewProps)
       {/* Editorial Stats Strip */}
       <section className="paper-card rounded-2xl px-4 py-3.5 md:flex md:items-center md:justify-between md:gap-6 md:px-6 md:py-4">
         <div className="mb-2.5 md:mb-0">
-          <p className="font-mono text-[10px] font-medium uppercase tracking-[0.16em] text-ink-muted">
+          <p className="font-mono text-[11px] font-medium uppercase tracking-[0.16em] text-ink-muted">
             Kural Kural Gramer
           </p>
           <h1 className="font-serif text-lg font-medium text-ink md:text-2xl">
@@ -138,25 +142,25 @@ export function GrammarView({ initialRuleId = null, onToast }: GrammarViewProps)
             <span className="block font-mono text-base font-semibold tabular-nums text-ink">
               {stats.total}
             </span>
-            <span className="font-sans text-[10px] text-ink-muted">Kural</span>
+            <span className="font-sans text-[11px] text-ink-muted">Kural</span>
           </div>
           <div className="px-2 text-center">
             <span className="block font-mono text-base font-semibold tabular-nums text-emerald">
               {stats.mastered}
             </span>
-            <span className="font-sans text-[10px] text-ink-muted">Öğrenilen</span>
+            <span className="font-sans text-[11px] text-ink-muted">Öğrenilen</span>
           </div>
           <div className="px-2 text-center">
             <span className="block font-mono text-base font-semibold tabular-nums text-terracotta">
               {stats.learning}
             </span>
-            <span className="font-sans text-[10px] text-ink-muted">Çalışılan</span>
+            <span className="font-sans text-[11px] text-ink-muted">Çalışılan</span>
           </div>
           <div className="pl-2 text-center">
             <span className="block font-mono text-base font-semibold tabular-nums text-amber">
               {stats.decay}
             </span>
-            <span className="font-sans text-[10px] text-ink-muted">Solan</span>
+            <span className="font-sans text-[11px] text-ink-muted">Solan</span>
           </div>
         </div>
       </section>
@@ -190,7 +194,7 @@ export function GrammarView({ initialRuleId = null, onToast }: GrammarViewProps)
           <RotateCcw className="h-3.5 w-3.5 shrink-0 text-amber sm:h-4 sm:w-4" />
           <span className="truncate">Tekrar</span>
           {stats.due > 0 && (
-            <span className="hidden rounded-full border border-amber/35 bg-[var(--amber-soft)] px-1.5 py-0.5 font-mono text-[9.5px] leading-none text-amber sm:inline">
+            <span className="hidden rounded-full border border-amber/35 bg-[var(--amber-soft)] px-1.5 py-0.5 font-mono text-[11px] leading-none text-amber sm:inline">
               {stats.due}
             </span>
           )}
@@ -237,7 +241,7 @@ export function GrammarView({ initialRuleId = null, onToast }: GrammarViewProps)
                 }`}
               >
                 <span>Tümü</span>
-                <span className="rounded-full bg-current/15 px-1.5 py-0.5 font-mono text-[10px] leading-none">
+                <span className="rounded-full bg-current/15 px-1.5 py-0.5 font-mono text-[11px] leading-none">
                   {GRAMMAR_RULES.length}
                 </span>
               </button>
@@ -263,7 +267,7 @@ export function GrammarView({ initialRuleId = null, onToast }: GrammarViewProps)
                       }`}
                     />
                     <span>{meta.title}</span>
-                    <span className="rounded-full bg-current/15 px-1.5 py-0.5 font-mono text-[10px] leading-none">
+                    <span className="rounded-full bg-current/15 px-1.5 py-0.5 font-mono text-[11px] leading-none">
                       {count}
                     </span>
                   </button>
@@ -292,7 +296,7 @@ export function GrammarView({ initialRuleId = null, onToast }: GrammarViewProps)
               className="group flex w-full items-center justify-between gap-3 rounded-2xl border border-terracotta/35 bg-[var(--terracotta-soft)] px-4 py-3 text-left transition-colors hover:border-terracotta/60"
             >
               <span className="min-w-0">
-                <span className="block font-mono text-[10px] font-semibold uppercase tracking-[0.14em] text-terracotta">
+                <span className="block font-mono text-[11px] font-semibold uppercase tracking-[0.14em] text-terracotta">
                   Sıradaki ders · {currentRule.level}
                 </span>
                 <span className="block font-serif text-base font-semibold text-ink">
@@ -327,7 +331,7 @@ export function GrammarView({ initialRuleId = null, onToast }: GrammarViewProps)
                       <span className="flex flex-wrap items-center gap-2">
                         <LevelBadge level={level} size="sm" />
                         <span className="font-serif text-xl font-medium text-ink">{meta.title}</span>
-                        <span className="inline-flex items-center gap-1 rounded-full border border-border/70 bg-surface-elevated px-2 py-0.5 font-mono text-[10px] text-ink-muted">
+                        <span className="inline-flex items-center gap-1 rounded-full border border-border/70 bg-surface-elevated px-2 py-0.5 font-mono text-[11px] text-ink-muted">
                           {mastered === total && <Check className="h-3 w-3 text-emerald" />}
                           {categoryFilter === 'all'
                             ? `${mastered}/${total} öğrenildi`
@@ -395,7 +399,7 @@ export function GrammarView({ initialRuleId = null, onToast }: GrammarViewProps)
                           <div className="space-y-2.5">
                             <div className="flex items-center justify-between gap-2">
                               <div className="flex items-center gap-1.5">
-                                <span className="rounded bg-surface-elevated px-1.5 py-0.5 font-mono text-[10px] font-semibold text-ink-muted">
+                                <span className="rounded bg-surface-elevated px-1.5 py-0.5 font-mono text-[11px] font-semibold text-ink-muted">
                                   {String(rule.order).padStart(2, '0')}
                                 </span>
                                 <span className="inline-flex items-center gap-1 text-[11px] font-medium text-ink-muted">
@@ -404,7 +408,7 @@ export function GrammarView({ initialRuleId = null, onToast }: GrammarViewProps)
                                 </span>
                               </div>
                               <span
-                                className={`inline-flex shrink-0 items-center gap-1 rounded-[4px] border-[1.5px] px-1.5 py-0.5 font-mono text-[9.5px] font-semibold uppercase tracking-[0.12em] ${badgeClass}`}
+                                className={`inline-flex shrink-0 items-center gap-1 rounded-[4px] border-[1.5px] px-1.5 py-0.5 font-mono text-[11px] font-semibold uppercase tracking-[0.12em] ${badgeClass}`}
                               >
                                 {isDecaying && <Droplets className="h-2.5 w-2.5" />}
                                 {badgeLabel}
@@ -425,7 +429,7 @@ export function GrammarView({ initialRuleId = null, onToast }: GrammarViewProps)
                             </p>
 
                             <div className="rounded-xl border border-border/80 bg-bg/70 px-2.5 py-1.5">
-                              <code className="block truncate font-mono text-[10.5px] text-emerald">
+                              <code className="block truncate font-mono text-[11px] text-emerald">
                                 + {rule.formula.affirmative}
                               </code>
                             </div>
@@ -435,7 +439,7 @@ export function GrammarView({ initialRuleId = null, onToast }: GrammarViewProps)
                             {progress && progress.lastReviewedAt ? (
                               <VitalityBar vitality={decay.vitality} state={decay.state} />
                             ) : (
-                              <p className="font-mono text-[10px] text-ink-muted/80">
+                              <p className="font-mono text-[11px] text-ink-muted/80">
                                 {rule.examples.length} örnek · {rule.exercises.length} pekiştirme sorusu
                               </p>
                             )}

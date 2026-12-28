@@ -16,6 +16,8 @@ import { LEVEL_META, WORD_LEVELS, WORD_TYPE_META } from '../lib/levels';
 import { isNeedsRefresh } from '../lib/decay';
 import { parseTimestamp } from '../lib/sync';
 import { useVocab } from '../context/VocabContext';
+import { CardLayoutButton } from './CardLayoutButton';
+import { CardRail } from './CardRail';
 import { FlashCard3D } from './FlashCard3D';
 import { ListSwitcher, type WordListId } from './ListSwitcher';
 
@@ -28,7 +30,7 @@ export interface NotebookViewProps {
   onStudy: (words: readonly VocabWord[], label: string) => void;
   onBrowseAll: () => void;
   onOpenList: (list: WordListId) => void;
-  onToast: (msg: string) => void;
+  onToast: (msg: string, undo?: () => void) => void;
 }
 
 export function NotebookView({
@@ -39,7 +41,7 @@ export function NotebookView({
   onOpenList,
   onToast,
 }: NotebookViewProps) {
-  const { words, settings, deleteWord, toggleNotebook, toggleWordKnown, updateSettings } = useVocab();
+  const { words, settings, deleteWord, toggleNotebook, toggleWordKnown, restoreProgress, updateSettings } = useVocab();
   const [searchQuery, setSearchQuery] = useState('');
   const [activeFilter, setActiveFilter] = useState<NotebookChipFilter>('all');
   const [levelFilter, setLevelFilter] = useState<LevelFilter>('all');
@@ -174,9 +176,9 @@ export function NotebookView({
     const updated = await toggleWordKnown(word.id);
     if (!updated) return;
     if (updated.status === 'known') {
-      onToast(`“${word.english}” Öğrendiklerime de eklendi, defterinde kalıyor`);
+      onToast(`“${word.english}” Öğrendiklerime de eklendi, defterinde kalıyor`, () => void restoreProgress(word));
     } else {
-      onToast(`“${word.english}” Öğrendiklerimden çıkarıldı`);
+      onToast(`“${word.english}” Öğrendiklerimden çıkarıldı`, () => void restoreProgress(word));
     }
   };
 
@@ -257,7 +259,7 @@ export function NotebookView({
       <section className="paper-card rounded-2xl px-4 py-4 md:px-6 md:py-5 space-y-4">
         <div className="flex flex-col gap-3 md:flex-row md:items-center md:justify-between md:gap-6">
           <div>
-            <p className="font-mono text-[10px] font-medium uppercase tracking-[0.16em] text-terracotta">
+            <p className="font-mono text-[11px] font-medium uppercase tracking-[0.16em] text-terracotta">
               Kişisel Koleksiyon
             </p>
             <h2 className="font-serif text-xl font-medium text-ink md:text-2xl">
@@ -273,19 +275,19 @@ export function NotebookView({
               <span className="block font-mono text-base font-semibold tabular-nums text-ink">
                 {counts.total}
               </span>
-              <span className="font-sans text-[10px] text-ink-muted">Defterde</span>
+              <span className="font-sans text-[11px] text-ink-muted">Defterde</span>
             </div>
             <div className="px-2 text-center">
               <span className="block font-mono text-base font-semibold tabular-nums text-emerald">
                 {counts.known}
               </span>
-              <span className="font-sans text-[10px] text-ink-muted">Öğrenilen</span>
+              <span className="font-sans text-[11px] text-ink-muted">Öğrenilen</span>
             </div>
             <div className="px-2 text-center">
               <span className="block font-mono text-base font-semibold tabular-nums text-terracotta">
                 {counts.learning}
               </span>
-              <span className="font-sans text-[10px] text-ink-muted">
+              <span className="font-sans text-[11px] text-ink-muted">
                 Öğrenilecek
               </span>
             </div>
@@ -293,7 +295,7 @@ export function NotebookView({
               <span className="block font-mono text-base font-semibold tabular-nums text-amber">
                 {counts.decay}
               </span>
-              <span className="font-sans text-[10px] text-ink-muted">Solan</span>
+              <span className="font-sans text-[11px] text-ink-muted">Solan</span>
             </div>
           </div>
         </div>
@@ -378,7 +380,7 @@ export function NotebookView({
           {/* Custom Folders Bar */}
           <div className="space-y-2">
             <div className="-mx-4 flex items-center gap-1.5 overflow-x-auto px-4 pb-1 md:mx-0 md:flex-wrap md:px-0 md:pb-0 [scrollbar-width:none] [&::-webkit-scrollbar]:hidden">
-              <span className="inline-flex shrink-0 items-center gap-1 pr-1 font-mono text-[10px] font-semibold uppercase tracking-[0.12em] text-ink-muted">
+              <span className="inline-flex shrink-0 items-center gap-1 pr-1 font-mono text-[11px] font-semibold uppercase tracking-[0.12em] text-ink-muted">
                 <Folder className="h-3 w-3" />
                 Klasörler
               </span>
@@ -411,7 +413,7 @@ export function NotebookView({
                       className="inline-flex items-center gap-1 px-2.5 py-1"
                     >
                       <span>{folder}</span>
-                      <span className="font-mono text-[10px] opacity-80">{count}</span>
+                      <span className="font-mono text-[11px] opacity-80">{count}</span>
                     </button>
                     {active && (
                       <button
@@ -505,7 +507,7 @@ export function NotebookView({
                   className={`inline-flex shrink-0 items-center gap-1.5 rounded-full border px-3 py-1.5 font-sans text-xs font-semibold transition-all active:scale-95 ${getChipClasses(chip.key, chip.tone)}`}
                 >
                   <span>{chip.label}</span>
-                  <span className="rounded-full bg-current/15 px-1.5 py-0.5 font-mono text-[10px] leading-none tabular-nums">
+                  <span className="rounded-full bg-current/15 px-1.5 py-0.5 font-mono text-[11px] leading-none tabular-nums">
                     {chip.count}
                   </span>
                 </button>
@@ -526,7 +528,7 @@ export function NotebookView({
                 }`}
               >
                 <span>Tümü</span>
-                <span className="rounded-full bg-current/15 px-1.5 py-0.5 font-mono text-[10px] leading-none tabular-nums">
+                <span className="rounded-full bg-current/15 px-1.5 py-0.5 font-mono text-[11px] leading-none tabular-nums">
                   {notebookWords.length}
                 </span>
               </button>
@@ -554,7 +556,7 @@ export function NotebookView({
                       }`}
                     />
                     <span>{level}</span>
-                    <span className="rounded-full bg-current/15 px-1.5 py-0.5 text-[10px] leading-none tabular-nums">
+                    <span className="rounded-full bg-current/15 px-1.5 py-0.5 text-[11px] leading-none tabular-nums">
                       {count}
                     </span>
                   </button>
@@ -562,6 +564,8 @@ export function NotebookView({
               })}
             </div>
           )}
+
+          {filteredWords.length > 0 && <CardLayoutButton />}
 
           {/* Card Grid */}
           {filteredWords.length === 0 ? (
@@ -583,7 +587,10 @@ export function NotebookView({
               </button>
             </section>
           ) : (
-            <div className="grid grid-cols-1 items-start gap-3.5 md:grid-cols-2 md:gap-4">
+            <CardRail
+              key={`${activeFilter}-${levelFilter}-${folderFilter}-${searchQuery}`}
+              gridClassName="md:grid-cols-2 md:gap-4"
+            >
               {filteredWords.map((word, index) => (
                 <FlashCard3D
                   key={word.id}
@@ -595,7 +602,7 @@ export function NotebookView({
                   showFlipHint={index === 0}
                 />
               ))}
-            </div>
+            </CardRail>
           )}
         </>
       )}

@@ -7,8 +7,14 @@ services:
       - "8080:8080"
     volumes:
       - ./data:/app/data
+      # Günlük yedeğin ikinci kopyası. Başka bir diski göstermesi için .env dosyasına yaz.
+      - ${MUREKKEP_BACKUP_COPY:-./yedek-kopya}:/app/yedek-kopya
     environment:
       PORT: "8080"
       DB_PATH: "/app/data/murekkep.db"
       MUREKKEP_API_KEY: "${MUREKKEP_API_KEY:-}"
       MUREKKEP_ALLOWED_ORIGINS: "${MUREKKEP_ALLOWED_ORIGINS:-}"
+      MUREKKEP_ALLOWED_HOSTS: "${MUREKKEP_ALLOWED_HOSTS:-}"
+      BACKUP_COPY_DIR: "/app/yedek-kopya"
+      PIXABAY_API_KEY: "${PIXABAY_API_KEY:-}"
+      PEXELS_API_KEY: "${PEXELS_API_KEY:-}"

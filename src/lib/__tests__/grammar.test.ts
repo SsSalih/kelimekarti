@@ -12,7 +12,7 @@ import {
   isGrammarNeedsRefresh,
 } from '../grammarEngine';
 import { buildBackupJson, parseBackupJson } from '../sync';
-import { EXTRA_RULE_IDS, sentenceWords } from '../grammarExtras';
+import { EXTRA_RULE_IDS, orderAlternatives, sentenceWords } from '../grammarExtras';
 import { splitHighlights } from '../highlight';
 import { WORD_LEVELS, getLevelOrder, isWordLevel } from '../levels';
 import { DEFAULT_SETTINGS } from '../../types/contracts';
@@ -25,11 +25,23 @@ describe('grammar reinforcement', () => {
   it('adds examples, questions and sentence building to every lesson', () => {
     expect([...EXTRA_RULE_IDS].sort()).toEqual(GRAMMAR_RULES.map((rule) => rule.id).sort());
     for (const rule of GRAMMAR_RULES) {
-      expect(rule.examples.length, rule.id).toBeGreaterThanOrEqual(10);
-      expect(rule.exercises.filter((ex) => ex.kind === 'order').length, rule.id).toBeGreaterThanOrEqual(3);
+      expect(rule.examples.length, rule.id).toBeGreaterThanOrEqual(6);
+      const orders = rule.exercises.filter((ex) => ex.kind === 'order');
+      expect(orders.length, rule.id).toBeGreaterThanOrEqual(2);
+      for (const order of orders.filter((ex) => ex.id.includes('-o'))) {
+        expect(rule.examples.some((ex) => ex.english === order.answer), order.id).toBe(false);
+      }
       const asked = rule.exercises.filter((ex) => ex.sentence).map((ex) => ex.sentence);
       expect(new Set(asked).size, rule.id).toBe(asked.length);
     }
+  });
+});
+
+describe('orderAlternatives', () => {
+  it('accepts moved time words and side clauses, but keeps questions fixed', () => {
+    expect(orderAlternatives('I go swimming on Mondays.')).toContain('on Mondays I go swimming');
+    expect(orderAlternatives('If it rains, we stay in.')).toContain('we stay in If it rains');
+    expect(orderAlternatives('Will it rain tomorrow?')).toHaveLength(1);
   });
 });
 

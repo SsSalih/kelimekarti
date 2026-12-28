@@ -76,7 +76,7 @@ afterAll(async () => {
 describe('server protection', () => {
   it('refuses requests that come from another website', async () => {
     await sync({ words: [word('keep', '2026-12-01T00:00:00.000Z')] });
-    for (const origin of ['https://ornek.example', 'null', 'http://localhost.evil.example']) {
+    for (const origin of ['https://ornek.example', 'null', 'http://localhost.evil.example', 'http://localhost:9999']) {
       const res = await call('POST', '/api/reset', { headers: { Origin: origin } });
       expect(res.status).toBe(403);
       expect(res.headers['access-control-allow-origin']).toBeUndefined();
@@ -90,6 +90,17 @@ describe('server protection', () => {
       expect(res.status).toBe(200);
       expect(res.headers['access-control-allow-origin']).toBe(origin);
     }
+  });
+
+  it('refuses a foreign domain that points at the server', async () => {
+    const headers = { Host: `evil.example:${port}`, Origin: `http://evil.example:${port}` };
+    expect((await call('GET', '/api/sync', { headers })).status).toBe(403);
+    expect((await call('GET', '/api/health', { headers })).status).toBe(403);
+  });
+
+  it('answers a request that is too large instead of dropping it', async () => {
+    const res = await call('POST', '/api/sync', { body: Buffer.alloc(26 * 1024 * 1024, 32) });
+    expect(res.status).toBe(413);
   });
 
   it('copies the database before erasing it', async () => {

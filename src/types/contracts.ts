@@ -57,6 +57,7 @@ export const DEFAULT_SETTINGS: AppSettings = {
   streakFreezeCredits: 2,
   streakFreezeDates: [],
   customFolders: [],
+  hideSensitiveWords: false,
   ttsVoiceName: '',
 };
 
@@ -117,6 +118,8 @@ export interface VocabContextValue {
   toggleLearnList: (id: string) => Promise<VocabWord | null>;
   recordReview: (params: RecordReviewParams) => Promise<RecordReviewOutcome>;
   promoteWordToKnown: (id: string) => Promise<void>;
+  /** Undo: gives the card back the progress it had in `previous`. */
+  restoreProgress: (previous: VocabWord) => Promise<void>;
   demoteWordToLearning: (id: string) => Promise<void>;
   toggleWordKnown: (id: string) => Promise<VocabWord | null>;
   rateWordSrs: (

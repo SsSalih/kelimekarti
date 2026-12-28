@@ -1,6 +1,7 @@
 import type { EvaluationOutcome, VocabWord } from '../types/vocab';
 import type { PracticeExerciseType } from './practiceModes';
 import { evaluateTurkishAnswer } from './evaluator';
+import { irregularForms } from './irregularVerbs';
 import { evaluateEnglishAnswer, normalizeEnglishAnswer } from './practiceModes';
 import { isReviewableWord, shuffleArray } from './sessionEngine';
 
@@ -67,6 +68,13 @@ function inflectionPattern(word: string): string {
   return forms.join('|');
 }
 
+/** Forms of a phrasal verb, whose first word is the one that changes: gave up, taking off... */
+function phrasalPattern(phrase: string): string {
+  const [verb, ...rest] = phrase.split(/\s+/);
+  const heads = [inflectionPattern(verb), ...irregularForms(verb).map(escapeRegExp)].join('|');
+  return `(?:${heads})\\s+${rest.map(escapeRegExp).join('\\s+')}`;
+}
+
 /** Blanks the word out of its example sentence, or returns null when it does not appear there. */
 export function buildCloze(word: SentenceWord): Cloze | null {
   const sentence = word.exampleSentence?.trim() ?? '';
@@ -78,7 +86,12 @@ export function buildCloze(word: SentenceWord): Cloze | null {
 
   const exact = bounded(escapeRegExp(target).replace(/\s+/g, '\\s+'));
   const match =
-    exact ?? (/^[a-z]{3,}$/i.test(target) ? bounded(inflectionPattern(target.toLowerCase())) : null);
+    exact ??
+    (/^[a-z]{2,}$/i.test(target)
+      ? bounded([inflectionPattern(target.toLowerCase()), ...irregularForms(target.toLowerCase())].join('|'))
+      : /^[a-z]+( [a-z]+){1,3}$/i.test(target)
+        ? bounded(phrasalPattern(target.toLowerCase()))
+        : null);
   if (!match) return null;
 
   const before = sentence.slice(0, match.index);
