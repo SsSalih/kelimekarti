@@ -1,3 +1,4 @@
+import { cleanProfileName, cleanProfilePhoto } from './profile';
 import { reportStorageProblem } from './errorLog';
 import { DEFAULT_SETTINGS } from '../types/contracts';
 import type { AppSettings, ReviewLog, SyncConfig, VocabWord } from '../types/vocab';
@@ -495,6 +496,8 @@ export function sanitizeSettings(raw: unknown): AppSettings {
     customFolders,
     hideSensitiveWords,
     ttsVoiceName,
+    profileName: cleanProfileName(input.profileName),
+    profilePhoto: cleanProfilePhoto(input.profilePhoto),
   };
 }
 

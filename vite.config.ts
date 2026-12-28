@@ -14,7 +14,7 @@ export default defineConfig({
       output: {
         // The word catalog changes rarely and is large, so it is a file of its own
         manualChunks(id) {
-          if (/[\\/]src[\\/]data[\\/](cefrWords|quizletWords|catalogUpdates)\.json/.test(id)) return 'catalog';
+          if (/[\\/]src[\\/]data[\\/](cefrWords|quizletWords|catalogUpdates|wordScenes)\.json/.test(id)) return 'catalog';
           if (/[\\/]node_modules[\\/](react|react-dom|scheduler)[\\/]/.test(id)) return 'react';
         },
       },

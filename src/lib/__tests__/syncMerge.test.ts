@@ -2,6 +2,7 @@ import { describe, expect, it } from 'vitest';
 import type { GrammarProgress } from '../../types/grammar';
 import type { ReviewLog, VocabWord } from '../../types/vocab';
 import {
+  isSameWord,
   keepGrammarChangedDuringSync,
   keepLogsAddedDuringSync,
   keepWordsChangedDuringSync,
@@ -50,5 +51,15 @@ describe('changes made while a sync is running', () => {
     expect(merged.r1.status).toBe('mastered');
     expect(merged.r2.status).toBe('mastered');
     expect(Object.keys(merged)).toHaveLength(3);
+  });
+});
+
+describe('isSameWord', () => {
+  it('compares values, so an unchanged card from the server is not stored again', () => {
+    const card = { ...word('a', OLD), tags: ['x'], learnListAt: null } as VocabWord;
+    const fromServer = { ...word('a', OLD), tags: ['x'] } as VocabWord;
+    expect(isSameWord(card, fromServer)).toBe(true);
+    expect(isSameWord(card, { ...fromServer, tags: ['y'] })).toBe(false);
+    expect(isSameWord(card, { ...fromServer, learnListAt: NEW })).toBe(false);
   });
 });

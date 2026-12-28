@@ -19,7 +19,7 @@ export interface LearnListViewProps {
   onStudy: (words: readonly VocabWord[], label: string, drill: boolean) => void;
   onOpenList: (list: WordListId) => void;
   onBrowseUnits: () => void;
-  onToast: (msg: string, undo?: () => void) => void;
+  onToast: (msg: string) => void;
 }
 
 export function LearnListView({
@@ -29,7 +29,7 @@ export function LearnListView({
   onBrowseUnits,
   onToast,
 }: LearnListViewProps) {
-  const { words, settings, deleteWord, toggleNotebook, toggleWordKnown, restoreProgress } = useVocab();
+  const { words, settings, deleteWord, toggleNotebook, toggleWordKnown } = useVocab();
   const isList = useCardLayout() === 'list';
   const [closed, setClosed] = useState<ReadonlySet<LearnGroupId>>(new Set());
   const [shown, setShown] = useState<Record<string, number>>({});
@@ -67,7 +67,7 @@ export function LearnListView({
 
   const handleToggleKnown = async (word: VocabWord) => {
     const updated = await toggleWordKnown(word.id);
-    if (updated?.status === 'known') onToast(`“${word.english}” Öğrendiklerime aktarıldı`, () => void restoreProgress(word));
+    if (updated?.status === 'known') onToast(`“${word.english}” Öğrendiklerime aktarıldı`);
   };
 
   const handleToggleNotebook = async (word: VocabWord) => {

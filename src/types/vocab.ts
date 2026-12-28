@@ -77,6 +77,9 @@ export interface AppSettings {
   streakFreezeDates?: string[];
   customFolders?: string[];
   ttsVoiceName?: string;
+  profileName?: string;
+  /** A small picture as a data: address */
+  profilePhoto?: string;
 }
 
 export interface ServerConfig {

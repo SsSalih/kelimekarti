@@ -1,4 +1,5 @@
 import {
+  isSameWord,
   keepGrammarChangedDuringSync,
   keepLogsAddedDuringSync,
   keepWordsChangedDuringSync,
@@ -811,7 +812,15 @@ export function VocabProvider({ children }: { children: ReactNode }) {
   }, [syncConfig]);
 
   const applySyncResult = useCallback(async (result: SyncResult, sent: SyncSnapshot) => {
-    const syncedWords = refreshSyncedCatalogContent(result.mergedWords, allWordsRef.current);
+    // Cards that did not change stay the same objects: they are neither stored nor drawn again
+    const deviceById = new Map(allWordsRef.current.map((word) => [word.id, word]));
+    const syncedWords = refreshSyncedCatalogContent(result.mergedWords, allWordsRef.current).map(
+      (word) => {
+        const onDevice = deviceById.get(word.id);
+        return onDevice && isSameWord(onDevice, word) ? onDevice : word;
+      },
+    );
+    const knownLogIds = new Set(reviewLogsRef.current.map((log) => log.id));
     const wordsToStore = keepWordsChangedDuringSync(syncedWords, sent.words, allWordsRef.current);
     const storedById = new Map(wordsToStore.map((word) => [word.id, word]));
 
@@ -850,8 +859,8 @@ export function VocabProvider({ children }: { children: ReactNode }) {
     saveLastSyncedAt(result.syncedAt);
 
     await Promise.all([
-      putWords(wordsToStore),
-      putLogs(result.mergedLogs),
+      putWords(wordsToStore.filter((word) => word !== deviceById.get(word.id))),
+      putLogs(result.mergedLogs.filter((log) => !knownLogIds.has(log.id))),
       grammarToStore ? setMeta(GRAMMAR_PROGRESS_META_KEY, grammarToStore) : Promise.resolve(),
     ]);
 
@@ -859,7 +868,8 @@ export function VocabProvider({ children }: { children: ReactNode }) {
     if (sent.generation !== dataGenerationRef.current) return;
     const changedMeanwhile = allWordsRef.current.filter((word) => {
       const stored = storedById.get(word.id);
-      return stored !== word && parseTimestamp(word.updatedAt) >= parseTimestamp(stored?.updatedAt);
+      if (stored && isSameWord(stored, word)) return false;
+      return parseTimestamp(word.updatedAt) >= parseTimestamp(stored?.updatedAt);
     });
     if (changedMeanwhile.length > 0) await putWords(changedMeanwhile);
     if (grammarToStore && grammarProgressRef.current !== grammarToStore) {
@@ -1081,6 +1091,21 @@ export function VocabProvider({ children }: { children: ReactNode }) {
     userId,
   ]);
 
+  /**
+   * Shows a changed card at once and stores it afterwards. Storage can be busy for seconds with
+   * a sync, and the screen must not wait for that; its writes keep their order and report errors.
+   */
+  const commitWord = useCallback(
+    (updated: VocabWord) => {
+      const replace = (list: VocabWord[]) => list.map((w) => (w.id === updated.id ? updated : w));
+      allWordsRef.current = replace(allWordsRef.current);
+      setAllWords(replace);
+      scheduleAutoSync();
+      void putWord(updated);
+    },
+    [scheduleAutoSync],
+  );
+
   const addWord = useCallback(
     async (input: SeedWordInput): Promise<VocabWord> => {
       const now = new Date().toISOString();
@@ -1093,8 +1118,9 @@ export function VocabProvider({ children }: { children: ReactNode }) {
         now,
       );
 
-      await putWord(created);
+      allWordsRef.current = [created, ...allWordsRef.current];
       setAllWords((prev) => sortWordsNewestFirst([created, ...prev]));
+      void putWord(created);
       scheduleAutoSync();
       return created;
     },
@@ -1145,14 +1171,10 @@ export function VocabProvider({ children }: { children: ReactNode }) {
         updatedAt: now,
       };
 
-      await putWord(updated);
-      setAllWords((prev) =>
-        sortWordsNewestFirst(prev.map((w) => (w.id === id ? updated : w))),
-      );
-      scheduleAutoSync();
+      commitWord(updated);
       return updated;
     },
-    [scheduleAutoSync],
+    [commitWord],
   );
 
   const deleteWord = useCallback(
@@ -1167,11 +1189,9 @@ export function VocabProvider({ children }: { children: ReactNode }) {
         updatedAt: now,
       };
 
-      await putWord(softDeleted);
-      setAllWords((prev) => prev.map((w) => (w.id === id ? softDeleted : w)));
-      scheduleAutoSync();
+      commitWord(softDeleted);
     },
-    [scheduleAutoSync],
+    [commitWord],
   );
 
   const addToNotebook = useCallback(
@@ -1188,12 +1208,10 @@ export function VocabProvider({ children }: { children: ReactNode }) {
         updatedAt: now,
       };
 
-      await putWord(updated);
-      setAllWords((prev) => prev.map((w) => (w.id === id ? updated : w)));
-      scheduleAutoSync();
+      commitWord(updated);
       return updated;
     },
-    [scheduleAutoSync],
+    [commitWord],
   );
 
   const removeFromNotebook = useCallback(
@@ -1210,12 +1228,10 @@ export function VocabProvider({ children }: { children: ReactNode }) {
         updatedAt: now,
       };
 
-      await putWord(updated);
-      setAllWords((prev) => prev.map((w) => (w.id === id ? updated : w)));
-      scheduleAutoSync();
+      commitWord(updated);
       return updated;
     },
-    [scheduleAutoSync],
+    [commitWord],
   );
 
   const toggleNotebook = useCallback(
@@ -1249,12 +1265,10 @@ export function VocabProvider({ children }: { children: ReactNode }) {
         updatedAt: now,
       };
 
-      await putWord(updated);
-      setAllWords((prev) => prev.map((w) => (w.id === id ? updated : w)));
-      scheduleAutoSync();
+      commitWord(updated);
       return updated;
     },
-    [scheduleAutoSync],
+    [commitWord],
   );
 
   const recordReview = useCallback(
@@ -1275,8 +1289,8 @@ export function VocabProvider({ children }: { children: ReactNode }) {
 
       const existing = allWordsRef.current.find((w) => w.id === wordId);
       if (!existing) {
-        await putLog(log);
         setReviewLogs((prev) => [log, ...prev]);
+        void putLog(log);
         scheduleAutoSync();
         return {
           nextStatus: result === 'wrong' ? 'learning' : 'new',
@@ -1307,13 +1321,12 @@ export function VocabProvider({ children }: { children: ReactNode }) {
         };
       }
 
-      await Promise.all([putWord(updated), putLog(log)]);
-      setAllWords((prev) => prev.map((w) => (w.id === wordId ? updated : w)));
+      commitWord(updated);
       setReviewLogs((prev) => sortLogsNewestFirst([log, ...prev]));
-      scheduleAutoSync();
+      void putLog(log);
       return outcome;
     },
-    [scheduleAutoSync],
+    [commitWord, scheduleAutoSync],
   );
 
   const promoteWordToKnown = useCallback(
@@ -1347,42 +1360,9 @@ export function VocabProvider({ children }: { children: ReactNode }) {
         updatedAt: now,
       };
 
-      await putWord(updated);
-      setAllWords((prev) => prev.map((w) => (w.id === id ? updated : w)));
-      scheduleAutoSync();
+      commitWord(updated);
     },
-    [scheduleAutoSync],
-  );
-
-  const restoreProgress = useCallback(
-    async (previous: VocabWord): Promise<void> => {
-      const existing = allWordsRef.current.find((w) => w.id === previous.id && !w.deletedAt);
-      if (!existing) return;
-
-      const now = new Date().toISOString();
-      const restored: VocabWord = {
-        ...existing,
-        status: previous.status,
-        strength: previous.strength,
-        streak: previous.streak,
-        masteryCount: previous.masteryCount,
-        lastMasteryAt: previous.lastMasteryAt,
-        lastReviewedAt: previous.lastReviewedAt,
-        nextReviewAt: previous.nextReviewAt,
-        srsIntervalDays: previous.srsIntervalDays,
-        srsEaseFactor: previous.srsEaseFactor,
-        srsRepetitions: previous.srsRepetitions,
-        learnListAt: previous.learnListAt,
-        listsUpdatedAt: now,
-        progressUpdatedAt: now,
-        updatedAt: now,
-      };
-
-      await putWord(restored);
-      setAllWords((prev) => prev.map((w) => (w.id === restored.id ? restored : w)));
-      scheduleAutoSync();
-    },
-    [scheduleAutoSync],
+    [commitWord],
   );
 
   const demoteWordToLearning = useCallback(
@@ -1400,11 +1380,9 @@ export function VocabProvider({ children }: { children: ReactNode }) {
         updatedAt: now,
       };
 
-      await putWord(updated);
-      setAllWords((prev) => prev.map((w) => (w.id === id ? updated : w)));
-      scheduleAutoSync();
+      commitWord(updated);
     },
-    [scheduleAutoSync],
+    [commitWord],
   );
 
   const toggleWordKnown = useCallback(
@@ -1452,12 +1430,10 @@ export function VocabProvider({ children }: { children: ReactNode }) {
               updatedAt: now,
             };
 
-      await putWord(updated);
-      setAllWords((prev) => prev.map((w) => (w.id === id ? updated : w)));
-      scheduleAutoSync();
+      commitWord(updated);
       return updated;
     },
-    [scheduleAutoSync],
+    [commitWord],
   );
 
   const rateWordSrs = useCallback(
@@ -1482,12 +1458,10 @@ export function VocabProvider({ children }: { children: ReactNode }) {
         updatedAt: now,
       };
 
-      await putWord(updated);
-      setAllWords((prev) => prev.map((w) => (w.id === id ? updated : w)));
-      scheduleAutoSync();
+      commitWord(updated);
       return updated;
     },
-    [scheduleAutoSync],
+    [commitWord],
   );
 
   const markGrammarLessonRead = useCallback(
@@ -2069,7 +2043,6 @@ export function VocabProvider({ children }: { children: ReactNode }) {
       toggleLearnList,
       recordReview,
       promoteWordToKnown,
-      restoreProgress,
       demoteWordToLearning,
       toggleWordKnown,
       rateWordSrs,
@@ -2111,7 +2084,6 @@ export function VocabProvider({ children }: { children: ReactNode }) {
       toggleLearnList,
       recordReview,
       promoteWordToKnown,
-      restoreProgress,
       demoteWordToLearning,
       toggleWordKnown,
       rateWordSrs,

@@ -55,7 +55,7 @@ export interface DeckViewProps {
     wordType?: WordType | 'all',
   ) => void;
   onStartUnitReview?: (unit: StudyUnit) => void;
-  onToast: (msg: string, undo?: () => void) => void;
+  onToast: (msg: string) => void;
 }
 
 function normalizeWordKey(english: string): string {
@@ -78,7 +78,7 @@ export function DeckView({
     deleteWord,
     toggleNotebook,
     toggleWordKnown,
-    restoreProgress,
+   
     loadSeedDeck,
   } = useVocab();
 
@@ -431,9 +431,9 @@ export function DeckView({
     const updated = await toggleWordKnown(word.id);
     if (!updated) return;
     if (updated.status === 'known') {
-      onToast(`“${word.english}” Öğrenilenlere aktarıldı`, () => void restoreProgress(word));
+      onToast(`“${word.english}” Öğrenilenlere aktarıldı`);
     } else {
-      onToast(`“${word.english}” Öğrenilenlerden çıkarıldı`, () => void restoreProgress(word));
+      onToast(`“${word.english}” Öğrenilenlerden çıkarıldı`);
     }
   };
 

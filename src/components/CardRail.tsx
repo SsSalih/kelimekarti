@@ -1,5 +1,21 @@
-import { Children, useEffect, useRef, useState, type ReactNode } from 'react';
+import {
+  Children,
+  createContext,
+  useCallback,
+  useContext,
+  useEffect,
+  useRef,
+  useState,
+  type ReactNode,
+} from 'react';
 import { useCardLayout } from '../lib/cardLayout';
+
+const CardAdvanceContext = createContext<(card: HTMLElement | null) => void>(() => undefined);
+
+/** Moves on from a card that was just marked. Call it before the change that marks the card. */
+export function useCardAdvance() {
+  return useContext(CardAdvanceContext);
+}
 
 interface CardRailProps {
   children: ReactNode;
@@ -9,15 +25,18 @@ interface CardRailProps {
   total?: number;
   /** Asks for more cards shortly before the last rendered one. */
   onNearEnd?: () => void;
+  /** Takes over what follows a marked card; returns false to go to the next one as usual. */
+  onAdvance?: (wordId: string) => boolean;
 }
 
 /** Cards to swipe through or list on phones, as the user chose, and a normal grid from md up. */
-export function CardRail({ children, gridClassName, total, onNearEnd }: CardRailProps) {
+export function CardRail({ children, gridClassName, total, onNearEnd, onAdvance }: CardRailProps) {
   const isList = useCardLayout() === 'list';
   const slides = Children.toArray(children);
   const count = slides.length;
   const [index, setIndex] = useState(0);
   const askedAtCount = useRef(0);
+  const railRef = useRef<HTMLDivElement | null>(null);
   const current = Math.min(index, count - 1);
   const fullCount = total ?? count;
 
@@ -45,20 +64,46 @@ export function CardRail({ children, gridClassName, total, onNearEnd }: CardRail
     }
   };
 
+  const advance = useCallback(
+    (card: HTMLElement | null) => {
+      if (card?.dataset.wordId && onAdvance?.(card.dataset.wordId)) return;
+      const rail = railRef.current;
+      const slide = card?.closest<HTMLElement>('[data-slide]');
+      const next = slide?.nextElementSibling as HTMLElement | null | undefined;
+      if (!rail || !slide || !next) return;
+      window.requestAnimationFrame(() => {
+        // A list that drops marked cards already shows the next one in this place
+        if (!slide.isConnected || !next.isConnected) return;
+        const first = rail.firstElementChild as HTMLElement;
+        const isSideways = getComputedStyle(rail).display === 'flex';
+        if (!isSideways) return;
+        const calm = window.matchMedia?.('(prefers-reduced-motion: reduce)').matches;
+        rail.scrollTo({
+          left: next.offsetLeft - first.offsetLeft,
+          behavior: calm ? 'auto' : 'smooth',
+        });
+      });
+    },
+    [onAdvance],
+  );
+
   return (
+    <CardAdvanceContext.Provider value={advance}>
     <div className="min-w-0 space-y-2">
       <div
+        ref={railRef}
         onScroll={handleScroll}
         className={`md:grid ${gridClassName} ${
           isList
             ? 'grid grid-cols-1 gap-3.5'
-            : '[scrollbar-width:none] [&::-webkit-scrollbar]:hidden max-md:-mx-3.5 max-md:flex max-md:snap-x max-md:snap-mandatory max-md:gap-3 max-md:overflow-x-auto max-md:overscroll-x-contain max-md:px-3.5 max-md:pb-3 max-md:pt-1'
+            : '[scrollbar-width:none] [&::-webkit-scrollbar]:hidden max-md:-mx-3.5 max-md:flex max-md:snap-x max-md:snap-mandatory max-md:gap-7 max-md:overflow-x-auto max-md:overscroll-x-contain max-md:px-3.5 max-md:pb-3 max-md:pt-1'
         }`}
       >
         {slides.map((slide, i) => (
           <div
             key={(slide as { key?: string }).key ?? i}
-            className={isList ? 'min-w-0' : 'min-w-0 max-md:w-[88%] max-md:shrink-0 max-md:snap-center'}
+            data-slide
+            className={isList ? 'min-w-0' : 'min-w-0 max-md:w-full max-md:shrink-0 max-md:snap-center max-md:snap-always'}
           >
             {slide}
           </div>
@@ -78,5 +123,6 @@ export function CardRail({ children, gridClassName, total, onNearEnd }: CardRail
         </div>
       )}
     </div>
+    </CardAdvanceContext.Provider>
   );
 }

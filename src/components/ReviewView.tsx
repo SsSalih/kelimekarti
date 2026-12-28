@@ -16,8 +16,6 @@ import {
   ArrowLeft,
   Compass,
   Flame,
-  Image as ImageIcon,
-  ImageOff,
   Mic,
   MicOff,
 } from 'lucide-react';
@@ -128,9 +126,26 @@ interface SessionSummary {
 }
 
 interface SprintFlash {
+  /** The word just answered; its picture may be seen now. */
+  word: VocabWord;
   kind: 'correct' | 'wrong';
   text: string;
   sub?: string;
+}
+
+/** Stands in for the picture of a word until it is answered. */
+function HiddenPicture({ className }: { className: string }) {
+  return (
+    <div
+      role="img"
+      aria-label="Resim cevaptan sonra açılır"
+      className={`mx-auto flex aspect-[16/10] w-full items-center justify-center border border-dashed border-border bg-surface-elevated shadow-sm ${className}`}
+    >
+      <span aria-hidden="true" className="font-serif text-6xl font-semibold text-ink-muted/60">
+        ?
+      </span>
+    </div>
+  );
 }
 
 const SPRINT_BEST_KEY = 'murekkep_sprint_best';
@@ -379,7 +394,6 @@ export function ReviewView({
     settings,
     recordReview,
     promoteWordToKnown,
-    restoreProgress,
     rateWordSrs,
     updateSettings,
   } = useVocab();
@@ -407,7 +421,6 @@ export function ReviewView({
     initialUnitWordIds && initialUnitWordIds.length > 0 ? initialUnitWordIds : null,
   );
   const [unitLabel, setUnitLabel] = useState<string | null>(initialUnitLabel ?? null);
-  const [showImageCue, setShowImageCue] = useState(true);
   const [placementOpen, setPlacementOpen] = useState(false);
   const [isListening, setIsListening] = useState(false);
   const [spokenTranscript, setSpokenTranscript] = useState('');
@@ -631,6 +644,8 @@ export function ReviewView({
     if (practiceType === 'sentence_order') return shuffleTiles(sentenceTiles(currentSentence));
     return [];
   }, [practiceType, currentEnglish, currentSentence]);
+  const showsHiddenPicture =
+    !LISTENING_TYPES.has(practiceType) && practiceType !== 'sentence_order';
   const promptAudio =
     practiceType === 'sentence_dictation'
       ? currentSentence
@@ -1203,11 +1218,7 @@ export function ReviewView({
     setPromotedCurrent(true);
     setSummary((prev) => ({ ...prev, movedToKnown: prev.movedToKnown + 1 }));
     playStampCorrect(settings.soundEffects);
-    onToast(`“${currentWord.english}” Öğrenilenlere aktarıldı`, () => {
-      void restoreProgress(currentWord);
-      setPromotedCurrent(false);
-      setSummary((prev) => ({ ...prev, movedToKnown: Math.max(0, prev.movedToKnown - 1) }));
-    });
+    onToast(`“${currentWord.english}” Öğrenilenlere aktarıldı`);
   };
 
   const handleSelectSrsRating = async (rating: SrsRating) => {
@@ -1326,6 +1337,7 @@ export function ReviewView({
       playStampCorrect(settings.soundEffects);
       showFlash({
         kind: 'correct',
+        word: currentSprintWord,
         text: `+${points}`,
         sub: multiplier > 1 ? `Kombo x${multiplier}` : currentSprintWord.turkish,
       });
@@ -1351,6 +1363,7 @@ export function ReviewView({
       playStampWrong(settings.soundEffects);
       showFlash({
         kind: 'wrong',
+        word: currentSprintWord,
         text: isPass ? 'Pas geçildi' : 'Yanlış',
         sub: `${currentSprintWord.english} → ${parseAcceptedMeanings(currentSprintWord.turkish)[0] ?? currentSprintWord.turkish}`,
       });
@@ -2118,25 +2131,6 @@ export function ReviewView({
                       ))}
                     </div>
                     <div className="flex items-center gap-1.5">
-                      <button
-                        type="button"
-                        onClick={() => setShowImageCue((prev) => !prev)}
-                        aria-pressed={showImageCue}
-                        title="Görsel ipucunu aç/kapat"
-                        className={[
-                          'inline-flex items-center gap-1 rounded-full border px-2 py-0.5 text-[11px] font-semibold transition-colors cursor-pointer',
-                          showImageCue
-                            ? 'border-amber/40 bg-[var(--amber-soft)] text-amber'
-                            : 'border-border bg-surface-elevated text-ink-muted hover:text-ink',
-                        ].join(' ')}
-                      >
-                        {showImageCue ? (
-                          <ImageIcon className="h-3 w-3" />
-                        ) : (
-                          <ImageOff className="h-3 w-3" />
-                        )}
-                        <span>Görsel İpucu</span>
-                      </button>
                       <span
                         className="inline-flex items-center gap-1 rounded-full border border-border bg-surface-elevated px-2 py-0.5 font-mono text-[11px] font-medium text-ink-muted"
                         title="Mürekkep canlılığı"
@@ -2150,16 +2144,8 @@ export function ReviewView({
                     </div>
                   </div>
 
-                  {/* Visual association cue image (hidden in dictation so audio is tested) */}
-                  {showImageCue &&
-                    !LISTENING_TYPES.has(practiceType) &&
-                    practiceType !== 'sentence_order' && (
-                    <WordIllustration
-                      word={currentWord}
-                      variant="banner"
-                      className="mx-auto mt-4 max-w-[320px] rounded-2xl shadow-sm"
-                    />
-                  )}
+                  {/* The picture would give the answer away; it opens on the back of the card */}
+                  {showsHiddenPicture && <HiddenPicture className="mt-4 max-w-[220px] rounded-2xl" />}
 
                   {/* Prompt Area based on practiceType */}
                   {cloze ? (
@@ -2192,7 +2178,7 @@ export function ReviewView({
                   ) : practiceType === 'tr_to_en' ||
                     practiceType === 'mcq_reverse' ||
                     practiceType === 'scramble' ? (
-                    <div className={`${showImageCue ? 'py-5' : 'py-7'} text-center`}>
+                    <div className={`${showsHiddenPicture ? 'py-5' : 'py-7'} text-center`}>
                       <span className="inline-block rounded-full border border-border bg-surface-elevated px-2.5 py-0.5 font-mono text-[11px] font-semibold uppercase tracking-[0.12em] text-ink-muted">
                         {practiceType === 'mcq_reverse'
                           ? 'İngilizce karşılığını seç'
@@ -2248,7 +2234,7 @@ export function ReviewView({
                       </div>
                     </div>
                   ) : (
-                    <div className={`${showImageCue ? 'py-5' : 'py-7'} text-center`}>
+                    <div className={`${showsHiddenPicture ? 'py-5' : 'py-7'} text-center`}>
                       <p
                         className={`font-serif text-4xl font-semibold leading-tight tracking-tight text-ink sm:text-5xl ${currentWord.status === 'known' ? currentVitalityStyle.className : ''}`}
                       >
@@ -2519,7 +2505,12 @@ export function ReviewView({
 
               {/* BACK FACE (Verdict & Reveal) */}
               <div className="backface-hidden rotate-y-180 col-start-1 row-start-1">
-                <div className="paper-card-elevated flex h-full flex-col justify-between rounded-3xl p-5 sm:p-6">
+                <div
+                  // Blank while it turns back, so the next word's answer is not seen for a moment
+                  className={`paper-card-elevated flex h-full flex-col justify-between rounded-3xl p-5 sm:p-6 ${
+                    verdict ? '' : '[&_*]:invisible'
+                  }`}
+                >
                   <div>
                     {/* Stamp Verdict */}
                     {verdict && (
@@ -3014,15 +3005,16 @@ export function ReviewView({
             {sprintFlash && (
               <div
                 className={[
-                  'animate-stamp-pop mb-3 rounded-xl border px-3 py-1.5 text-center text-xs font-semibold',
+                  'animate-stamp-pop mb-3 flex items-center justify-center gap-3 rounded-xl border px-3 py-1.5 text-xs font-semibold',
                   sprintFlash.kind === 'correct'
                     ? 'border-emerald/40 bg-[var(--emerald-soft)] text-emerald'
                     : 'border-terracotta/40 bg-[var(--terracotta-soft)] text-terracotta',
                 ].join(' ')}
               >
+                <WordIllustration word={sprintFlash.word} variant="thumb" />
                 <span className="font-mono">{sprintFlash.text}</span>
                 {sprintFlash.sub && (
-                  <span className="ml-2 font-sans font-normal text-ink">{sprintFlash.sub}</span>
+                  <span className="min-w-0 font-sans font-normal text-ink">{sprintFlash.sub}</span>
                 )}
               </div>
             )}
@@ -3051,11 +3043,7 @@ export function ReviewView({
               </button>
             </div>
 
-            <WordIllustration
-              word={currentSprintWord}
-              variant="banner"
-              className="mx-auto mt-2 max-w-[160px] shadow-sm"
-            />
+            <HiddenPicture className="mt-2 max-w-[160px] rounded-xl" />
 
             <div className="py-4 text-center">
               <p className="font-serif text-4xl font-semibold tracking-tight text-ink">

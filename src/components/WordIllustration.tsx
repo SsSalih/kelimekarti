@@ -1,6 +1,7 @@
 import { useEffect, useId, useMemo, useState } from 'react';
 import type { VocabWord } from '../types/vocab';
 import { getWordVisualVariant, inferWordMotif, NO_PHOTO, type WordMotif } from '../lib/wordVisuals';
+import { getWordScene } from '../lib/wordScenes';
 import { cacheImage, readCachedImage } from '../lib/imageCache';
 import { buildAutoWordImageUrl, fetchProtectedImage, needsImageAuth } from '../lib/wordImageApi';
 
@@ -442,6 +443,25 @@ function renderMotifArt(motif: WordMotif, primary: string, secondary: string) {
   }
 }
 
+const SCENE_SIZES = [172, 138, 108, 84];
+
+/** Big symbols that recall the word, for words no photo can show */
+function renderSceneArt(symbols: string[]) {
+  const size = SCENE_SIZES[Math.min(symbols.length, SCENE_SIZES.length) - 1];
+  const step = size * 1.24;
+  const startX = 256 - ((symbols.length - 1) * step) / 2;
+  return (
+    <g fontSize={size} textAnchor="middle" fill={INK}>
+      <ellipse cx="256" cy={160 + size * 0.56} rx={(symbols.length * step) / 2} ry="12" fill="#CDBD9F" opacity="0.5" />
+      {symbols.map((symbol, index) => (
+        <text key={index} x={startX + index * step} y={160 + size * 0.35}>
+          {symbol}
+        </text>
+      ))}
+    </g>
+  );
+}
+
 export function WordIllustration({
   word,
   variant = 'banner',
@@ -505,7 +525,7 @@ export function WordIllustration({
       ? `relative aspect-[16/10] w-full overflow-hidden rounded-xl border border-border/80 bg-surface-elevated ${className}`
       : `relative h-14 w-20 shrink-0 overflow-hidden rounded-lg border border-border/80 bg-surface-elevated ${className}`;
 
-  const motif = inferWordMotif(word);
+  const scene = getWordScene(word.english);
   const { palette, variant: seedVar, tilt } = getWordVisualVariant(word.english);
   const bgId = `bg-${uid}`;
   const washAId = `wa-${uid}`;
@@ -621,7 +641,9 @@ export function WordIllustration({
 
         {/* Centered poetic motif vignette */}
         <g transform={`rotate(${tilt} 256 160)`}>
-          {renderMotifArt(motif, palette.primary, palette.secondary)}
+          {scene
+            ? renderSceneArt(scene)
+            : renderMotifArt(inferWordMotif(word), palette.primary, palette.secondary)}
         </g>
 
         {/* Subtle cold-press paper tooth overlay */}

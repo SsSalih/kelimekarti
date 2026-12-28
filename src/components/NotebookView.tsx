@@ -30,7 +30,7 @@ export interface NotebookViewProps {
   onStudy: (words: readonly VocabWord[], label: string) => void;
   onBrowseAll: () => void;
   onOpenList: (list: WordListId) => void;
-  onToast: (msg: string, undo?: () => void) => void;
+  onToast: (msg: string) => void;
 }
 
 export function NotebookView({
@@ -41,7 +41,7 @@ export function NotebookView({
   onOpenList,
   onToast,
 }: NotebookViewProps) {
-  const { words, settings, deleteWord, toggleNotebook, toggleWordKnown, restoreProgress, updateSettings } = useVocab();
+  const { words, settings, deleteWord, toggleNotebook, toggleWordKnown, updateSettings } = useVocab();
   const [searchQuery, setSearchQuery] = useState('');
   const [activeFilter, setActiveFilter] = useState<NotebookChipFilter>('all');
   const [levelFilter, setLevelFilter] = useState<LevelFilter>('all');
@@ -176,9 +176,9 @@ export function NotebookView({
     const updated = await toggleWordKnown(word.id);
     if (!updated) return;
     if (updated.status === 'known') {
-      onToast(`“${word.english}” Öğrendiklerime de eklendi, defterinde kalıyor`, () => void restoreProgress(word));
+      onToast(`“${word.english}” Öğrendiklerime de eklendi, defterinde kalıyor`);
     } else {
-      onToast(`“${word.english}” Öğrendiklerimden çıkarıldı`, () => void restoreProgress(word));
+      onToast(`“${word.english}” Öğrendiklerimden çıkarıldı`);
     }
   };
 

@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import {
   Bookmark,
   BookmarkCheck,
@@ -23,6 +23,7 @@ import { playCardFlip } from '../lib/audio';
 import { askCardReport } from '../lib/cardReports';
 import { isToLearn } from '../lib/wordState';
 import { StatusStamp, TagBadge, VitalityBar, LevelBadge, WordTypeBadge } from './TagBadge';
+import { useCardAdvance } from './CardRail';
 import { WordIllustration } from './WordIllustration';
 
 export interface FlashCard3DProps {
@@ -47,6 +48,8 @@ export function FlashCard3D({
   showFlipHint = false,
 }: FlashCard3DProps) {
   const { settings, toggleLearnList } = useVocab();
+  const cardRef = useRef<HTMLDivElement | null>(null);
+  const advance = useCardAdvance();
   const toLearn = isToLearn(word);
   const stampStatus = word.status === 'known' ? 'known' : toLearn ? 'learning' : 'new';
   const [flipped, setFlipped] = useState(defaultFlipped);
@@ -120,11 +123,13 @@ export function FlashCard3D({
 
   const handleToggleKnownClick = (e: React.MouseEvent) => {
     e.stopPropagation();
+    if (word.status !== 'known') advance(cardRef.current);
     onToggleKnown?.(word);
   };
 
   const handleToggleLearnClick = (e: React.MouseEvent) => {
     e.stopPropagation();
+    if (!toLearn) advance(cardRef.current);
     void toggleLearnList(word.id);
   };
 
@@ -158,7 +163,11 @@ export function FlashCard3D({
   const cardHeight = 'h-[27rem]';
 
   return (
-    <div className="perspective-1200 group w-full min-w-0">
+    <div
+      ref={cardRef}
+      data-word-id={word.id}
+      className="perspective-1200 group w-full min-w-0"
+    >
       <div
         role="button"
         tabIndex={0}
@@ -232,33 +241,34 @@ export function FlashCard3D({
                   )}
                 </button>
               )}
-              <button
-                type="button"
-                onClick={handleSpeak}
-                aria-label={`${word.english} telaffuzunu dinle`}
-                className={`inline-flex h-8 w-8 items-center justify-center rounded-full border border-border bg-surface-elevated/70 text-ink-muted transition-all hover:border-ink/30 hover:text-ink active:scale-90 ${
-                  speaking ? 'scale-105 border-emerald/50 text-emerald' : ''
-                }`}
-              >
-                <Volume2 className="h-3.5 w-3.5" />
-              </button>
+              {onEdit && (
+                <button
+                  type="button"
+                  onClick={handleEdit}
+                  aria-label="Görseli veya kartı düzenle"
+                  title="Görseli veya kartı düzenle"
+                  className="inline-flex h-8 w-8 items-center justify-center rounded-full border border-border bg-surface-elevated/70 text-ink-muted transition-all hover:border-ink/30 hover:text-ink active:scale-90"
+                >
+                  <ImageIcon className="h-3.5 w-3.5" />
+                </button>
+              )}
             </div>
           </div>
 
           {/* Editorial Illustration Banner */}
           <div className="relative mt-3 min-h-0 flex-1">
             <WordIllustration word={word} variant="banner" className="aspect-auto! h-full" />
-            {onEdit && (
-              <button
-                type="button"
-                onClick={handleEdit}
-                aria-label="Görseli veya kartı düzenle"
-                title="Görseli veya kartı düzenle"
-                className="absolute bottom-2 right-2 inline-flex h-7 w-7 items-center justify-center rounded-full border border-border/80 bg-surface/90 text-ink-muted shadow-sm backdrop-blur-sm transition-all hover:border-ink/40 hover:bg-surface hover:text-ink focus:opacity-100 active:scale-90 sm:opacity-0 sm:group-hover:opacity-100 max-sm:opacity-80"
-              >
-                <ImageIcon className="h-3.5 w-3.5" />
-              </button>
-            )}
+            <button
+              type="button"
+              onClick={handleSpeak}
+              aria-label={`${word.english} telaffuzunu dinle`}
+              title="Dinle"
+              className={`absolute bottom-2 right-2 inline-flex h-10 w-10 items-center justify-center rounded-full border bg-surface/90 shadow-sm backdrop-blur-sm transition-all hover:border-ink/40 hover:bg-surface hover:text-ink active:scale-90 ${
+                speaking ? 'scale-105 border-emerald/50 text-emerald' : 'border-border/80 text-ink-muted'
+              }`}
+            >
+              <Volume2 className="h-[18px] w-[18px]" />
+            </button>
           </div>
 
           {/* English Word */}
@@ -499,8 +509,9 @@ export function FlashCard3D({
             </div>
 
             {(onToggleKnown || onEdit || onDelete) && (
-              <div className="flex flex-wrap items-center gap-1">
+              <div className="flex flex-wrap items-center gap-1 max-md:w-full max-md:justify-between">
                 {onToggleKnown && !confirmingDelete && (
+                  <div className="flex items-center gap-1 max-md:order-2">
                   <button
                     type="button"
                     onClick={handleToggleKnownClick}
@@ -528,8 +539,10 @@ export function FlashCard3D({
                       </>
                     )}
                   </button>
+                  {renderLearnButton('h-7 px-2 text-[11px]')}
+                  </div>
                 )}
-                {onToggleKnown && !confirmingDelete && renderLearnButton('h-7 px-2 text-[11px]')}
+                <div className="flex items-center gap-1 max-md:order-1">
                 {onEdit && !confirmingDelete && (
                   <button
                     type="button"
@@ -583,6 +596,7 @@ export function FlashCard3D({
                       <Trash2 className="h-3.5 w-3.5" />
                     </button>
                   ))}
+                </div>
               </div>
             )}
           </div>

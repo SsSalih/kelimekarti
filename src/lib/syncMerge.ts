@@ -7,6 +7,20 @@ function ts(iso: string | null | undefined): number {
   return Number.isNaN(value) ? 0 : value;
 }
 
+/** True when two copies of a card hold the same values; a missing field equals an empty one. */
+export function isSameWord(a: VocabWord, b: VocabWord): boolean {
+  if (a === b) return true;
+  const keys = new Set([...Object.keys(a), ...Object.keys(b)] as (keyof VocabWord)[]);
+  for (const key of keys) {
+    const left = a[key] ?? null;
+    const right = b[key] ?? null;
+    if (left === right) continue;
+    if (!Array.isArray(left) || !Array.isArray(right)) return false;
+    if (left.length !== right.length || left.some((item, i) => item !== right[i])) return false;
+  }
+  return true;
+}
+
 /**
  * A sync answers for the state that was sent. Anything changed on this device while the request
  * was running is newer than the answer, so it is kept instead of being overwritten.

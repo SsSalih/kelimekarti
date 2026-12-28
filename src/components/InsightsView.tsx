@@ -29,6 +29,8 @@ import {
   type AchievementItem,
 } from '../lib/achievements';
 import { computeLearningRoadmap, DEFAULT_DAILY_GOAL } from '../lib/roadmap';
+import { buildInsightsStory, countToLearn } from '../lib/profile';
+import { ProfileCard } from './ProfileCard';
 import { ActivityHeatmap } from './ActivityHeatmap';
 import { LevelBadge } from './TagBadge';
 
@@ -121,7 +123,6 @@ export function InsightsView({
 
   const stats = useMemo(() => {
     let known = 0;
-    let learning = 0;
     let freshKnown = 0;
     let fadingKnown = 0;
     let decayedKnown = 0;
@@ -139,8 +140,6 @@ export function InsightsView({
         if (isNeedsRefresh(word, settings.decayHalfLifeDays)) {
           needsRefresh += 1;
         }
-      } else if (word.status === 'learning') {
-        learning += 1;
       }
 
       if (word.status !== 'new') {
@@ -159,7 +158,7 @@ export function InsightsView({
     const totalKnown = known || 1;
     return {
       known,
-      learning,
+      toLearn: countToLearn(words),
       needsRefresh,
       avgVitality,
       freshKnown,
@@ -170,6 +169,18 @@ export function InsightsView({
       decayedPct: known > 0 ? Math.round((decayedKnown / totalKnown) * 100) : 0,
     };
   }, [words, settings.decayHalfLifeDays]);
+
+  const name = settings.profileName ?? '';
+  const story = buildInsightsStory({
+    name,
+    known: stats.known,
+    toLearn: stats.toLearn,
+    needsRefresh: stats.needsRefresh,
+    weekly,
+    streakDays: roadmap.daily.streakDays,
+    remainingToday: roadmap.daily.remainingToday,
+    hardestWord: leechWords[0]?.english,
+  });
 
   const handleFreezeStreak = async () => {
     setFreezing(true);
@@ -187,14 +198,7 @@ export function InsightsView({
 
   return (
     <div className="space-y-4">
-      <header className="pt-1">
-        <p className="font-mono text-[11px] uppercase tracking-[0.16em] text-ink-muted">
-          Hafıza Panosu
-        </p>
-        <h1 className="font-serif text-2xl font-semibold tracking-tight text-ink">
-          Mürekkep &amp; İzler
-        </h1>
-      </header>
+      <ProfileCard story={story} onToast={onToast} />
 
       {/* 4 KPI cards */}
       <div className="grid grid-cols-2 gap-2.5 sm:grid-cols-4">
@@ -214,7 +218,7 @@ export function InsightsView({
             <BookOpen className="h-4 w-4" />
           </div>
           <p className="mt-1.5 font-serif text-3xl font-semibold text-ink">
-            {stats.learning}
+            {stats.toLearn}
           </p>
         </div>
 
@@ -247,9 +251,9 @@ export function InsightsView({
               <TrendingUp className="h-4.5 w-4.5 text-emerald" />
               <div>
                 <h2 className="font-serif text-lg font-semibold leading-tight text-ink">
-                  Haftalık Özet
+                  Bu Haftan Nasıl Geçti?
                 </h2>
-                <p className="text-xs text-ink-muted">Son 7 günlük çalışma raporun</p>
+                <p className="text-xs text-ink-muted">Son 7 günde birlikte yaptıklarımız</p>
               </div>
             </div>
             {weekly.deltaPct !== null && (
@@ -302,7 +306,7 @@ export function InsightsView({
                   Seri Koruma
                 </h2>
                 <p className="text-xs text-ink-muted">
-                  Çalışamadığın bir günde serini dondurarak koru
+                  Bugün vaktin yoksa dert etme, serini senin için koruyayım
                 </p>
               </div>
             </div>
@@ -314,7 +318,7 @@ export function InsightsView({
           <div className="mt-3 flex items-center justify-between gap-2 rounded-xl border border-border bg-surface-elevated/70 px-3 py-2.5 text-xs">
             <span className="inline-flex items-center gap-1.5 font-medium text-ink">
               <Flame className="h-4 w-4 text-terracotta" />
-              Mevcut seri:{' '}
+              Serin:{' '}
               <strong className="font-mono">{roadmap.daily.streakDays} gün</strong>
             </span>
             <span className="font-mono text-[11px] text-ink-muted">
@@ -342,10 +346,10 @@ export function InsightsView({
       <div className="grid grid-cols-1 gap-4 lg:grid-cols-12">
         <section className="paper-card rounded-2xl p-4 sm:p-5 lg:col-span-6">
           <h2 className="font-serif text-lg font-semibold tracking-tight text-ink">
-            Seviye Bazlı Başarı
+            Hangi Seviyede Nasılsın?
           </h2>
           <p className="text-xs text-ink-muted">
-            A1&apos;den C2&apos;ye tamamlanma ve doğru cevap oranı
+            A1&apos;den C2&apos;ye ne kadarını öğrendin, cevaplarının ne kadarı doğru
           </p>
 
           <div className="mt-3.5 space-y-2.5">
@@ -382,9 +386,9 @@ export function InsightsView({
               <AlertTriangle className="h-4.5 w-4.5 text-terracotta" />
               <div>
                 <h2 className="font-serif text-lg font-semibold leading-tight text-ink">
-                  Zayıf Halkalar
+                  Seni Uğraştıranlar
                 </h2>
-                <p className="text-xs text-ink-muted">En çok yanlış yapılan kelimeler</p>
+                <p className="text-xs text-ink-muted">Biraz daha ilgi isteyen kelimelerin</p>
               </div>
             </div>
             {leechWords.length > 0 && onStartLeechReview && (
@@ -393,7 +397,7 @@ export function InsightsView({
                 onClick={onStartLeechReview}
                 className="inline-flex items-center gap-1 rounded-full border border-terracotta/40 bg-[var(--terracotta-soft)] px-3 py-1.5 text-xs font-semibold text-terracotta transition-transform active:scale-[0.98]"
               >
-                <span>Zorlanılanları Çalış</span>
+                <span>Birlikte Çalışalım</span>
                 <ArrowRight className="h-3.5 w-3.5" />
               </button>
             )}
@@ -401,7 +405,7 @@ export function InsightsView({
 
           {leechWords.length === 0 ? (
             <p className="mt-3 rounded-xl border border-dashed border-border bg-surface-elevated/60 px-3 py-4 text-center text-xs text-ink-muted">
-              Harika! Henüz sık yanlış yapılan bir kelime kaydı yok.
+              Harika gidiyorsun! Seni sürekli zorlayan bir kelime yok.
             </p>
           ) : (
             <div className="mt-3 divide-y divide-border/70">
@@ -441,10 +445,12 @@ export function InsightsView({
             <Trophy className="h-4.5 w-4.5 text-amber" />
             <div>
               <h2 className="font-serif text-lg font-semibold leading-tight text-ink">
-                Başarım Rozetleri
+                Rozetlerin
               </h2>
               <p className="text-xs text-ink-muted">
-                Düzenli çalışarak koleksiyonundaki rozetleri aç
+                {unlockedCount > 0
+                  ? `${unlockedCount} rozet kazandın bile, sıradakiler seni bekliyor`
+                  : 'İlk rozetin çok yakında, düzenli çalış yeter'}
               </p>
             </div>
           </div>
@@ -505,10 +511,10 @@ export function InsightsView({
         <div className="flex flex-wrap items-center justify-between gap-2">
           <div>
             <h2 className="font-serif text-lg font-semibold tracking-tight text-ink">
-              Bozunum Dağılımı
+              Kelimelerin Ne Kadar Taze?
             </h2>
             <p className="text-xs text-ink-muted">
-              Yarı ömür: {settings.decayHalfLifeDays} gün · Öğrenilen kelimelerin mürekkep canlılığı
+              Öğrendiklerin tekrar etmedikçe yavaş yavaş solar (yarı ömür: {settings.decayHalfLifeDays} gün)
             </p>
           </div>
           {stats.needsRefresh > 0 && (
@@ -566,7 +572,7 @@ export function InsightsView({
           </>
         ) : (
           <p className="mt-3 rounded-xl border border-dashed border-border bg-surface-elevated/60 px-3 py-3 text-xs text-ink-muted">
-            Öğrenilenlere eklenen kelimelerin zamanla nasıl solduğunu burada takip edebilirsin.
+            Bir kelimeyi öğrendiğinde ne kadar taze kaldığını burada göstereceğim.
           </p>
         )}
       </section>

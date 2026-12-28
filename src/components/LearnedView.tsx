@@ -24,7 +24,7 @@ export interface LearnedViewProps {
   onEditWord: (word: VocabWord) => void;
   onStudy: (words: readonly VocabWord[], label: string) => void;
   onOpenList: (list: WordListId) => void;
-  onToast: (msg: string, undo?: () => void) => void;
+  onToast: (msg: string) => void;
 }
 
 export function LearnedView({
@@ -33,7 +33,7 @@ export function LearnedView({
   onOpenList,
   onToast,
 }: LearnedViewProps) {
-  const { words, settings, deleteWord, toggleNotebook, toggleWordKnown, restoreProgress } = useVocab();
+  const { words, settings, deleteWord, toggleNotebook, toggleWordKnown } = useVocab();
   const [searchQuery, setSearchQuery] = useState('');
   const [levelFilter, setLevelFilter] = useState<LevelFilter>('all');
   const isList = useCardLayout() === 'list';
@@ -109,9 +109,9 @@ export function LearnedView({
     const updated = await toggleWordKnown(word.id);
     if (!updated) return;
     if (updated.status === 'known') {
-      onToast(`“${word.english}” Öğrendiklerime aktarıldı`, () => void restoreProgress(word));
+      onToast(`“${word.english}” Öğrendiklerime aktarıldı`);
     } else {
-      onToast(`“${word.english}” Öğrendiklerimden çıkarıldı`, () => void restoreProgress(word));
+      onToast(`“${word.english}” Öğrendiklerimden çıkarıldı`);
     }
   };
 

@@ -115,7 +115,7 @@ export function App() {
   }, [sheetOpen]);
   const reportedWord = useReportedWord();
 
-  const [toast, setToast] = useState<{ message: string; undo?: () => void } | null>(null);
+  const [toast, setToast] = useState<string | null>(null);
   const toastTimerRef = useRef<number | null>(null);
 
   const [updateInfo, setUpdateInfo] = useState<AppUpdateInfo | null>(null);
@@ -138,15 +138,15 @@ export function App() {
     };
   }, []);
 
-  const showToast = useCallback((message: string, undo?: () => void) => {
-    setToast({ message, undo });
+  const showToast = useCallback((message: string) => {
+    setToast(message);
     if (toastTimerRef.current !== null) {
       window.clearTimeout(toastTimerRef.current);
     }
     toastTimerRef.current = window.setTimeout(() => {
       setToast(null);
       toastTimerRef.current = null;
-    }, undo ? 6000 : 2800);
+    }, 2800);
   }, []);
 
   useEffect(
@@ -400,30 +400,26 @@ export function App() {
 
             <button
               type="button"
-              onClick={() => setActiveTab('notebook')}
-              aria-current={activeTab === 'notebook' ? 'page' : undefined}
+              onClick={() => setActiveTab('insights')}
+              aria-current={activeTab === 'insights' ? 'page' : undefined}
               className={`w-full flex items-center justify-between gap-2 rounded-xl px-3 py-2.5 text-sm font-medium transition-colors cursor-pointer ${
-                activeTab === 'notebook'
+                activeTab === 'insights'
                   ? 'bg-surface-elevated text-ink shadow-sm border border-border/80'
                   : 'text-ink-muted hover:text-ink hover:bg-surface-elevated/60 border border-transparent'
               }`}
             >
               <span className="inline-flex items-center gap-2.5">
-                <BookmarkCheck
-                  className={`w-4.5 h-4.5 ${activeTab === 'notebook' ? 'stroke-[2.2] text-terracotta' : 'stroke-[1.7]'}`}
+                <Network
+                  className={`w-4.5 h-4.5 ${activeTab === 'insights' ? 'stroke-[2.2] text-terracotta' : 'stroke-[1.7]'}`}
                   aria-hidden="true"
                 />
-                <span>Kelime Defterim</span>
+                <span>Analiz</span>
               </span>
-              <span
-                className={`rounded-full px-2 py-0.5 font-mono text-[11px] font-semibold tabular-nums border ${
-                  notebookCount > 0
-                    ? 'bg-[var(--terracotta-soft)] border-terracotta/30 text-terracotta'
-                    : 'bg-bg border-border/60 text-ink-muted'
-                }`}
-              >
-                {notebookCount}
-              </span>
+              {decayCount > 0 && (
+                <span className="rounded-full bg-[var(--amber-soft)] border border-amber/35 px-2 py-0.5 font-mono text-[11px] font-semibold tabular-nums text-amber">
+                  {decayCount}
+                </span>
+              )}
             </button>
 
             <button
@@ -527,26 +523,30 @@ export function App() {
 
             <button
               type="button"
-              onClick={() => setActiveTab('insights')}
-              aria-current={activeTab === 'insights' ? 'page' : undefined}
+              onClick={() => setActiveTab('notebook')}
+              aria-current={activeTab === 'notebook' ? 'page' : undefined}
               className={`w-full flex items-center justify-between gap-2 rounded-xl px-3 py-2.5 text-sm font-medium transition-colors cursor-pointer ${
-                activeTab === 'insights'
+                activeTab === 'notebook'
                   ? 'bg-surface-elevated text-ink shadow-sm border border-border/80'
                   : 'text-ink-muted hover:text-ink hover:bg-surface-elevated/60 border border-transparent'
               }`}
             >
               <span className="inline-flex items-center gap-2.5">
-                <Network
-                  className={`w-4.5 h-4.5 ${activeTab === 'insights' ? 'stroke-[2.2] text-terracotta' : 'stroke-[1.7]'}`}
+                <BookmarkCheck
+                  className={`w-4.5 h-4.5 ${activeTab === 'notebook' ? 'stroke-[2.2] text-terracotta' : 'stroke-[1.7]'}`}
                   aria-hidden="true"
                 />
-                <span>Analiz</span>
+                <span>Kelime Defterim</span>
               </span>
-              {decayCount > 0 && (
-                <span className="rounded-full bg-[var(--amber-soft)] border border-amber/35 px-2 py-0.5 font-mono text-[11px] font-semibold tabular-nums text-amber">
-                  {decayCount}
-                </span>
-              )}
+              <span
+                className={`rounded-full px-2 py-0.5 font-mono text-[11px] font-semibold tabular-nums border ${
+                  notebookCount > 0
+                    ? 'bg-[var(--terracotta-soft)] border-terracotta/30 text-terracotta'
+                    : 'bg-bg border-border/60 text-ink-muted'
+                }`}
+              >
+                {notebookCount}
+              </span>
             </button>
 
             <button
@@ -629,21 +629,23 @@ export function App() {
             <div className="flex items-center gap-1.5 shrink-0">
               <button
                 type="button"
-                onClick={() => setActiveTab('notebook')}
-                aria-current={activeTab === 'notebook' ? 'page' : undefined}
+                onClick={() => setActiveTab('insights')}
+                aria-current={activeTab === 'insights' ? 'page' : undefined}
                 className={`h-8 inline-flex items-center gap-1 px-2 min-[400px]:px-2.5 rounded-full border text-[11px] font-semibold tracking-tight transition-colors cursor-pointer shrink-0 focus:outline-none focus-visible:ring-2 focus-visible:ring-terracotta/40 ${
-                  activeTab === 'notebook'
+                  activeTab === 'insights'
                     ? 'border-terracotta bg-terracotta text-[#FFFDF8]'
                     : 'border-terracotta/35 bg-[var(--terracotta-soft)] text-terracotta hover:border-terracotta/60'
                 }`}
-                aria-label={`Kelime Defterim (${notebookCount})`}
-                title="Kelime Defterim"
+                aria-label={decayCount > 0 ? `Analiz (${decayCount} kelime soluyor)` : 'Analiz'}
+                title="Analiz"
               >
-                <BookmarkCheck className="w-3.5 h-3.5 shrink-0" aria-hidden="true" />
-                <span className="hidden min-[400px]:inline leading-none">Defterim</span>
-                <span className="font-mono text-[11px] tabular-nums leading-none opacity-90">
-                  {notebookCount}
-                </span>
+                <Network className="w-3.5 h-3.5 shrink-0" aria-hidden="true" />
+                <span className="hidden min-[400px]:inline leading-none">Analiz</span>
+                {decayCount > 0 && (
+                  <span className="font-mono text-[11px] tabular-nums leading-none opacity-90">
+                    {decayCount}
+                  </span>
+                )}
               </button>
 
               <button
@@ -847,20 +849,8 @@ export function App() {
             aria-live="polite"
             className="fixed left-1/2 -translate-x-1/2 bottom-[calc(5.25rem+env(safe-area-inset-bottom,0px))] md:bottom-6 md:left-[calc(50%+8rem)] lg:left-[calc(50%+9rem)] z-40 w-max max-w-[calc(100vw-2rem)] pointer-events-none"
           >
-            <div className="flex items-center gap-3 px-4 py-2 rounded-2xl bg-ink text-bg text-xs font-medium leading-snug text-center tracking-tight shadow-lg break-words animate-toast-in">
-              <span className="min-w-0">{toast.message}</span>
-              {toast.undo && (
-                <button
-                  type="button"
-                  onClick={() => {
-                    toast.undo?.();
-                    setToast(null);
-                  }}
-                  className="pointer-events-auto -my-1 min-h-9 shrink-0 rounded-full border border-bg/40 px-3 font-semibold"
-                >
-                  Geri al
-                </button>
-              )}
+            <div className="px-4 py-2 rounded-2xl bg-ink text-bg text-xs font-medium leading-snug text-center tracking-tight shadow-lg break-words animate-toast-in">
+              {toast}
             </div>
           </div>
         )}
@@ -953,28 +943,21 @@ export function App() {
 
               <button
                 type="button"
-                onClick={() => setActiveTab('insights')}
-                aria-current={activeTab === 'insights' ? 'page' : undefined}
+                onClick={() => setActiveTab('notebook')}
+                aria-current={activeTab === 'notebook' ? 'page' : undefined}
+                aria-label={`Kelime Defterim (${notebookCount})`}
                 className={`relative flex flex-col items-center justify-center gap-1 py-1.5 rounded-xl transition-colors cursor-pointer focus:outline-none focus-visible:ring-2 focus-visible:ring-terracotta/40 ${
-                  activeTab === 'insights'
+                  activeTab === 'notebook'
                     ? 'text-ink'
                     : 'text-ink-muted hover:text-ink'
                 }`}
               >
-                <span className="relative">
-                  <Network
-                    className={`w-5 h-5 ${activeTab === 'insights' ? 'stroke-[2.2]' : 'stroke-[1.7]'}`}
-                    aria-hidden="true"
-                  />
-                  {decayCount > 0 && (
-                    <span
-                      className="absolute -top-0.5 -right-1 w-2 h-2 rounded-full bg-amber ring-2 ring-surface"
-                      aria-hidden="true"
-                    />
-                  )}
-                </span>
+                <BookmarkCheck
+                  className={`w-5 h-5 ${activeTab === 'notebook' ? 'stroke-[2.2]' : 'stroke-[1.7]'}`}
+                  aria-hidden="true"
+                />
                 <span className="text-[11px] font-medium leading-none tracking-tight">
-                  Analiz
+                  Defterim
                 </span>
               </button>
             </div>

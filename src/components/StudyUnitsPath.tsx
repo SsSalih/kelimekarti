@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useRef, useState } from 'react';
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import {
   ArrowRight,
   CheckCircle2,
@@ -72,6 +72,9 @@ export function StudyUnitsPath({
     () => summary.currentUnit?.id ?? null,
   );
   const [wordFilter, setWordFilter] = useState<UnitWordFilter>('all');
+  /** Set while going through the skipped words: marking one then leads to the next skipped one. */
+  const visitingSkippedRef = useRef(false);
+  const nextStepRef = useRef<HTMLDivElement | null>(null);
   const [pathOpen, setPathOpen] = useState(false);
   useBackHandler(pathOpen, () => setPathOpen(false));
 
@@ -129,6 +132,57 @@ export function StudyUnitsPath({
     setWordFilter('all');
     window.setTimeout(() => detailRef.current?.scrollIntoView({ behavior: 'smooth', block: 'start' }), 60);
   };
+
+  const skippedWords = useMemo(
+    () => activeUnit?.words.filter((w) => w.status !== 'known' && !isToLearn(w)) ?? [],
+    [activeUnit],
+  );
+
+  useEffect(() => {
+    visitingSkippedRef.current = false;
+  }, [activeUnit?.id, wordFilter]);
+
+  const showWordCard = useCallback((wordId: string) => {
+    const calm = window.matchMedia?.('(prefers-reduced-motion: reduce)').matches;
+    window.setTimeout(() => {
+      detailRef.current
+        ?.querySelector(`[data-word-id="${CSS.escape(wordId)}"]`)
+        ?.scrollIntoView({ behavior: calm ? 'auto' : 'smooth', block: 'center', inline: 'center' });
+    }, 60);
+  }, []);
+
+  const handleVisitSkipped = () => {
+    const target = skippedWords[0];
+    if (!target) return;
+    if (wordFilter === 'tolearn' || wordFilter === 'known') setWordFilter('all');
+    // After the filter change above, whose effect clears the mark
+    window.setTimeout(() => {
+      visitingSkippedRef.current = true;
+    }, 60);
+    showWordCard(target.id);
+  };
+
+  const handleAdvance = useCallback(
+    (wordId: string) => {
+      if (!visitingSkippedRef.current) return false;
+      const unitWords = activeUnit?.words ?? [];
+      const position = unitWords.findIndex((w) => w.id === wordId);
+      const others = skippedWords.filter((w) => w.id !== wordId);
+      const next = others.find((w) => unitWords.indexOf(w) > position) ?? others[0];
+      if (next) {
+        showWordCard(next.id);
+      } else {
+        visitingSkippedRef.current = false;
+        // The button for the next lesson is active now
+        window.setTimeout(
+          () => nextStepRef.current?.scrollIntoView({ behavior: 'smooth', block: 'nearest' }),
+          60,
+        );
+      }
+      return true;
+    },
+    [activeUnit, skippedWords, showWordCard],
+  );
 
   const handleSelectLevel = (level: WordLevel) => {
     setSelectedLevel(level);
@@ -556,6 +610,7 @@ export function StudyUnitsPath({
               <CardRail
                 key={`${activeUnit.id}-${wordFilter}`}
                 gridClassName="md:grid-cols-2 md:gap-4"
+                onAdvance={handleAdvance}
               >
                 {visibleUnitWords.map((word, index) => (
                   <FlashCard3D
@@ -571,6 +626,7 @@ export function StudyUnitsPath({
               </CardRail>
             )}
 
+            <div ref={nextStepRef} className="scroll-mb-28">
             {activeUnit.sorted ? (
               nextUnit ? (
                 <button
@@ -587,14 +643,24 @@ export function StudyUnitsPath({
                 </p>
               )
             ) : (
-              <p className="rounded-2xl border border-dashed border-border px-4 py-4 text-center text-xs leading-relaxed text-ink-muted">
-                Sonraki derse geçmek için kalan{' '}
-                <strong className="font-semibold text-ink">
-                  {activeUnit.remainingCount - activeUnit.toLearnCount} kelimeye
-                </strong>{' '}
-                Biliyorum ya da Öğren de.
-              </p>
+              <button
+                type="button"
+                onClick={handleVisitSkipped}
+                className="flex min-h-14 w-full items-center justify-center gap-3 rounded-2xl border border-dashed border-amber/60 bg-[var(--amber-soft)] px-5 py-2.5 text-center text-ink transition-all hover:border-amber active:scale-[0.99]"
+              >
+                <span className="min-w-0">
+                  <span className="block text-base font-semibold">
+                    {nextUnit ? `Sonraki Derse Geç (${nextUnit.code})` : 'Dersi Bitir'}
+                  </span>
+                  <span className="block truncate text-xs text-ink-muted">
+                    Önce {skippedWords.length} kelime kaldı:{' '}
+                    <strong className="font-semibold text-ink">{skippedWords[0]?.english}</strong>
+                  </span>
+                </span>
+                <ArrowRight className="h-5 w-5 shrink-0 text-amber" aria-hidden="true" />
+              </button>
             )}
+            </div>
           </section>
         )}
       </div>
