@@ -94,7 +94,7 @@ jobs:
           APK_NAME: ${{ steps.version.outputs.apk_name }}
           SIGNING_NOTE: ${{ steps.build_apk.outputs.signing_note }}
         run: |
-          NOTES=$(printf "Mürekkep Android v%s\n\n- %s\n- Varsayılan sunucu adresi: http://192.168.0.153:8080 (Ayarlar -> Sunucu Bağlantısı bölümünden değiştirilebilir).\n- Obtainium repo adresi: https://github.com/SsSalih/kelimekarti" "$VERSION_NAME" "$SIGNING_NOTE")
+          NOTES=$(printf "Mürekkep Android v%s\n\n- %s\n- Varsayılan sunucu adresi: http://100.88.190.73:8080 (Ayarlar -> Sunucu Bağlantısı bölümünden değiştirilebilir).\n- Obtainium repo adresi: https://github.com/SsSalih/kelimekarti" "$VERSION_NAME" "$SIGNING_NOTE")
           if gh release view "$TAG_NAME" >/dev/null 2>&1; then
             gh release upload "$TAG_NAME" "$APK_NAME" --clobber
             gh release edit "$TAG_NAME" --latest --notes "$NOTES"

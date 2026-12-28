@@ -32,7 +32,7 @@ function call(method, url, { headers = {}, body } = {}) {
       );
     });
     req.on('error', reject);
-    if (body !== undefined) req.write(JSON.stringify(body));
+    if (body !== undefined) req.write(Buffer.isBuffer(body) ? body : JSON.stringify(body));
     req.end();
   });
 }
@@ -102,6 +102,18 @@ describe('server protection', () => {
     const db = new DatabaseSync(path.join(dir, 'yedekler', copy), { readOnly: true });
     expect(db.prepare("SELECT COUNT(*) AS n FROM words WHERE id = 'saved'").get().n).toBe(1);
     db.close();
+  });
+});
+
+describe('packed sync requests', () => {
+  const headers = { 'Content-Type': 'application/gzip' };
+
+  it('unpacks a gzip body and refuses a broken one', async () => {
+    const body = zlib.gzipSync(JSON.stringify({ words: [word('packed', '2026-12-01T00:00:00.000Z')] }));
+    const res = json(await call('POST', '/api/sync', { headers, body }));
+    expect(res.words.find((item) => item.id === 'packed')).toMatchObject({ turkish: 'packed-tr' });
+    const broken = await call('POST', '/api/sync', { headers, body: Buffer.from('bozuk') });
+    expect(broken.status).toBe(400);
   });
 });
 

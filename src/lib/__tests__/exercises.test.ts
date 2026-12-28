@@ -168,7 +168,7 @@ describe('default server address', () => {
   afterEach(() => localStorage.clear());
 
   it('uses the home server, also when an empty address was saved', () => {
-    expect(DEFAULT_SERVER_URL).toBe('http://192.168.0.153:8080');
+    expect(DEFAULT_SERVER_URL).toBe('http://100.88.190.73:8080');
     expect(getDefaultServerConfig()).toMatchObject({ serverUrl: DEFAULT_SERVER_URL, enabled: true });
     localStorage.setItem('murekkep_server_config', JSON.stringify({ serverUrl: '', enabled: true }));
     expect(loadServerConfig().serverUrl).toBe(DEFAULT_SERVER_URL);

@@ -22,6 +22,7 @@ const BACKUP_DIR = path.resolve(process.env.BACKUP_DIR || path.join(path.dirname
 const PIXABAY_API_KEY = (process.env.PIXABAY_API_KEY || '').trim();
 const PEXELS_API_KEY = (process.env.PEXELS_API_KEY || '').trim();
 const MAX_BODY_BYTES = 10 * 1024 * 1024; // 10 MB
+const MAX_UNPACKED_BYTES = 50 * 1024 * 1024;
 
 fs.mkdirSync(path.dirname(DB_PATH), { recursive: true });
 fs.mkdirSync(TTS_CACHE_DIR, { recursive: true });
@@ -173,6 +174,7 @@ for (const column of ['learn_list_at', 'lists_updated_at', 'progress_updated_at'
 
 const changes = createChangeTracker(db);
 const gzip = promisify(zlib.gzip);
+const gunzip = promisify(zlib.gunzip);
 
 const selectAllWordsStmt = db.prepare('SELECT * FROM words ORDER BY created_at DESC');
 const selectAllLogsStmt = db.prepare('SELECT * FROM review_logs ORDER BY reviewed_at DESC');
@@ -437,13 +439,17 @@ function readJsonBody(req) {
       chunks.push(chunk);
     });
 
-    req.on('end', () => {
+    req.on('end', async () => {
       if (chunks.length === 0) {
         resolve({});
         return;
       }
       try {
-        const text = Buffer.concat(chunks).toString('utf8');
+        let data = Buffer.concat(chunks);
+        if (req.headers['content-type'] === 'application/gzip') {
+          data = await gunzip(data, { maxOutputLength: MAX_UNPACKED_BYTES });
+        }
+        const text = data.toString('utf8');
         resolve(text.trim() ? JSON.parse(text) : {});
       } catch {
         reject(new Error('INVALID_JSON'));

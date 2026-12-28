@@ -6,7 +6,11 @@ import { sanitizeSettings } from './storage';
 import { normalizeImportedGrammarProgress, parseTimestamp } from './sync';
 
 export const DEFAULT_SERVER_URL: string =
-  import.meta.env.VITE_DEFAULT_SERVER_URL || 'http://192.168.0.153:8080';
+  import.meta.env.VITE_DEFAULT_SERVER_URL || 'http://100.88.190.73:8080';
+/** The first sync carries every word, which takes a while over mobile data. */
+const FULL_SYNC_TIMEOUT_MS = 60_000;
+const CHANGES_SYNC_TIMEOUT_MS = 15_000;
+const MIN_GZIP_CHARS = 64 * 1024;
 const SERVER_CONFIG_STORAGE_KEY = 'murekkep_server_config';
 
 export function isNativeCapacitor(): boolean {
@@ -141,12 +145,12 @@ export async function checkServerHealth(config: ServerConfig): Promise<ServerHea
     if (err instanceof Error && err.name === 'AbortError') {
       return {
         ok: false,
-        error: 'Bağlantı zaman aşımına uğradı — ev ağı veya sunucu adresini kontrol et.',
+        error: 'Bağlantı zaman aşımına uğradı — Tailscale bağlantısını ve sunucu adresini kontrol et.',
       };
     }
     return {
       ok: false,
-      error: 'Sunucuya ulaşılamadı — ev ağı veya sunucu adresini kontrol et.',
+      error: 'Sunucuya ulaşılamadı — Tailscale bağlantısını ve sunucu adresini kontrol et.',
     };
   }
 }
@@ -200,6 +204,39 @@ export function mergeServerAnswer<T extends { id: string }>(
   return [...merged.values()];
 }
 
+/** The packed text, or null when packing is not worth it or not supported here. */
+async function packBody(text: string): Promise<Blob | null> {
+  if (text.length < MIN_GZIP_CHARS || typeof CompressionStream === 'undefined') return null;
+  try {
+    const packed = new Response(text).body?.pipeThrough(new CompressionStream('gzip'));
+    return packed ? await new Response(packed).blob() : null;
+  } catch {
+    return null;
+  }
+}
+
+async function postSync(
+  base: string,
+  apiKey: string | undefined,
+  body: string,
+  timeoutMs: number,
+): Promise<Response> {
+  const url = `${base}/api/sync`;
+  const packed = await packBody(body);
+  if (packed) {
+    // Named in Content-Type because older servers do not allow a Content-Encoding header
+    const headers = { ...buildHeaders(apiKey), 'Content-Type': 'application/gzip' };
+    const res = await fetchWithTimeout(url, { method: 'POST', headers, body: packed }, timeoutMs);
+    // Servers that cannot unpack it answer 400
+    if (res.status !== 400) return res;
+  }
+  return fetchWithTimeout(
+    url,
+    { method: 'POST', headers: buildHeaders(apiKey, true), body },
+    timeoutMs,
+  );
+}
+
 export async function syncWithSelfHostedServer(params: {
   config: ServerConfig;
   localWords: VocabWord[];
@@ -234,27 +271,24 @@ export async function syncWithSelfHostedServer(params: {
 
   let res: Response;
   try {
-    res = await fetchWithTimeout(
-      `${base}/api/sync`,
-      {
-        method: 'POST',
-        headers: buildHeaders(config.apiKey, true),
-        body: JSON.stringify({
-          words: changes?.words ?? localWords,
-          reviewLogs: changes?.logs ?? localLogs,
-          ...(changes ? { cursor: changes.cursor } : {}),
-          ...(localGrammarProgress ? { grammarProgress: localGrammarProgress } : {}),
-          ...(localSettings ? { settings: localSettings } : {}),
-          ...(localSettingsUpdatedAt ? { settingsUpdatedAt: localSettingsUpdatedAt } : {}),
-        }),
-      },
-      8000,
+    res = await postSync(
+      base,
+      config.apiKey,
+      JSON.stringify({
+        words: changes?.words ?? localWords,
+        reviewLogs: changes?.logs ?? localLogs,
+        ...(changes ? { cursor: changes.cursor } : {}),
+        ...(localGrammarProgress ? { grammarProgress: localGrammarProgress } : {}),
+        ...(localSettings ? { settings: localSettings } : {}),
+        ...(localSettingsUpdatedAt ? { settingsUpdatedAt: localSettingsUpdatedAt } : {}),
+      }),
+      changes ? CHANGES_SYNC_TIMEOUT_MS : FULL_SYNC_TIMEOUT_MS,
     );
   } catch (err) {
     if (err instanceof Error && err.name === 'AbortError') {
       throw new Error('Sunucu yanıt vermedi (zaman aşımı).');
     }
-    throw new Error('Sunucuya ulaşılamadı — ev ağı veya sunucu adresini kontrol et.');
+    throw new Error('Sunucuya ulaşılamadı — Tailscale bağlantısını ve sunucu adresini kontrol et.');
   }
 
   if (res.status === 401) {

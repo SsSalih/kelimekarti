@@ -84,3 +84,22 @@ describe('exchanging only changes with the server', () => {
     expect(requests[1].words).toHaveLength(1);
   });
 });
+
+describe('sending a large sync', () => {
+  it('packs it, and sends it plain to a server that cannot unpack it', async () => {
+    const words = Array.from({ length: 2000 }, (_, i) => word(`kelime-${i}`));
+    const sent: Array<{ type: string; body: unknown }> = [];
+    vi.mocked(fetch).mockImplementation(async (_url, init) => {
+      const type = (init?.headers as Record<string, string>)['Content-Type'];
+      sent.push({ type, body: init?.body });
+      return type === 'application/gzip'
+        ? new Response('{}', { status: 400, headers: { 'content-type': 'application/json' } })
+        : new Response(JSON.stringify({ words, reviewLogs: [] }), {
+            headers: { 'content-type': 'application/json' },
+          });
+    });
+    expect((await sync(words)).mergedWords).toHaveLength(2000);
+    expect(sent.map((item) => item.type)).toEqual(['application/gzip', 'application/json']);
+    expect((sent[0].body as Blob).size).toBeLessThan(String(sent[1].body).length / 4);
+  });
+});

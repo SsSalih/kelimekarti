@@ -256,7 +256,7 @@ export function SettingsView({ onToast }: SettingsViewProps) {
     }
 
     if (!trimmedUrl) {
-      setServerError('Lütfen sunucu adresini gir (ör. http://192.168.0.153:8080).');
+      setServerError('Lütfen sunucu adresini gir (ör. http://100.88.190.73:8080).');
       return;
     }
 
@@ -544,11 +544,11 @@ export function SettingsView({ onToast }: SettingsViewProps) {
               type="url"
               value={serverUrl}
               onChange={(e) => setServerUrl(e.target.value)}
-              placeholder="http://192.168.0.153:8080"
+              placeholder="http://100.88.190.73:8080"
               className="w-full rounded-xl border border-border bg-surface px-3 py-2 font-mono text-xs text-ink placeholder:text-ink-muted/60 focus:border-ink focus:outline-none"
             />
             <p className="mt-1 text-[11px] text-ink-muted">
-              İleride Tailscale veya Cloudflare Tunnel HTTPS adresini APK derlemeden buraya yazabilirsin.
+              Varsayılan adres Tailscale adresidir: telefonda Tailscale bağlıyken evde de dışarıda da çalışır.
             </p>
           </div>
 
