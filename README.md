@@ -36,8 +36,13 @@ openssl rand -hex 32
 Başlat ya da güncelle:
 
 ```bash
-git pull
-docker compose up -d --build
+sh scripts/sunucu-guncelle.sh
+```
+
+Bu betik yayımlanmış son APK ile aynı sürümü kurar; sürüm zaten kuruluysa hiçbir şey yapmaz. Web'in telefonun gerisinde kalmaması için `crontab -e` ile 15 dakikada bir çalıştır (klasörü kendine göre değiştir):
+
+```
+*/15 * * * * cd /home/kullanici/kelimekarti && sh scripts/sunucu-guncelle.sh >> /tmp/murekkep-guncelle.log 2>&1
 ```
 
 Sonra uygulamada **Ayarlar → Sunucu Bağlantısı** bölümüne sunucu adresini ve aynı anahtarı yaz. Anahtarı değiştirirsen her cihazda yeniden girmen gerekir.

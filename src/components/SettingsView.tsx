@@ -859,15 +859,23 @@ export function SettingsView({ onToast }: SettingsViewProps) {
             <p className="text-xs font-semibold text-ink">
               Yeni sürüm bulundu: v{updateResult.latestVersion}
             </p>
-            <a
-              href={updateResult.downloadUrl}
-              target="_blank"
-              rel="noopener noreferrer"
-              className="inline-flex w-full items-center justify-center gap-2 rounded-xl bg-amber px-3 py-2 text-xs font-semibold text-[#FFFDF8] transition-opacity hover:opacity-90"
-            >
-              <Download className="h-4 w-4" />
-              APK İndir &amp; Güncelle
-            </a>
+            {isAndroidApk ? (
+              <a
+                href={updateResult.downloadUrl}
+                target="_blank"
+                rel="noopener noreferrer"
+                className="inline-flex w-full items-center justify-center gap-2 rounded-xl bg-amber px-3 py-2 text-xs font-semibold text-[#FFFDF8] transition-opacity hover:opacity-90"
+              >
+                <Download className="h-4 w-4" />
+                APK İndir &amp; Güncelle
+              </a>
+            ) : (
+              <p className="text-xs leading-relaxed text-ink-muted">
+                Web sürümü sunucudan gelir. Sunucuda{' '}
+                <code className="break-all font-mono text-ink">sh scripts/sunucu-guncelle.sh</code>{' '}
+                çalıştır, sonra bu sayfayı yenile.
+              </p>
+            )}
           </div>
         )}
 

@@ -104,6 +104,7 @@ jobs:
           else
             gh release create "$TAG_NAME" "$APK_NAME" \
               --title "Mürekkep v${VERSION_NAME}" \
+              --target "$GITHUB_SHA" \
               --latest \
               --notes "$NOTES"
           fi

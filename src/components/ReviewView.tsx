@@ -999,7 +999,6 @@ export function ReviewView({
 
       const isCorrect = outcome.result === 'exact' || outcome.result === 'close';
       setVerdict(outcome);
-      playCardFlip(settings.soundEffects);
 
       if (isCorrect) {
         playStampCorrect(settings.soundEffects);

@@ -7,7 +7,9 @@ RUN npm ci --no-audit --no-fund
 
 COPY . .
 
-RUN npm run build
+# Same version number as the phone app; scripts/sunucu-guncelle.sh fills it in
+ARG VITE_APP_VERSION=""
+RUN VITE_APP_VERSION="$VITE_APP_VERSION" npm run build
 
 FROM node:22-bookworm-slim
 
