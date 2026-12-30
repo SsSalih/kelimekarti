@@ -29,6 +29,7 @@ import { parseTimestamp } from '../lib/sync';
 import { useVocab } from '../context/VocabContext';
 import { useBackHandler, useRememberedState } from '../lib/backButton';
 import { useCardLayout } from '../lib/cardLayout';
+import { playHintClick } from '../lib/audio';
 import { isNeedsRefresh } from '../lib/decay';
 import { CardLayoutButton } from './CardLayoutButton';
 import { CardRail } from './CardRail';
@@ -816,7 +817,10 @@ export function DeckView({
                 <button
                   key={chip.key}
                   type="button"
-                  onClick={() => setActiveFilter(chip.key)}
+                  onClick={() => {
+                    playHintClick(settings.soundEffects);
+                    setActiveFilter(chip.key);
+                  }}
                   className={`inline-flex shrink-0 items-center gap-1.5 rounded-full border px-3 py-1.5 font-sans text-xs font-semibold transition-all active:scale-95 ${getChipClasses(chip.key, chip.tone)}`}
                 >
                   <span>{chip.label}</span>

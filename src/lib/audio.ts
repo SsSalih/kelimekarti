@@ -1,6 +1,6 @@
 type AudioContextConstructor = typeof AudioContext;
 
-export type SoundName = 'correct' | 'wrong' | 'flip' | 'tick' | 'hint';
+export type SoundName = 'correct' | 'wrong' | 'flip' | 'tick' | 'hint' | 'know' | 'learn' | 'save' | 'undo';
 
 let cachedCtx: AudioContext | null = null;
 let cachedOutput: AudioNode | null = null;
@@ -168,6 +168,45 @@ const RECIPES: Record<SoundName, Recipe> = {
       addNote(out, sr, { at: 0, freq: 880, endFreq: 784, decay: 0.022, level: 0.8, partials: BELL });
     },
   },
+  // "Biliyorum": one bright confirming ping, shorter than a correct answer
+  know: {
+    duration: 0.3,
+    peak: 0.32,
+    paint: (out, sr) => {
+      addNoise(out, sr, { at: 0, freq: 5200, q: 1.2, attack: 0.0004, decay: 0.004, level: 0.4 });
+      addNote(out, sr, { at: 0, freq: 1174.66, decay: 0.035, level: 0.6, partials: BELL });
+      addNote(out, sr, { at: 0.05, freq: 1567.98, decay: 0.07, level: 0.9, partials: BELL });
+    },
+  },
+  // "Öğren": two warm quick taps, like a card dropped on the pile
+  learn: {
+    duration: 0.26,
+    peak: 0.32,
+    paint: (out, sr) => {
+      addNoise(out, sr, { at: 0, freq: 3200, q: 1.1, attack: 0.0004, decay: 0.005, level: 0.45 });
+      addNote(out, sr, { at: 0, freq: 523.25, decay: 0.03, level: 0.8, partials: KNOCK });
+      addNoise(out, sr, { at: 0.07, freq: 3800, q: 1.1, attack: 0.0004, decay: 0.004, level: 0.35 });
+      addNote(out, sr, { at: 0.07, freq: 698.46, decay: 0.05, level: 0.9, partials: KNOCK });
+    },
+  },
+  // Added to the notebook: paper brush and a single soft note
+  save: {
+    duration: 0.24,
+    peak: 0.28,
+    paint: (out, sr) => {
+      addNoise(out, sr, { at: 0, freq: 3000, q: 0.9, attack: 0.012, decay: 0.014, level: 0.6 });
+      addNote(out, sr, { at: 0.035, freq: 880, decay: 0.055, level: 0.9, partials: BELL });
+    },
+  },
+  // Taken off a list: the pitch drops
+  undo: {
+    duration: 0.18,
+    peak: 0.24,
+    paint: (out, sr) => {
+      addNoise(out, sr, { at: 0, freq: 2600, q: 1.1, attack: 0.0004, decay: 0.004, level: 0.35 });
+      addNote(out, sr, { at: 0, freq: 660, endFreq: 440, decay: 0.04, level: 0.9, partials: BELL });
+    },
+  },
 };
 
 /** Computes one sound as mono samples. */
@@ -231,7 +270,27 @@ export function playSprintTick(enabled = true): void {
   play('tick', enabled);
 }
 
-/** Hints and small buttons. */
+/** Hints, tabs, filters and other small buttons. */
 export function playHintClick(enabled = true): void {
   play('hint', enabled);
+}
+
+/** "Biliyorum" on a card. */
+export function playKnow(enabled = true): void {
+  play('know', enabled);
+}
+
+/** "Öğren" on a card. */
+export function playLearn(enabled = true): void {
+  play('learn', enabled);
+}
+
+/** Word added to the notebook. */
+export function playSave(enabled = true): void {
+  play('save', enabled);
+}
+
+/** Word taken off one of the lists. */
+export function playUndo(enabled = true): void {
+  play('undo', enabled);
 }

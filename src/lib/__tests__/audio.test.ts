@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { renderSound, type SoundName } from '../audio';
 
-const NAMES: SoundName[] = ['correct', 'wrong', 'flip', 'tick', 'hint'];
+const NAMES: SoundName[] = ['correct', 'wrong', 'flip', 'tick', 'hint', 'know', 'learn', 'save', 'undo'];
 
 function peakOf(samples: Float32Array): number {
   return samples.reduce((max, s) => Math.max(max, Math.abs(s)), 0);

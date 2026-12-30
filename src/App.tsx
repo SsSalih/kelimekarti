@@ -38,6 +38,7 @@ import { NotebookView } from './components/NotebookView';
 import { LearnedView } from './components/LearnedView';
 import { LearnListView } from './components/LearnListView';
 import { isToLearn } from './lib/wordState';
+import { playHintClick } from './lib/audio';
 import { ErrorBoundary } from './components/ErrorBoundary';
 import { ReportCardDialog } from './components/ReportCardDialog';
 
@@ -210,10 +211,20 @@ export function App() {
     void updateSettings({ theme: isDark ? 'light' : 'dark' });
   }, [isDark, updateSettings]);
 
+  /** Tab change made by a tap; changes made by the app itself stay silent */
+  const goToTab = useCallback(
+    (tab: ActiveTab) => {
+      playHintClick(settings.soundEffects);
+      setActiveTab(tab);
+    },
+    [settings.soundEffects],
+  );
+
   const handleOpenAdd = useCallback(() => {
+    playHintClick(settings.soundEffects);
     setEditingWord(null);
     setSheetOpen(true);
-  }, []);
+  }, [settings.soundEffects]);
 
   const handleEditWord = useCallback((word: VocabWord) => {
     setEditingWord(word);
@@ -237,9 +248,9 @@ export function App() {
       setReviewUnitWordIds(undefined);
       setReviewUnitLabel(undefined);
       setReviewLaunchKey((k) => k + 1);
-      setActiveTab('review');
+      goToTab('review');
     },
-    []
+    [goToTab]
   );
 
   /** Opens the review page with these words and no others. */
@@ -252,10 +263,10 @@ export function App() {
       setReviewUnitLabel(label);
       setReviewDrill(drill);
       setReviewLaunchKey((k) => k + 1);
-      setActiveTab('review');
+      goToTab('review');
       window.scrollTo({ top: 0 });
     },
-    [],
+    [goToTab],
   );
 
   const handleStartUnitReview = useCallback(
@@ -268,13 +279,13 @@ export function App() {
     setReviewUnitWordIds(undefined);
     setReviewUnitLabel(undefined);
     setReviewLaunchKey((k) => (activeTab === 'review' ? k : k + 1));
-    setActiveTab('review');
-  }, [activeTab]);
+    goToTab('review');
+  }, [activeTab, goToTab]);
 
   const handleOpenGrammar = useCallback(() => {
     setGrammarRuleId(null);
-    setActiveTab('grammar');
-  }, []);
+    goToTab('grammar');
+  }, [goToTab]);
 
   // A word session that was just started always shows the words side
   useEffect(() => setReviewKind('words'), [reviewLaunchKey]);
@@ -286,8 +297,8 @@ export function App() {
     setReviewUnitWordIds(undefined);
     setReviewUnitLabel(undefined);
     setReviewLaunchKey((k) => k + 1);
-    setActiveTab('review');
-  }, []);
+    goToTab('review');
+  }, [goToTab]);
 
   const handleStartLeechReview = useCallback(() => {
     setReviewFilter('leech');
@@ -296,8 +307,8 @@ export function App() {
     setReviewUnitWordIds(undefined);
     setReviewUnitLabel(undefined);
     setReviewLaunchKey((k) => k + 1);
-    setActiveTab('review');
-  }, []);
+    goToTab('review');
+  }, [goToTab]);
 
   useBackHandler(sheetOpen, handleCloseSheet);
 
@@ -345,7 +356,7 @@ export function App() {
         <div className="space-y-6">
           <button
             type="button"
-            onClick={() => setActiveTab('deck')}
+            onClick={() => goToTab('deck')}
             className="block text-left cursor-pointer group focus:outline-none focus-visible:ring-2 focus-visible:ring-terracotta/50 rounded-xl px-2 py-1"
             aria-label="Mürekkep ana sayfa"
           >
@@ -378,7 +389,7 @@ export function App() {
           <nav aria-label="Ana bölümler" className="space-y-1">
             <button
               type="button"
-              onClick={() => setActiveTab('deck')}
+              onClick={() => goToTab('deck')}
               aria-current={activeTab === 'deck' ? 'page' : undefined}
               className={`w-full flex items-center justify-between gap-2 rounded-xl px-3 py-2.5 text-sm font-medium transition-colors cursor-pointer ${
                 activeTab === 'deck'
@@ -400,7 +411,7 @@ export function App() {
 
             <button
               type="button"
-              onClick={() => setActiveTab('insights')}
+              onClick={() => goToTab('insights')}
               aria-current={activeTab === 'insights' ? 'page' : undefined}
               className={`w-full flex items-center justify-between gap-2 rounded-xl px-3 py-2.5 text-sm font-medium transition-colors cursor-pointer ${
                 activeTab === 'insights'
@@ -424,7 +435,7 @@ export function App() {
 
             <button
               type="button"
-              onClick={() => setActiveTab('tolearn')}
+              onClick={() => goToTab('tolearn')}
               aria-current={activeTab === 'tolearn' ? 'page' : undefined}
               className={`w-full flex items-center justify-between gap-2 rounded-xl px-3 py-2.5 text-sm font-medium transition-colors cursor-pointer ${
                 activeTab === 'tolearn'
@@ -452,7 +463,7 @@ export function App() {
 
             <button
               type="button"
-              onClick={() => setActiveTab('learned')}
+              onClick={() => goToTab('learned')}
               aria-current={activeTab === 'learned' ? 'page' : undefined}
               className={`w-full flex items-center justify-between gap-2 rounded-xl px-3 py-2.5 text-sm font-medium transition-colors cursor-pointer ${
                 activeTab === 'learned'
@@ -523,7 +534,7 @@ export function App() {
 
             <button
               type="button"
-              onClick={() => setActiveTab('notebook')}
+              onClick={() => goToTab('notebook')}
               aria-current={activeTab === 'notebook' ? 'page' : undefined}
               className={`w-full flex items-center justify-between gap-2 rounded-xl px-3 py-2.5 text-sm font-medium transition-colors cursor-pointer ${
                 activeTab === 'notebook'
@@ -551,7 +562,7 @@ export function App() {
 
             <button
               type="button"
-              onClick={() => setActiveTab('settings')}
+              onClick={() => goToTab('settings')}
               aria-current={activeTab === 'settings' ? 'page' : undefined}
               className={`w-full flex items-center justify-between gap-2 rounded-xl px-3 py-2.5 text-sm font-medium transition-colors cursor-pointer ${
                 activeTab === 'settings'
@@ -573,7 +584,7 @@ export function App() {
         <div className="space-y-2 border-t border-border/70 pt-4">
           <button
             type="button"
-            onClick={() => setActiveTab('settings')}
+            onClick={() => goToTab('settings')}
             className={`w-full inline-flex items-center justify-between gap-2 px-3 py-2 rounded-xl border text-xs font-medium tracking-tight transition-colors cursor-pointer hover:opacity-85 ${syncMeta.className}`}
             title={syncStatus.errorMessage || `Bulut durumu: ${syncMeta.label}`}
           >
@@ -610,7 +621,7 @@ export function App() {
           <div className="h-14 px-3 sm:px-4 flex items-center justify-between gap-2 min-w-0">
             <button
               type="button"
-              onClick={() => setActiveTab('deck')}
+              onClick={() => goToTab('deck')}
               className="min-w-0 shrink inline-flex items-baseline gap-1 cursor-pointer group focus:outline-none focus-visible:ring-2 focus-visible:ring-terracotta/50 rounded-lg px-1 py-0.5 -ml-1"
               aria-label="Mürekkep ana sayfa"
             >
@@ -629,7 +640,7 @@ export function App() {
             <div className="flex items-center gap-1.5 shrink-0">
               <button
                 type="button"
-                onClick={() => setActiveTab('insights')}
+                onClick={() => goToTab('insights')}
                 aria-current={activeTab === 'insights' ? 'page' : undefined}
                 className={`h-8 inline-flex items-center gap-1 px-2 min-[400px]:px-2.5 rounded-full border text-[11px] font-semibold tracking-tight transition-colors cursor-pointer shrink-0 focus:outline-none focus-visible:ring-2 focus-visible:ring-terracotta/40 ${
                   activeTab === 'insights'
@@ -650,7 +661,7 @@ export function App() {
 
               <button
                 type="button"
-                onClick={() => setActiveTab('settings')}
+                onClick={() => goToTab('settings')}
                 className={`h-8 inline-flex items-center gap-1.5 px-2 min-[450px]:px-2.5 rounded-full border text-[11px] font-medium tracking-tight transition-colors cursor-pointer shrink-0 hover:opacity-85 focus:outline-none focus-visible:ring-2 focus-visible:ring-terracotta/40 ${syncMeta.className}`}
                 title={syncStatus.errorMessage || `Bulut durumu: ${syncMeta.label}`}
                 aria-label={`Senkronizasyon durumu: ${syncMeta.label}. Ayarlara git`}
@@ -675,7 +686,7 @@ export function App() {
 
               <button
                 type="button"
-                onClick={() => setActiveTab('settings')}
+                onClick={() => goToTab('settings')}
                 aria-current={activeTab === 'settings' ? 'page' : undefined}
                 className={`w-8 h-8 shrink-0 rounded-full border inline-flex items-center justify-center transition-colors cursor-pointer focus:outline-none focus-visible:ring-2 focus-visible:ring-terracotta/40 ${
                   activeTab === 'settings'
@@ -741,7 +752,7 @@ export function App() {
             <DeckView
               onAddClick={handleOpenAdd}
               onEditWord={handleEditWord}
-              onOpenNotebook={() => setActiveTab('notebook')}
+              onOpenNotebook={() => goToTab('notebook')}
               onStartReview={handleStartReview}
               onStartUnitReview={handleStartUnitReview}
               onToast={showToast}
@@ -751,23 +762,23 @@ export function App() {
               onAddClick={handleOpenAdd}
               onEditWord={handleEditWord}
               onStudy={handleStudyWords}
-              onBrowseAll={() => setActiveTab('deck')}
-              onOpenList={setActiveTab}
+              onBrowseAll={() => goToTab('deck')}
+              onOpenList={goToTab}
               onToast={showToast}
             />
           ) : activeTab === 'learned' ? (
             <LearnedView
               onEditWord={handleEditWord}
               onStudy={handleStudyWords}
-              onOpenList={setActiveTab}
+              onOpenList={goToTab}
               onToast={showToast}
             />
           ) : activeTab === 'tolearn' ? (
             <LearnListView
               onEditWord={handleEditWord}
               onStudy={handleStudyWords}
-              onOpenList={setActiveTab}
-              onBrowseUnits={() => setActiveTab('deck')}
+              onOpenList={goToTab}
+              onBrowseUnits={() => goToTab('deck')}
               onToast={showToast}
             />
           ) : activeTab === 'grammar' ? (
@@ -864,7 +875,7 @@ export function App() {
             <div className="grid grid-cols-5 items-end">
               <button
                 type="button"
-                onClick={() => setActiveTab('deck')}
+                onClick={() => goToTab('deck')}
                 aria-current={activeTab === 'deck' ? 'page' : undefined}
                 className={`flex flex-col items-center justify-center gap-1 py-1.5 rounded-xl transition-colors cursor-pointer focus:outline-none focus-visible:ring-2 focus-visible:ring-terracotta/40 ${
                   activeTab === 'deck'
@@ -943,7 +954,7 @@ export function App() {
 
               <button
                 type="button"
-                onClick={() => setActiveTab('notebook')}
+                onClick={() => goToTab('notebook')}
                 aria-current={activeTab === 'notebook' ? 'page' : undefined}
                 aria-label={`Kelime Defterim (${notebookCount})`}
                 className={`relative flex flex-col items-center justify-center gap-1 py-1.5 rounded-xl transition-colors cursor-pointer focus:outline-none focus-visible:ring-2 focus-visible:ring-terracotta/40 ${

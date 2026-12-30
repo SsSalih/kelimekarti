@@ -15,6 +15,7 @@ import type { VocabWord, WordLevel } from '../types/vocab';
 import { LEVEL_META, WORD_LEVELS } from '../lib/levels';
 import { buildStudyUnits, unitTone, type StudyUnit, type UnitTone } from '../lib/units';
 import { isToLearn } from '../lib/wordState';
+import { playHintClick } from '../lib/audio';
 import { preloadSpeech } from '../lib/tts';
 import { useVocab } from '../context/VocabContext';
 import { CardLayoutButton } from './CardLayoutButton';
@@ -581,7 +582,10 @@ export function StudyUnitsPath({
                   <button
                     key={chip.id}
                     type="button"
-                    onClick={() => setWordFilter(chip.id)}
+                    onClick={() => {
+                      playHintClick(settings.soundEffects);
+                      setWordFilter(chip.id);
+                    }}
                     className={`inline-flex items-center gap-1.5 rounded-full border px-3 py-1 text-[11px] font-semibold transition-colors ${
                       wordFilter === chip.id
                         ? 'border-ink bg-ink text-surface'

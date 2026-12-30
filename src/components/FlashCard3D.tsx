@@ -19,7 +19,7 @@ import { useVocab } from '../context/VocabContext';
 import { calculateDecay, getVitalityStyle } from '../lib/decay';
 import { formatNextReviewLabel, isSrsDue } from '../lib/srs';
 import { speakEnglish } from '../lib/tts';
-import { playCardFlip } from '../lib/audio';
+import { playCardFlip, playKnow, playLearn, playSave, playUndo } from '../lib/audio';
 import { askCardReport } from '../lib/cardReports';
 import { isToLearn } from '../lib/wordState';
 import { StatusStamp, TagBadge, VitalityBar, LevelBadge, WordTypeBadge } from './TagBadge';
@@ -118,18 +118,30 @@ export function FlashCard3D({
 
   const handleToggleNotebookClick = (e: React.MouseEvent) => {
     e.stopPropagation();
+    if (word.inNotebook) playUndo(settings.soundEffects);
+    else playSave(settings.soundEffects);
     onToggleNotebook?.(word);
   };
 
   const handleToggleKnownClick = (e: React.MouseEvent) => {
     e.stopPropagation();
-    if (word.status !== 'known') advance(cardRef.current);
+    if (word.status === 'known') {
+      playUndo(settings.soundEffects);
+    } else {
+      playKnow(settings.soundEffects);
+      advance(cardRef.current);
+    }
     onToggleKnown?.(word);
   };
 
   const handleToggleLearnClick = (e: React.MouseEvent) => {
     e.stopPropagation();
-    if (!toLearn) advance(cardRef.current);
+    if (toLearn) {
+      playUndo(settings.soundEffects);
+    } else {
+      playLearn(settings.soundEffects);
+      advance(cardRef.current);
+    }
     void toggleLearnList(word.id);
   };
 

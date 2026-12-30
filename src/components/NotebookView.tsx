@@ -13,6 +13,7 @@ import {
 import type { VocabWord, WordLevel } from '../types/vocab';
 import { shuffleArray } from '../lib/sessionEngine';
 import { LEVEL_META, WORD_LEVELS, WORD_TYPE_META } from '../lib/levels';
+import { playHintClick } from '../lib/audio';
 import { isNeedsRefresh } from '../lib/decay';
 import { parseTimestamp } from '../lib/sync';
 import { useVocab } from '../context/VocabContext';
@@ -503,7 +504,10 @@ export function NotebookView({
                 <button
                   key={chip.key}
                   type="button"
-                  onClick={() => setActiveFilter(chip.key)}
+                  onClick={() => {
+                    playHintClick(settings.soundEffects);
+                    setActiveFilter(chip.key);
+                  }}
                   className={`inline-flex shrink-0 items-center gap-1.5 rounded-full border px-3 py-1.5 font-sans text-xs font-semibold transition-all active:scale-95 ${getChipClasses(chip.key, chip.tone)}`}
                 >
                   <span>{chip.label}</span>
