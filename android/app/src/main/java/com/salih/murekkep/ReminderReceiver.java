@@ -8,24 +8,27 @@ import android.content.BroadcastReceiver;
 import android.content.Context;
 import android.content.Intent;
 import android.os.Build;
+import org.json.JSONObject;
 
 public class ReminderReceiver extends BroadcastReceiver {
     public static final String CHANNEL_ID = "murekkep_daily_reminder";
-    public static final String EXTRA_TITLE = "extra_title";
-    public static final String EXTRA_BODY = "extra_body";
     private static final int NOTIFICATION_ID = 4201;
 
     @Override
     public void onReceive(Context context, Intent intent) {
-        String title = intent != null ? intent.getStringExtra(EXTRA_TITLE) : null;
-        String body = intent != null ? intent.getStringExtra(EXTRA_BODY) : null;
-        if (title == null || title.trim().isEmpty()) {
-            title = "Mürekkep · Günlük Tekrar";
+        // The alarm that just rang is set again for tomorrow
+        ReminderScheduler.restore(context.getApplicationContext());
+        if (!ReminderScheduler.shouldRemindNow(context)) {
+            return;
         }
-        if (body == null || body.trim().isEmpty()) {
-            body = "Bugünkü kelime hedefine ulaşmak için kısa bir tekrar yap.";
-        }
-        showNotification(context, title, body);
+        JSONObject message = ReminderScheduler.takeNextMessage(context);
+        String title = message != null ? message.optString("title") : "";
+        String body = message != null ? message.optString("body") : "";
+        showNotification(
+            context,
+            title.isEmpty() ? "Mürekkep · Günlük Tekrar" : title,
+            body.isEmpty() ? "Bugünkü kelime hedefine ulaşmak için kısa bir tekrar yap." : body
+        );
     }
 
     public static void showNotification(Context context, String title, String body) {
@@ -69,6 +72,7 @@ public class ReminderReceiver extends BroadcastReceiver {
                 .setSmallIcon(iconRes != 0 ? iconRes : android.R.drawable.ic_dialog_info)
                 .setContentTitle(title)
                 .setContentText(body)
+                .setStyle(new Notification.BigTextStyle().bigText(body))
                 .setAutoCancel(true)
                 .setContentIntent(contentIntent);
 

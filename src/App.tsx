@@ -34,6 +34,7 @@ import { listenForStorageProblem } from './lib/errorLog';
 import { useVocab } from './context/VocabContext';
 import type { StudyUnit } from './lib/units';
 import { DeckView } from './components/DeckView';
+import { DeviceExtras } from './components/DeviceExtras';
 import { NotebookView } from './components/NotebookView';
 import { LearnedView } from './components/LearnedView';
 import { LearnListView } from './components/LearnListView';
@@ -348,6 +349,7 @@ export function App() {
 
   return (
     <div className="min-h-dvh w-full max-w-full overflow-x-clip bg-bg text-ink md:flex">
+      <DeviceExtras />
       {/* Desktop Editorial Left Sidebar */}
       <aside
         aria-label="Masaüstü gezinme"

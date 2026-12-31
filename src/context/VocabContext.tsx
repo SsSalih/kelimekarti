@@ -60,7 +60,7 @@ import { shuffleArray } from '../lib/sessionEngine';
 import { computeLearningRoadmap, toLocalDateKey } from '../lib/roadmap';
 import { getLevelOrder } from '../lib/levels';
 import { deduplicateWords } from '../lib/deduplicate';
-import { syncReminderSchedule } from '../lib/reminders';
+import { clearUsage } from '../lib/usage';
 import { findExactExistingWord } from '../lib/wordSearch';
 import {
   computeNextGrammarProgress,
@@ -736,16 +736,6 @@ export function VocabProvider({ children }: { children: ReactNode }) {
     media.addListener(onChange);
     return () => media.removeListener(onChange);
   }, [settings.theme]);
-
-  // Keep daily reminder schedule synced with user preferences
-  useEffect(() => {
-    if (!hasHydrated) return;
-    void syncReminderSchedule(
-      Boolean(settings.reminderEnabled),
-      settings.reminderTime ?? '20:00',
-      settings.dailyGoalWords ?? 10,
-    );
-  }, [hasHydrated, settings.reminderEnabled, settings.reminderTime, settings.dailyGoalWords]);
 
   // Supabase auth session listener
   useEffect(() => {
@@ -1705,6 +1695,7 @@ export function VocabProvider({ children }: { children: ReactNode }) {
     }
 
     await clearAllStores();
+    clearUsage();
     const srv = serverConfigRef.current;
     if (srv.enabled && normalizeServerUrl(srv.serverUrl) && isOnlineRef.current) {
       await resetSelfHostedServer(srv).catch(() => undefined);

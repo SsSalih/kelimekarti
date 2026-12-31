@@ -1,5 +1,6 @@
 import { cleanProfileName, cleanProfilePhoto } from './profile';
 import { reportStorageProblem } from './errorLog';
+import { DEFAULT_REMINDER_TIMES, cleanReminderTimes } from './reminders';
 import { DEFAULT_SETTINGS } from '../types/contracts';
 import type { AppSettings, ReviewLog, SyncConfig, VocabWord } from '../types/vocab';
 
@@ -432,6 +433,12 @@ export function sanitizeSettings(raw: unknown): AppSettings {
     ? reminderTimeRaw
     : (DEFAULT_SETTINGS.reminderTime ?? '20:00');
 
+  const savedTimes = cleanReminderTimes(Array.isArray(input.reminderTimes) ? input.reminderTimes : []);
+  const reminderTimes =
+    savedTimes.length > 0
+      ? savedTimes
+      : cleanReminderTimes([...DEFAULT_REMINDER_TIMES.slice(0, 2), reminderTime]);
+
   const streakFreezeCredits =
     typeof input.streakFreezeCredits === 'number' && Number.isFinite(input.streakFreezeCredits)
       ? Math.min(10, Math.max(0, Math.round(input.streakFreezeCredits)))
@@ -491,6 +498,7 @@ export function sanitizeSettings(raw: unknown): AppSettings {
         ? input.reminderEnabled
         : Boolean(DEFAULT_SETTINGS.reminderEnabled),
     reminderTime,
+    reminderTimes,
     streakFreezeCredits,
     streakFreezeDates,
     customFolders,
@@ -506,7 +514,11 @@ export function loadSettings(): AppSettings {
   if (!raw) return { ...DEFAULT_SETTINGS };
 
   try {
-    return sanitizeSettings(JSON.parse(raw));
+    const parsed: unknown = JSON.parse(raw);
+    const settings = sanitizeSettings(parsed);
+    // Reminders during the day start switched on, also for settings saved before they existed
+    const isOlder = !parsed || typeof parsed !== 'object' || !('reminderTimes' in parsed);
+    return isOlder ? { ...settings, reminderEnabled: true } : settings;
   } catch {
     return { ...DEFAULT_SETTINGS };
   }

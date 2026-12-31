@@ -1,11 +1,11 @@
 package com.salih.murekkep;
 
 import android.Manifest;
-import android.content.Context;
 import android.content.pm.PackageManager;
 import android.os.Build;
 import androidx.core.app.ActivityCompat;
 import androidx.core.content.ContextCompat;
+import com.getcapacitor.JSArray;
 import com.getcapacitor.JSObject;
 import com.getcapacitor.Plugin;
 import com.getcapacitor.PluginCall;
@@ -47,27 +47,25 @@ public class MurekkepReminderPlugin extends Plugin {
     }
 
     @PluginMethod
-    public void scheduleDaily(PluginCall call) {
-        Integer rawHour = call.getInt("hour", 20);
-        Integer rawMinute = call.getInt("minute", 0);
-        int hour = rawHour != null ? Math.min(23, Math.max(0, rawHour)) : 20;
-        int minute = rawMinute != null ? Math.min(59, Math.max(0, rawMinute)) : 0;
-        String title = call.getString("title", "Mürekkep · Günlük Tekrar");
-        String body = call.getString(
-            "body",
-            "Bugünkü kelime hedefine ulaşmak için kısa bir tekrar yap."
-        );
-
+    public void schedule(PluginCall call) {
+        JSArray times = call.getArray("times");
+        JSArray messages = call.getArray("messages");
+        JSObject ret = new JSObject();
         try {
-            Context context = getContext().getApplicationContext();
-            JSObject ret = new JSObject();
-            ret.put("scheduled", ReminderScheduler.schedule(context, hour, minute, title, body));
-            call.resolve(ret);
+            ret.put(
+                "scheduled",
+                times != null &&
+                    ReminderScheduler.schedule(
+                        getContext().getApplicationContext(),
+                        times,
+                        messages != null ? messages : new JSArray(),
+                        call.getString("doneDate", "")
+                    )
+            );
         } catch (Exception ex) {
-            JSObject ret = new JSObject();
             ret.put("scheduled", false);
-            call.resolve(ret);
         }
+        call.resolve(ret);
     }
 
     @PluginMethod

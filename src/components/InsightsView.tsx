@@ -3,18 +3,12 @@ import {
   Activity,
   AlertTriangle,
   ArrowRight,
-  Award,
   BookCheck,
   BookOpen,
-  BookmarkCheck,
   Droplets,
   Flame,
-  GraduationCap,
   Shield,
-  Sparkles,
   TrendingUp,
-  Trophy,
-  Zap,
 } from 'lucide-react';
 import { useVocab } from '../context/VocabContext';
 import { calculateDecay, isNeedsRefresh } from '../lib/decay';
@@ -23,44 +17,20 @@ import {
   getLevelAccuracyBreakdown,
   getWeeklySummary,
 } from '../lib/analytics';
-import {
-  canActivateStreakFreeze,
-  evaluateAchievements,
-  type AchievementItem,
-} from '../lib/achievements';
+import { canActivateStreakFreeze, evaluateAchievements } from '../lib/achievements';
+import { useUsage } from '../lib/usage';
 import { computeLearningRoadmap, DEFAULT_DAILY_GOAL } from '../lib/roadmap';
 import { buildInsightsStory, countToLearn } from '../lib/profile';
 import { ProfileCard } from './ProfileCard';
 import { ActivityHeatmap } from './ActivityHeatmap';
+import { BadgesSection } from './BadgesSection';
+import { UsageCard } from './UsageCard';
 import { LevelBadge } from './TagBadge';
 
 interface InsightsViewProps {
   onStartDecayRefresh: () => void;
   onStartLeechReview?: () => void;
   onToast?: (msg: string) => void;
-}
-
-function AchievementIcon({ icon, unlocked }: { icon: AchievementItem['icon']; unlocked: boolean }) {
-  const cls = `h-4 w-4 ${unlocked ? 'text-amber' : 'text-ink-muted'}`;
-  switch (icon) {
-    case 'sparkles':
-      return <Sparkles className={cls} />;
-    case 'book':
-      return <BookOpen className={cls} />;
-    case 'trophy':
-      return <Trophy className={cls} />;
-    case 'flame':
-      return <Flame className={cls} />;
-    case 'zap':
-      return <Zap className={cls} />;
-    case 'award':
-      return <Award className={cls} />;
-    case 'graduation':
-      return <GraduationCap className={cls} />;
-    case 'bookmark':
-    default:
-      return <BookmarkCheck className={cls} />;
-  }
 }
 
 const NO_DATES: readonly string[] = [];
@@ -71,6 +41,7 @@ export function InsightsView({
   onToast,
 }: InsightsViewProps) {
   const { words, reviewLogs, grammarProgress, settings, activateStreakFreeze } = useVocab();
+  const usage = useUsage();
   const [freezing, setFreezing] = useState(false);
 
   const freezeCredits = settings.streakFreezeCredits ?? 2;
@@ -107,13 +78,10 @@ export function InsightsView({
         reviewLogs,
         grammarProgress,
         roadmap,
+        freezeDates,
+        usage,
       }),
-    [words, reviewLogs, grammarProgress, roadmap],
-  );
-
-  const unlockedCount = useMemo(
-    () => achievements.filter((a) => a.unlocked).length,
-    [achievements],
+    [words, reviewLogs, grammarProgress, roadmap, freezeDates, usage],
   );
 
   const freezeState = useMemo(
@@ -242,6 +210,8 @@ export function InsightsView({
           </p>
         </div>
       </div>
+
+      <UsageCard usage={usage} />
 
       {/* Weekly Summary + Streak Freeze */}
       <div className="grid grid-cols-1 gap-4 lg:grid-cols-12">
@@ -438,73 +408,7 @@ export function InsightsView({
         </section>
       </div>
 
-      {/* Achievements / Badges Grid */}
-      <section className="paper-card rounded-2xl p-4 sm:p-5">
-        <div className="flex flex-wrap items-center justify-between gap-2">
-          <div className="flex items-center gap-2">
-            <Trophy className="h-4.5 w-4.5 text-amber" />
-            <div>
-              <h2 className="font-serif text-lg font-semibold leading-tight text-ink">
-                Rozetlerin
-              </h2>
-              <p className="text-xs text-ink-muted">
-                {unlockedCount > 0
-                  ? `${unlockedCount} rozet kazandın bile, sıradakiler seni bekliyor`
-                  : 'İlk rozetin çok yakında, düzenli çalış yeter'}
-              </p>
-            </div>
-          </div>
-          <span className="rounded-full border border-border bg-surface-elevated px-2.5 py-0.5 font-mono text-xs font-semibold text-ink">
-            {unlockedCount} / {achievements.length}
-          </span>
-        </div>
-
-        <div className="mt-3.5 grid grid-cols-2 gap-2.5 sm:grid-cols-4">
-          {achievements.map((badge) => {
-            const pct = Math.min(
-              100,
-              Math.round((badge.current / Math.max(1, badge.target)) * 100),
-            );
-            return (
-              <div
-                key={badge.id}
-                className={`rounded-2xl border p-3 transition-colors ${
-                  badge.unlocked
-                    ? 'border-amber/45 bg-[var(--amber-soft)]/70'
-                    : 'border-border bg-bg/60 opacity-80'
-                }`}
-              >
-                <div className="flex items-center justify-between gap-1">
-                  <div
-                    className={`flex h-8 w-8 items-center justify-center rounded-xl border ${
-                      badge.unlocked
-                        ? 'border-amber/40 bg-surface'
-                        : 'border-border bg-surface-elevated'
-                    }`}
-                  >
-                    <AchievementIcon icon={badge.icon} unlocked={badge.unlocked} />
-                  </div>
-                  <span className="font-mono text-[11px] font-semibold text-ink-muted">
-                    {badge.current}/{badge.target}
-                  </span>
-                </div>
-                <p className="mt-2 text-xs font-semibold text-ink">{badge.title}</p>
-                <p className="mt-0.5 text-[11px] leading-snug text-ink-muted">
-                  {badge.description}
-                </p>
-                <div className="mt-2 h-1.5 w-full overflow-hidden rounded-full bg-surface-elevated">
-                  <div
-                    className={`h-full rounded-full transition-all ${
-                      badge.unlocked ? 'bg-amber' : 'bg-ink/30'
-                    }`}
-                    style={{ width: `${pct}%` }}
-                  />
-                </div>
-              </div>
-            );
-          })}
-        </div>
-      </section>
+      <BadgesSection achievements={achievements} />
 
       {/* Decay distribution bar + CTA */}
       <section className="paper-card rounded-2xl p-4 sm:p-5">

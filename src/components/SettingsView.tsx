@@ -34,7 +34,12 @@ import { SEED_WORDS } from '../lib/seedData';
 import { DAILY_GOAL_OPTIONS, DEFAULT_DAILY_GOAL } from '../lib/roadmap';
 import { findDuplicateSummary } from '../lib/deduplicate';
 import { exportWordsToCsv, parseTabularWords } from '../lib/csvImport';
-import { sendTestReminderNotification } from '../lib/reminders';
+import { pinWordWidget } from '../lib/nextLesson';
+import {
+  DEFAULT_REMINDER_TIMES,
+  MAX_REMINDER_TIMES,
+  sendTestReminderNotification,
+} from '../lib/reminders';
 import { HelpSettings } from './HelpSettings';
 import { PlacementTestModal } from './PlacementTestModal';
 import type { AppSettings, SyncStatus } from '../types/vocab';
@@ -423,6 +428,14 @@ export function SettingsView({ onToast }: SettingsViewProps) {
       accent: settings.ttsAccent,
       voiceName: settings.ttsVoiceName,
     });
+  };
+
+  const reminderTimes = settings.reminderTimes ?? [...DEFAULT_REMINDER_TIMES];
+
+  const handlePinWidget = async () => {
+    if (!(await pinWordWidget())) {
+      onToast('Ana ekrana uzun basıp Widget’lar listesinden Mürekkep’i seç.');
+    }
   };
 
   const handleTestReminder = async () => {
@@ -991,33 +1004,71 @@ export function SettingsView({ onToast }: SettingsViewProps) {
             </div>
           </div>
 
-          {/* Daily Reminder controls */}
+          {/* Reminder controls */}
           <div className="py-2">
             <ToggleRow
-              label="Günlük Çalışma Hatırlatıcısı"
+              label="Gün İçi Hatırlatmalar"
               description={
                 isAndroidApk
-                  ? 'Android yerel bildirimiyle her gün seçtiğin saatte çalışma hatırlatması gönderir.'
-                  : 'Tarayıcı açıkken veya bildirim izni verildiğinde seçtiğin saatte hatırlatma gönderir.'
+                  ? 'Seçtiğin saatlerde bildirim gönderir. O günkü hedefini tamamlayınca susar.'
+                  : 'Seçtiğin saatlerde, yalnızca bu sayfa açıkken bildirim gönderir. Telefonda APK, kapalıyken de hatırlatır.'
               }
               checked={Boolean(settings.reminderEnabled)}
               onChange={(reminderEnabled) => updateSettings({ reminderEnabled })}
             />
             <div className="mb-2 flex flex-wrap items-center gap-2">
-              <label
-                htmlFor="reminder-time"
-                className="inline-flex items-center gap-1.5 text-xs font-medium text-ink-muted"
-              >
-                <Bell className="h-3.5 w-3.5" />
-                <span>Saat:</span>
-              </label>
-              <input
-                id="reminder-time"
-                type="time"
-                value={settings.reminderTime ?? '20:00'}
-                onChange={(e) => updateSettings({ reminderTime: e.target.value || '20:00' })}
-                className="rounded-xl border border-border bg-surface px-2.5 py-1.5 font-mono text-xs text-ink focus:border-ink focus:outline-none"
-              />
+              <span className="inline-flex items-center gap-1.5 text-xs font-medium text-ink-muted">
+                <Bell className="h-3.5 w-3.5" aria-hidden="true" />
+                <span>Saatler:</span>
+              </span>
+              {reminderTimes.map((time, index) => (
+                <span
+                  key={index}
+                  className="inline-flex items-center rounded-xl border border-border bg-surface focus-within:border-ink"
+                >
+                  <input
+                    type="time"
+                    aria-label={`${index + 1}. hatırlatma saati`}
+                    value={time}
+                    onChange={(e) => {
+                      const value = e.target.value;
+                      if (!value) return;
+                      void updateSettings({
+                        reminderTimes: reminderTimes.map((old, i) => (i === index ? value : old)),
+                      });
+                    }}
+                    className="bg-transparent py-1.5 pl-2.5 pr-1 font-mono text-xs text-ink focus:outline-none"
+                  />
+                  {reminderTimes.length > 1 && (
+                    <button
+                      type="button"
+                      aria-label={`${time} hatırlatmasını sil`}
+                      onClick={() =>
+                        void updateSettings({
+                          reminderTimes: reminderTimes.filter((_, i) => i !== index),
+                        })
+                      }
+                      className="px-2 py-1.5 text-sm leading-none text-ink-muted hover:text-terracotta"
+                    >
+                      ×
+                    </button>
+                  )}
+                </span>
+              ))}
+              {reminderTimes.length < MAX_REMINDER_TIMES && (
+                <button
+                  type="button"
+                  onClick={() => {
+                    const free = ['12:00', '18:00', '08:30', '21:30', '10:00', '15:00', '20:00'].find(
+                      (time) => !reminderTimes.includes(time),
+                    );
+                    if (free) void updateSettings({ reminderTimes: [...reminderTimes, free] });
+                  }}
+                  className="rounded-xl border border-dashed border-border px-3 py-1.5 text-xs font-semibold text-ink-muted hover:border-ink/40 hover:text-ink"
+                >
+                  + Saat ekle
+                </button>
+              )}
               <button
                 type="button"
                 disabled={reminderBusy}
@@ -1029,6 +1080,25 @@ export function SettingsView({ onToast }: SettingsViewProps) {
               </button>
             </div>
           </div>
+
+          {/* Home screen widget */}
+          {isAndroidApk && (
+            <div className="flex flex-wrap items-center justify-between gap-2 py-3.5">
+              <div className="min-w-0 flex-1">
+                <p className="text-sm font-medium text-ink">Ana Ekran Widget&apos;ı</p>
+                <p className="text-xs text-ink-muted">
+                  Sıradaki dersin kelimelerini Türkçeleriyle gösterir, ders bitince sonrakine geçer.
+                </p>
+              </div>
+              <button
+                type="button"
+                onClick={() => void handlePinWidget()}
+                className="shrink-0 rounded-xl border border-border bg-surface-elevated px-3 py-2 text-xs font-semibold text-ink hover:border-ink/40"
+              >
+                Ana ekrana ekle
+              </button>
+            </div>
+          )}
 
           {/* Decay half-life slider */}
           <div className="py-3.5">

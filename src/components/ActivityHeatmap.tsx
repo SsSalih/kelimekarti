@@ -1,11 +1,13 @@
 import { useMemo, useState } from 'react';
 import { Flame, Calendar, Award } from 'lucide-react';
 import {
+  computeLongestStreak,
   computeStreakDays,
   getStudyDayKeys,
   toLocalDateKey,
   withFreezeDays,
 } from '../lib/roadmap';
+import { formatDuration, useUsage } from '../lib/usage';
 import type { ReviewLog, VocabWord } from '../types/vocab';
 
 interface ActivityHeatmapProps {
@@ -58,6 +60,7 @@ const LEVEL_STYLES: Record<0 | 1 | 2 | 3 | 4, string> = {
 };
 
 export function ActivityHeatmap({ words, reviewLogs, freezeDates }: ActivityHeatmapProps) {
+  const usage = useUsage();
   const [selectedCell, setSelectedCell] = useState<DayCell | null>(null);
 
   const { weeks, monthLabels, currentStreak, longestStreak, totalReviews, activeDays } =
@@ -127,23 +130,7 @@ export function ActivityHeatmap({ words, reviewLogs, freezeDates }: ActivityHeat
       // Compute current streak ending today (or yesterday if today has 0)
       const current = computeStreakDays(streakDays, today);
 
-      // Compute longest streak across all recorded dates
-      const sortedKeys = Array.from(streakDays).sort();
-      let longest = 0;
-      let run = 0;
-      let prevDate: Date | null = null;
-      for (const key of sortedKeys) {
-        const [y, m, d] = key.split('-').map(Number);
-        const dt = new Date(y, m - 1, d);
-        if (prevDate) {
-          const diffDays = Math.round((dt.getTime() - prevDate.getTime()) / 86400000);
-          run = diffDays === 1 ? run + 1 : 1;
-        } else {
-          run = 1;
-        }
-        if (run > longest) longest = run;
-        prevDate = dt;
-      }
+      const longest = computeLongestStreak(streakDays);
 
       return {
         weeks: groupedWeeks,
@@ -172,44 +159,42 @@ export function ActivityHeatmap({ words, reviewLogs, freezeDates }: ActivityHeat
       </div>
 
       {/* Month hints */}
-      <div className="overflow-x-auto pb-1">
-        <div className="min-w-[290px]">
-          <div className="mb-1.5 grid grid-cols-12 gap-1 text-[11px] font-medium text-ink-muted">
-            {weeks.map((_, colIdx) => {
-              const found = monthLabels.find((m) => m.col === colIdx);
-              return (
-                <div key={colIdx} className="truncate">
-                  {found ? found.name : ''}
-                </div>
-              );
-            })}
-          </div>
-
-          {/* 12 x 7 grid */}
-          <div className="grid grid-cols-12 gap-1" role="grid" aria-label="12 haftalık tekrar aktivitesi">
-            {weeks.map((week, wIdx) => (
-              <div key={wIdx} className="grid grid-rows-7 gap-1">
-                {week.map((cell) => {
-                  const isSelected = selectedCell?.key === cell.key;
-                  return (
-                    <button
-                      key={cell.key}
-                      type="button"
-                      onClick={() => setSelectedCell(isSelected ? null : cell)}
-                      onMouseEnter={() => setSelectedCell(cell)}
-                      title={`${cell.label}: ${cell.count} tekrar`}
-                      aria-label={`${cell.label}: ${cell.count} tekrar`}
-                      className={[
-                        'aspect-square w-full rounded-[4px] border transition-transform duration-150 focus:outline-none',
-                        LEVEL_STYLES[cell.level],
-                        isSelected ? 'scale-110 ring-2 ring-ink/50' : 'hover:scale-105',
-                      ].join(' ')}
-                    />
-                  );
-                })}
+      <div className="mx-auto w-full max-w-xl">
+        <div className="mb-1.5 grid grid-cols-12 gap-1 text-[11px] font-medium text-ink-muted">
+          {weeks.map((_, colIdx) => {
+            const found = monthLabels.find((m) => m.col === colIdx);
+            return (
+              <div key={colIdx} className="truncate">
+                {found ? found.name : ''}
               </div>
-            ))}
-          </div>
+            );
+          })}
+        </div>
+
+        {/* 12 x 7 grid */}
+        <div className="grid grid-cols-12 gap-1" role="grid" aria-label="12 haftalık tekrar aktivitesi">
+          {weeks.map((week, wIdx) => (
+            <div key={wIdx} className="grid grid-rows-7 gap-1">
+              {week.map((cell) => {
+                const isSelected = selectedCell?.key === cell.key;
+                return (
+                  <button
+                    key={cell.key}
+                    type="button"
+                    onClick={() => setSelectedCell(isSelected ? null : cell)}
+                    onMouseEnter={() => setSelectedCell(cell)}
+                    title={`${cell.label}: ${cell.count} tekrar`}
+                    aria-label={`${cell.label}: ${cell.count} tekrar`}
+                    className={[
+                      'aspect-square w-full rounded-[4px] border focus:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-ink/60',
+                      LEVEL_STYLES[cell.level],
+                      isSelected ? 'ring-2 ring-inset ring-ink/60' : '',
+                    ].join(' ')}
+                  />
+                );
+              })}
+            </div>
+          ))}
         </div>
       </div>
 
@@ -217,7 +202,9 @@ export function ActivityHeatmap({ words, reviewLogs, freezeDates }: ActivityHeat
       <div className="mt-3 flex flex-wrap items-center justify-between gap-2 text-[11px] text-ink-muted">
         <span className="min-h-[1rem] font-medium text-ink">
           {selectedCell
-            ? `${selectedCell.label} · ${selectedCell.count} tekrar`
+            ? `${selectedCell.label} · ${selectedCell.count} tekrar${
+                usage[selectedCell.key] ? ` · ${formatDuration(usage[selectedCell.key])}` : ''
+              }`
             : `${activeDays} aktif gün kaydedildi`}
         </span>
         <div className="flex items-center gap-1">

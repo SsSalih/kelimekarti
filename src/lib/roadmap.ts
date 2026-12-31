@@ -127,6 +127,20 @@ export function computeStreakDays(activeDayKeys: ReadonlySet<string>, now: Date)
   return streak;
 }
 
+export function computeLongestStreak(activeDayKeys: ReadonlySet<string>): number {
+  let longest = 0;
+  let run = 0;
+  let previous = 0;
+  for (const key of [...activeDayKeys].sort()) {
+    const [year, month, day] = key.split('-').map(Number);
+    const dayNumber = Date.UTC(year, month - 1, day) / 86_400_000;
+    run = dayNumber - previous === 1 ? run + 1 : 1;
+    longest = Math.max(longest, run);
+    previous = dayNumber;
+  }
+  return longest;
+}
+
 export function computeLearningRoadmap(
   words: readonly VocabWord[],
   reviewLogs: readonly ReviewLog[],

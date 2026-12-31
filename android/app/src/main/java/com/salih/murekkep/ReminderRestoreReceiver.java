@@ -4,7 +4,7 @@ import android.content.BroadcastReceiver;
 import android.content.Context;
 import android.content.Intent;
 
-/** Sets the daily reminder again after a restart, an app update or a clock change. */
+/** Sets the reminders again after a restart, an app update or a clock change. */
 public class ReminderRestoreReceiver extends BroadcastReceiver {
     @Override
     public void onReceive(Context context, Intent intent) {

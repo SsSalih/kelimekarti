@@ -4,4 +4,8 @@
     <string name="title_activity_main">Mürekkep</string>
     <string name="package_name">com.salih.murekkep</string>
     <string name="custom_url_scheme">com.salih.murekkep</string>
+    <string name="word_widget_name">Sıradaki ders</string>
+    <string name="word_widget_description">Sıradaki dersin kelimeleri ve Türkçe anlamları</string>
+    <string name="word_widget_empty">Kelimeler için Mürekkep uygulamasını aç</string>
+    <string name="word_widget_arrow" translatable="false">→</string>
 </resources>

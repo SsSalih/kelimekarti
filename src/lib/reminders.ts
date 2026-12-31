@@ -1,13 +1,14 @@
 import { registerPlugin } from '@capacitor/core';
+import type { NextLesson } from './nextLesson';
+import { toLocalDateKey } from './roadmap';
 import { isNativeCapacitor } from './serverSync';
 
 interface MurekkepReminderPlugin {
   requestPermission(): Promise<{ granted: boolean }>;
-  scheduleDaily(options: {
-    hour: number;
-    minute: number;
-    title: string;
-    body: string;
+  schedule(options: {
+    times: string[];
+    messages: ReminderMessage[];
+    doneDate: string;
   }): Promise<{ scheduled: boolean }>;
   cancel(): Promise<{ cancelled: boolean }>;
   sendTest(options: { title: string; body: string }): Promise<{ sent: boolean }>;
@@ -50,71 +51,129 @@ function clearWebReminderTimer(): void {
   }
 }
 
-function buildReminderBody(dailyGoal: number): string {
-  const safeGoal = Math.max(3, Math.round(dailyGoal || 10));
-  return `Bugünkü ${safeGoal} kelimelik hedefine ulaşmak için kısa bir tekrar yap.`;
+export const DEFAULT_REMINDER_TIMES = ['10:00', '15:00', '20:00'] as const;
+export const MAX_REMINDER_TIMES = 6;
+
+/** Valid times in day order, each once. */
+export function cleanReminderTimes(times: readonly unknown[]): string[] {
+  const valid = times
+    .filter((time): time is string => typeof time === 'string' && isValidReminderTime(time))
+    .map((time) => time.trim());
+  return [...new Set(valid)].sort().slice(0, MAX_REMINDER_TIMES);
 }
 
-function scheduleWebTimer(time: string, dailyGoal: number): void {
+export interface ReminderMessage {
+  title: string;
+  body: string;
+}
+
+/** The notifications take turns, so the same sentence does not come every time. */
+export function buildReminderMessages(
+  dailyGoal: number,
+  lesson: NextLesson = { code: '', words: [] },
+): ReminderMessage[] {
+  const goal = Math.max(3, Math.round(dailyGoal || 10));
+  const general: ReminderMessage[] = [
+    { title: 'Kısa bir tekrar zamanı', body: `Bugünkü ${goal} kelimelik hedefin seni bekliyor.` },
+    { title: 'Beş dakikan var mı?', body: 'Birkaç kartla serini canlı tut.' },
+    { title: 'Mürekkebin kurumasın', body: 'Öğrendiklerin solmadan küçük bir tur at.' },
+    { title: 'Kelimelerin seni özledi', body: 'Bir çay molası kadar çalışmak yeter.' },
+    { title: 'Bugün de bir adım at', body: `${goal} kelime, düşündüğünden daha çabuk biter.` },
+  ];
+  const wordMessages: ReminderMessage[] = [];
+  for (let i = 0; i < lesson.words.length; i += 3) {
+    wordMessages.push({
+      title: `Sıradaki dersinden · ${lesson.code}`,
+      body: lesson.words
+        .slice(i, i + 3)
+        .map((word) => `${word.en} → ${word.tr}`)
+        .join('\n'),
+    });
+  }
+  const mixed: ReminderMessage[] = [];
+  for (let i = 0; i < Math.max(general.length, wordMessages.length); i += 1) {
+    if (general[i]) mixed.push(general[i]);
+    if (wordMessages[i]) mixed.push(wordMessages[i]);
+  }
+  return mixed;
+}
+
+export interface ReminderPlan {
+  enabled: boolean;
+  times: readonly string[];
+  dailyGoal: number;
+  lesson: NextLesson;
+  /** Day whose goal is already met: no more reminders on that day. */
+  doneDate: string;
+}
+
+function scheduleWebTimer(plan: ReminderPlan, times: readonly string[]): void {
   clearWebReminderTimer();
   if (typeof window === 'undefined') return;
-  const delayMs = computeNextReminderDelayMs(time);
+  const delayMs = Math.min(...times.map((time) => computeNextReminderDelayMs(time)));
   webReminderTimer = window.setTimeout(() => {
     webReminderTimer = null;
     try {
-      if (typeof Notification !== 'undefined' && Notification.permission === 'granted') {
-        new Notification('Mürekkep · Günlük Tekrar', {
-          body: buildReminderBody(dailyGoal),
-        });
+      if (
+        plan.doneDate !== toLocalDateKey(new Date()) &&
+        typeof Notification !== 'undefined' &&
+        Notification.permission === 'granted'
+      ) {
+        const messages = buildReminderMessages(plan.dailyGoal, plan.lesson);
+        const message = messages[Math.floor(Math.random() * messages.length)];
+        new Notification(message.title, { body: message.body });
       }
     } catch {
       // Ignore notification errors in restricted browser contexts
     }
-    scheduleWebTimer(time, dailyGoal);
+    scheduleWebTimer(plan, times);
   }, delayMs);
 }
 
+/** The schedule is renewed after every answer; the permission is asked once per app start. */
+let permissionAsked = false;
+
 export async function syncReminderSchedule(
-  enabled: boolean,
-  time: string,
-  dailyGoal: number,
-): Promise<{ mode: 'native' | 'web' | 'off'; permission?: string }> {
-  const safeTime = isValidReminderTime(time) ? time.trim() : '20:00';
-  const { hour, minute } = parseReminderTime(safeTime);
-  const title = 'Mürekkep · Günlük Tekrar';
-  const body = buildReminderBody(dailyGoal);
+  plan: ReminderPlan,
+): Promise<{ mode: 'native' | 'web' | 'off' }> {
+  const cleaned = cleanReminderTimes(plan.times);
+  const times = cleaned.length > 0 ? cleaned : [...DEFAULT_REMINDER_TIMES];
 
   if (isNativeCapacitor()) {
     clearWebReminderTimer();
     try {
-      if (!enabled) {
+      if (!plan.enabled) {
         await NativeReminder.cancel();
         return { mode: 'off' };
       }
-      const perm = await NativeReminder.requestPermission();
-      await NativeReminder.scheduleDaily({ hour, minute, title, body });
-      return { mode: 'native', permission: perm.granted ? 'granted' : 'prompt' };
+      if (!permissionAsked) {
+        permissionAsked = true;
+        await NativeReminder.requestPermission();
+      }
+      await NativeReminder.schedule({
+        times,
+        messages: buildReminderMessages(plan.dailyGoal, plan.lesson),
+        doneDate: plan.doneDate,
+      });
+      return { mode: 'native' };
     } catch {
       return { mode: 'off' };
     }
   }
 
-  if (!enabled) {
+  if (!plan.enabled) {
     clearWebReminderTimer();
     return { mode: 'off' };
   }
-
-  const permission =
-    typeof Notification !== 'undefined' ? Notification.permission : 'unsupported';
-  scheduleWebTimer(safeTime, dailyGoal);
-  return { mode: 'web', permission };
+  scheduleWebTimer(plan, times);
+  return { mode: 'web' };
 }
 
 export async function sendTestReminderNotification(
   dailyGoal: number,
 ): Promise<{ ok: boolean; message: string }> {
   const title = 'Mürekkep · Test Bildirimi';
-  const body = buildReminderBody(dailyGoal);
+  const { body } = buildReminderMessages(dailyGoal)[0];
 
   if (isNativeCapacitor()) {
     try {

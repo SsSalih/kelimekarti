@@ -72,7 +72,9 @@ export interface AppSettings {
   hideSensitiveWords?: boolean;
   dailyGoalWords?: number;
   reminderEnabled?: boolean;
+  /** The single time of older versions; `reminderTimes` replaced it. */
   reminderTime?: string;
+  reminderTimes?: string[];
   streakFreezeCredits?: number;
   streakFreezeDates?: string[];
   customFolders?: string[];
