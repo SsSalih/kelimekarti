@@ -7,6 +7,20 @@ import { buildAutoWordImageUrl, fetchProtectedImage, needsImageAuth } from '../l
 
 const failedServerImages = new Set<string>();
 
+const MAX_PHOTO_RETRIES = 4;
+// The picture site refuses bursts of requests and asks to wait 10 seconds
+const PHOTO_RETRY_DELAY_MS = 11_000;
+const PHOTO_RETRY_SPACING_MS = 300;
+let nextPhotoRetryAt = 0;
+
+/** How long a refused picture waits. Pictures refused together come back one after another. */
+function reservePhotoRetry(attempt: number): number {
+  const now = Date.now();
+  const at = Math.max(now + PHOTO_RETRY_DELAY_MS * (attempt + 1), nextPhotoRetryAt);
+  nextPhotoRetryAt = at + PHOTO_RETRY_SPACING_MS;
+  return at - now;
+}
+
 export interface WordIllustrationProps {
   word: Pick<
     VocabWord,
@@ -470,6 +484,7 @@ export function WordIllustration({
   const uid = useId().replace(/:/g, '');
   const [imgError, setImgError] = useState(false);
   const [imgLoaded, setImgLoaded] = useState(false);
+  const [retries, setRetries] = useState(0);
 
   const tagsKey = (word.tags ?? []).slice(0, 3).join(',');
 
@@ -492,6 +507,7 @@ export function WordIllustration({
   useEffect(() => {
     setImgError(false);
     setImgLoaded(false);
+    setRetries(0);
   }, [resolvedSrc]);
 
   // Without a connection the picture comes from the copy saved when it was last seen
@@ -516,6 +532,18 @@ export function WordIllustration({
   }, [imgError, resolvedSrc]);
 
   const savedSrc = savedCopy?.src === resolvedSrc ? savedCopy?.objectUrl : undefined;
+
+  const canRetry =
+    imgError && !savedSrc && retries < MAX_PHOTO_RETRIES && /^https:/i.test(word.imageUrl ?? '');
+  useEffect(() => {
+    if (!canRetry) return;
+    const timer = window.setTimeout(() => {
+      setRetries((count) => count + 1);
+      setImgError(false);
+    }, reservePhotoRetry(retries));
+    return () => window.clearTimeout(timer);
+  }, [canRetry, retries]);
+
   // A protected picture has no address an <img> could load by itself
   const showImg =
     Boolean(resolvedSrc) && (Boolean(savedSrc) || (!imgError && !needsImageAuth(resolvedSrc!)));
