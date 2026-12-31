@@ -25,6 +25,7 @@ import { isToLearn } from '../lib/wordState';
 import { StatusStamp, TagBadge, VitalityBar, LevelBadge, WordTypeBadge } from './TagBadge';
 import { useCardAdvance } from './CardRail';
 import { WordIllustration } from './WordIllustration';
+import { WordExtrasNote } from './WordExtrasNote';
 
 export interface FlashCard3DProps {
   word: VocabWord;
@@ -502,6 +503,8 @@ export function FlashCard3D({
                 </div>
               </div>
             )}
+
+            <WordExtrasNote english={word.english} turkish={word.turkish} />
           </div>
 
           {/* Footer: Stats + Actions */}

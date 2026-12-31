@@ -93,6 +93,7 @@ import {
   playHintClick,
 } from '../lib/audio';
 import { LevelBadge, WordTypeBadge } from './TagBadge';
+import { WordExtrasNote } from './WordExtrasNote';
 import { WordIllustration } from './WordIllustration';
 import type {
   EvaluationOutcome,
@@ -2710,6 +2711,12 @@ export function ReviewView({
                         </div>
                       </div>
                     )}
+
+                    <WordExtrasNote
+                      english={currentWord.english}
+                      turkish={currentWord.turkish}
+                      className="mt-4 text-left"
+                    />
 
                     {/* SM-2 Spaced Repetition Rating Strip */}
                     {verdict &&

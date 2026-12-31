@@ -28,6 +28,7 @@ import {
   type WordImageCandidate,
 } from '../lib/wordImageApi';
 import { LevelBadge, StatusStamp, TagBadge, WordTypeBadge } from './TagBadge';
+import { WordExtrasNote } from './WordExtrasNote';
 import { WordIllustration } from './WordIllustration';
 import { NO_PHOTO, hasPhoto } from '../lib/wordVisuals';
 
@@ -654,6 +655,11 @@ export function AddWordSheet({
                     </div>
                   </div>
                 )}
+
+                <WordExtrasNote
+                  english={selectedExisting.english}
+                  turkish={selectedExisting.turkish}
+                />
 
                 {selectedExisting.tags.length > 0 && (
                   <div className="flex flex-wrap gap-1.5">
