@@ -25,3 +25,17 @@ Kaynak: first20hours/google-10000-english (10.000 kelime, web sıklığına gör
 - Eklenmeyen diğerleri: 2885 (kişi, yer ve marka adları, kısaltmalar, tek harfler, müstehcen kelimeler, dil bilgisi kelimeleri, düzensiz çekimler, yazılışı uygulamada başka olanlar: color/colour, center/centre)
 
 Türkçesi aynı ya da neredeyse aynı olduğu için ayrılanlardan bazıları: atom · beta · bikini · byte · delta · demo · font · gram · marina · plaza · podcast · portal · rap · safari · serum · spa · villa · yoga
+
+## Sonradan eklenen dil bilgisi kelimeleri ve düzensiz çekimler
+
+**Eklenen: 168 kelime** (A1 62, A2 55, B1 36, B2 9, C1 2, C2 4). Yukarıdaki "eklenmeyen" sayılarına bunlar da dahildi.
+
+**Dil bilgisi kelimeleri ve ünlemler (88)**
+
+the · of · and · to · a · in · for · is · that · by · this · I · you · it · not · are · from · at · your · an · was · we · will · can · us · my · has · our · they · he · what · their · which · his · been · would · how · were · me · these · its · than · had · them · should · her · she · does · did · am · done · could · must · those · him · per · shall · himself · herself · itself · themselves · myself · yourself · ourselves · whose · whom · who · why · where · nor · upon · unto · till · ought · yours · ours · thy · thee · thou · gonna · gotta · wanna · thru · might · yeah · hey · oh · ah
+
+**Düzensiz çekimler ve çoğullar (80)**
+
+made · sent · shown · went · took · paid · built · sold · told · wrote · led · seen · held · came · got · gave · known · gone · brought · became · begun · began · met · won · felt · spent · bought · chosen · caught · driven · taught · drawn · fell · fallen · forgotten · forgot · knew · grew · grown · heard · hung · broke · chose · drove · dealt · drew · struck · stuck · stood · sought · thrown · understood · worn · stolen · ate · lying · dying · laid · fought · undertaken · kept · said · ran · sat · spoke · lit · fed · gotten · saw · meant · proven · men · women · children · feet · mice · wives · lives · knives · leaves
+
+Türkçesi aynı olan kelimeler (yoga, villa gibi) bilerek dışarıda bırakıldı.
