@@ -117,7 +117,7 @@ const AUTO_SYNC_DEBOUNCE_MS = 600;
 const SEED_DISMISSED_KEY = 'murekkep_seed_dismissed';
 const QUIZLET_PACK_KEY = 'murekkep_catalog_pack_v2';
 // Raise the version when words join the pack, so devices that took an older pack get them too.
-const CEFR_PACK_KEY = 'murekkep_cefr_pack_v4';
+const CEFR_PACK_KEY = 'murekkep_cefr_pack_v5';
 const GRAMMAR_PROGRESS_META_KEY = 'grammar_progress_v1';
 const THEME_COLOR_LIGHT = '#F7F3EB';
 const THEME_COLOR_DARK = '#161412';

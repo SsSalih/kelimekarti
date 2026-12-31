@@ -133,7 +133,7 @@ describe('catalog quality', () => {
     const capitals = SEED_WORDS.filter(
       (word) => !/\s/.test(word.english) && word.wordType !== 'phrase' && /^[A-Z]/.test(word.english),
     ).map((word) => word.english);
-    expect(capitals.filter((word) => !/(day|ber|ary)$|^(March|April|May|June|July|August|T-shirt)$/.test(word))).toEqual([]);
+    expect(capitals.filter((word) => !/(day|ber|ary)$|^(March|April|May|June|July|August|T-shirt|Christmas|Bible|Congress|Catholic|Roman|Democrat|Pope|Arctic|Thanksgiving|Holocaust)$/.test(word))).toEqual([]);
   });
 
   it('never shows the same photo or sentence on many cards', () => {
