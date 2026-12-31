@@ -1,32 +1,45 @@
 import { describe, expect, it } from 'vitest';
 import extras from '../../data/wordExtras.json';
 import { SEED_WORDS } from '../seedData';
-import { getWordExtras } from '../wordExtras';
+import { getOtherMeanings } from '../wordExtras';
 
-const entries = Object.entries(extras as unknown as Record<string, string[][]>);
+const entries = Object.entries(extras as unknown as Record<string, string[]>);
 
-describe('word extras', () => {
+describe('other meanings', () => {
+  it('gives the Turkish words an English word also stands for', () => {
+    expect(getOtherMeanings('tired', 'yorgun')).toEqual(
+      expect.arrayContaining(['bitkin', 'bıkkın']),
+    );
+  });
+
   it('finds a word whatever its letter case and spacing', () => {
-    expect(getWordExtras('  Book ').synonyms).toContain('reserve');
-    expect(getWordExtras('book').otherMeanings).toContain('kitap');
+    expect(getOtherMeanings('  Book ')).toContain('kitap');
   });
 
   it('leaves out meanings the card already shows', () => {
-    expect(getWordExtras('book', 'Kitap; rezervasyon').otherMeanings).not.toContain('kitap');
+    expect(getOtherMeanings('book', 'Kitap; rezervasyon')).not.toContain('kitap');
   });
 
-  it('returns nothing for unknown words, including object property names', () => {
+  it('gives an empty list for a word with a single common equivalent', () => {
+    expect(getOtherMeanings('cat', 'kedi')).toEqual([]);
+  });
+
+  it('returns null for unknown words, including object property names', () => {
     for (const word of ['qwertyish', 'constructor', '']) {
-      expect(getWordExtras(word)).toEqual({ synonyms: [], otherMeanings: [] });
+      expect(getOtherMeanings(word)).toBeNull();
     }
   });
 
-  it('only describes catalog words and never lists a word as its own synonym', () => {
+  it('describes every catalog word, without empty or repeated meanings', () => {
     const catalog = new Set(
       SEED_WORDS.map((word) => word.english.trim().toLowerCase().replace(/\s+/g, ' ')),
     );
-    expect(entries.filter(([word]) => !catalog.has(word))).toEqual([]);
-    expect(entries.filter(([word, [syn]]) => syn.includes(word))).toEqual([]);
-    expect(entries.every(([, v]) => v.length === 2 && v.flat().every((t) => t.trim()))).toBe(true);
+    expect(new Set(entries.map(([word]) => word))).toEqual(catalog);
+    expect(
+      entries.filter(
+        ([, list]) =>
+          list.some((m) => !m.trim()) || new Set(list).size !== list.length,
+      ),
+    ).toEqual([]);
   });
 });

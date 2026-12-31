@@ -1,27 +1,19 @@
 import extrasRaw from '../data/wordExtras.json';
 
-/** English word → [English synonyms, other common Turkish meanings]. */
-const EXTRAS = extrasRaw as unknown as Record<string, [string[], string[]]>;
-
-export interface WordExtras {
-  synonyms: string[];
-  otherMeanings: string[];
-}
-
-const NONE: WordExtras = { synonyms: [], otherMeanings: [] };
+/** English word → what else it can mean in Turkish, closest meanings first (empty: nothing else common). */
+const EXTRAS = extrasRaw as unknown as Record<string, string[]>;
 
 function normalizeMeaning(text: string): string {
   return text.toLocaleLowerCase('tr').replace(/\([^)]*\)/g, '').trim();
 }
 
-/** Synonyms and further meanings for a card. Meanings the card already shows are left out. */
-export function getWordExtras(english: string, turkish = ''): WordExtras {
+/**
+ * Further Turkish meanings for a card. Meanings the card already shows are left out.
+ * An empty list means there is no other common one; null means the word is not in the catalog.
+ */
+export function getOtherMeanings(english: string, turkish = ''): string[] | null {
   const key = english.trim().toLowerCase().replace(/\s+/g, ' ');
-  if (!Object.hasOwn(EXTRAS, key)) return NONE;
-  const [synonyms, meanings] = EXTRAS[key];
+  if (!Object.hasOwn(EXTRAS, key)) return null;
   const shown = new Set(turkish.split(/[,;/]/).map(normalizeMeaning));
-  return {
-    synonyms,
-    otherMeanings: meanings.filter((meaning) => !shown.has(normalizeMeaning(meaning))),
-  };
+  return EXTRAS[key].filter((meaning) => !shown.has(normalizeMeaning(meaning)));
 }
